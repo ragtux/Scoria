@@ -11957,6 +11957,7 @@ impl Workspace {
                     .min_w_0()
                     .flex()
                     .flex_row()
+                    .items_center()
                     .gap_1()
                     .whitespace_nowrap()
                     .overflow_hidden()
