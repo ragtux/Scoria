@@ -178,7 +178,7 @@ The kinds were agreed on 2026-11-28. Every **accepted** row is in the site's
 | D1 | New note (header and folder menu) opens a Rename modal; Obsidian focuses the inline title | accepted |
 | D2 | Renaming, moving or deleting an empty folder left the Files row on its old name until the next structural change | **fixed** (`ea98c81`, test `an_empty_folder_renamed_moved_or_trashed_is_a_structural_change`) |
 | D3 | The view header's breadcrumb draws the folder part higher than the note name | accepted |
-| D4 | New note from a folder's menu replaces the current tab; the header's New note opens a new tab | open: Obsidian's tab for it was not read; settle on day 2 |
+| D4 | New note from a folder's menu replaces the current tab; the header's New note opens a new tab | matched, no difference: probed on day 2 ([[Specification#Which tab a new note opens in]]) |
 | D5 | The status bar keeps "*path* changed" after a file operation; Obsidian shows no such text | accepted |
 | D6 | Shift+Enter in the quick switcher put a newline in the query and created nothing | **fixed** (`ea98c81`, tests `shift_enter_creates_the_query_as_typed`, `typed_line_breaks_never_enter_a_single_line_field`) |
 | D7 | Settings > General names Obsidian 1.14.4 | accepted |
@@ -224,6 +224,90 @@ collapse switch and sort menu, both result menus' rows; Excluded files hiding `A
 
 No byte moved that nobody touched.
 
+## Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph
+
+**Morning check.** Release build of HEAD `db3ba49` with one uncommitted change in the tree (the
+Bookmarks pane's click focus, `bookmarks.rs`), harness 16/16. One file had moved since
+`snapshot-2026-11-28`: `appearance.json` gained `"showRibbon": true`. Its timestamp
+(2026-11-28 15:37:12) is the same second as `app.json` and `core-plugins.json`, both rewritten
+byte-identical, which is Obsidian's launch signature ([[Writer gate run#Traps]]), and Obsidian
+adding that key on a relaunch with nobody asking is already on record
+([[Specification#Where the text size is kept]]). So it was
+Obsidian, started once more after the day 1 snapshot was taken. Not a fault of Scoria's.
+
+**The Scoria half** was driven over the control socket in a headless sway, 13:50–14:40; its
+follow-up checks ran on a copy of the vault as it stood after the Obsidian half, with the fixed
+build. **The Obsidian half** was done by hand, 14:10–14:56, from a list of 25 items, with
+screenshots kept outside the vault.
+
+What Scoria showed in its half, on `Data Architecture` unless another note is named:
+
+- **Backlinks pane.** 12 linked mentions in 8 files and 2 unlinked (the alias `lake` in
+  `d1_obsidian_quick_switcher_notes` line 3 and in `PLMCRZY` line 15). Collapse results and Show
+  more context both toggle. The sort menu has six rows and each order was read back. The filter
+  `lake` left 3 files. **Link** on the `PLMCRZY` mention wrote `[[Data Architecture|lake]]` over
+  the word and nothing else, and the pane went to 13 linked, 1 unlinked. A click on a file row's
+  name opens that note in the current tab.
+- **Backlinks in document.** The block under the note has the pane's sections and counts.
+- **Outgoing links.** `Legacy Projects`: 5 links, `Day 2 Scratch` shown as not created, no
+  unlinked mentions. `PLMCRZY`: 9 links and 1 unlinked. `d1_obsidian_quick_switcher_notes`: 3
+  links and 20 unlinked.
+- **Outline**, on `Business Model`: 7 headings, a click puts the cursor on the heading's line and
+  scrolls to it, the top heading folds.
+- **Tags.** One tag, `day4`, count 3. The vault had no nested tag, so the Obsidian half added two.
+- **Page preview**, on `Daily/2026.11.09`: in reading view a hover is enough, and the block link
+  on line 8 previews the heading the block id sits under, the heading link on line 10 its section.
+  Live Preview and Source mode need Ctrl held. Ctrl+hover on a row of Files, Backlinks, Outgoing
+  links, Outline and Bookmarks previews too.
+- **Graph.** 31 nodes and 50 links. Tags on: 32. Attachments on: 47. Existing files only: 30.
+  Orphans off: 13. Search `path:Daily`: 2. A colour group `path:Daily` painted both daily notes
+  once Enter was pressed. Link distance was dragged to 378 and back to 250. The local graph had
+  9 nodes at depth 1, 12 at depth 2 and 13 at depth 3.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 2, Obsidian 1.15]].
+The kinds were agreed on 2026-12-07: you chose to have D17 and D20 built rather than accepted.
+Nine faults were Scoria's and are fixed in the working tree (not committed yet).
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D17 | The Outline had no drag: in Obsidian a heading dragged in the Outline moves its section (`## Memorial` went above `## User Features`) | **fixed**, built to `tools/obsidian-probe/outline-drag.mjs` ([[Specification#The Outline's heading drag]]; tests `a_dragged_heading_moves_its_section_as_obsidian_does`, `a_drop_is_before_a_row_on_its_top_half_and_under_an_open_parent_always`, `a_move_carries_the_headings_indices_with_it`, `the_changed_span_is_the_lines_a_move_touches`); on a copy, `## Memorial` dragged to the end and back under `## User Features` |
+| D18 | With a match card open, the Backlinks pane's search field was 40 px wide and hid what was typed; the filter itself worked | **fixed**: the pane now uses the other panes' field (`tree::filter_field`), whose wrappers stretch it; it also gains the magnifier and Clear search. No unit test, a layout fault: checked on screen before and after |
+| D19 | Two links to the note on one line were two rows, the line repeated; Obsidian has one row counted 2 | **fixed** (tests `two_links_on_one_line_are_one_row_counted_twice`, `a_backlink_match_names_the_property_it_was_written_in`) |
+| D20 | In Live Preview `![[PLMCRZY Mindmap.canvas]]` with text on the next line of the same paragraph was drawn as a link; Obsidian draws the minimap there, as both reading views do | **fixed**: an embed with a source line to itself is a widget (test `an_embed_on_its_own_line_of_a_paragraph_is_a_widget`); read back on the daily note |
+| D21 | A graph group's query took effect on Enter; Obsidian paints as it is typed | **fixed** (test `a_group_query_is_taken_as_it_is_typed`) |
+| D22 | With a linked local graph's tab active the Outline said "No headings found." and the status bar "0 properties 0 words 0 characters"; Obsidian's go on describing the note | **fixed** (test `a_linked_local_graph_stands_for_its_links_note`); read back: 10 headings, "14 backlinks · 477 words, 3304 characters" |
+| D23 | The Backlinks filter kept only the matching rows of a file; Obsidian keeps the file whole (`lake`: "Linked mentions 9" in 4 files, every row of each) | **fixed** (test `the_filter_keeps_every_row_of_a_file_it_lets_through`); read back: 9 in the same 4 files |
+| D24 | The graph left canvases out unless Attachments was on; Obsidian always draws them (33 nodes counted off its screenshot against 31, local depth 3: 16 against 14) | **fixed** (test `a_canvas_is_a_node_without_attachments_and_an_image_is_not`); read back: 35 with the day's two new notes, local 16, `path:Daily` still 2 |
+| D25 | A nested tag's graph node was labelled `#gate/d2/a`; Obsidian's is `a` | **fixed** (test `a_nested_tag_node_is_named_by_its_last_part`) |
+| D26 | The status bar: Obsidian names "2 properties" and counts 431 words, 3,241 characters on `Data Architecture`; Scoria has no properties item and counts 477 and 3304 | carried to day 3, whose plugins these are |
+| D4 | (day 1) New note from a folder's menu replaces the current tab, the header's button opens a new one | **matched**, no difference: the hand run remembered the current tab for both, so `tools/obsidian-probe/new-note-tab.mjs` read it on 1.15.1: the header's button opens a new tab and a folder's menu the current one, as Scoria does ([[Specification#Which tab a new note opens in]]) |
+| — | Outgoing links: items 9 and 10 of the Obsidian half were read off the backlinks block (the screenshot is "Linked mentions 4", and `Day 2 Scratch`, which the graph shows `Legacy Projects` linking to, is not in it) | **carried to day 3** by your choice: Obsidian's Outgoing links pane is read first thing that day |
+
+**Matched.** Backlinks: the sections and counts (14 linked, none unlinked, once both mentions
+were linked, one by each app), Collapse results, Show more context, the six sort orders and the
+order by modified time, what Link writes (`[[Data Architecture|lake]]`, by both apps), a file
+row's click; the backlinks block under the note. Outline: the headings, the jump, the fold. Tags:
+`day4` 3, and the nested `gate` 2 › `d2` 2 › `a` 1, `b` 1. Page preview: no modifier in reading
+view, the block link previewing its heading and the heading link its section, Ctrl in the
+editing modes, and rows of the side panes, Bookmarks included. Graph: Existing files only taking
+out `Day 2 Scratch`, Orphans off, `path:Daily` leaving 2, the group's colour, and `graph.json`
+written alike. Tags on adds 3 nodes in both now; Attachments adds the 14 images.
+
+**Bytes.** Every change since `snapshot-2026-11-28` has an author:
+
+- **Obsidian, before the day:** `appearance.json`'s `"showRibbon": true` (the morning check).
+- **Scoria, 2026-12-07:** `PLMCRZY.md` line 15, `lake` linked; `graph.json`'s first colour group.
+  The Outline drag that did nothing left `Business Model.md` byte-identical.
+- **Obsidian, 2026-12-07:** `d1_obsidian_quick_switcher_notes.md` line 3, `lake` linked;
+  `Business Model.md`, `## Memorial` and its paragraph moved above `## User Features` by the Outline
+  drag, no other byte; `graph.json`'s second group, `"path:Archive  "` as typed, and
+  `collapse-forces` back to `true`; `parity_gate_day_1_ob_new_folder/Untitled.md` and
+  `Untitled 1.md`, both empty, from the two New notes.
+- **You:** `note_to_drag.md`, a newline, a blank line and `#gate/d2/a`, `#gate/d2/b`.
+
+No byte moved that nobody touched. `app.json` and `core-plugins.json` are byte-identical to the
+snapshot. The day's snapshot is `snapshot-2026-12-07`.
+
 ## The verdict
 
 Not run yet.
@@ -233,4 +317,5 @@ Not run yet.
 | Day | Date | Scoria half | Obsidian half | Differences (kind) | Bytes moved, and their authors | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | — | — | — | — | baseline carried on from `snapshot-2026-11-09g` | — |
-| 1 | 2026-11-27/28 | socket, headless sway | by hand | D1–D16: 4 fixed (D2, D6, D13, D14), 1 listed, 10 accepted, D4 open; see [[#Day 1, 2026-11-27 and 28 — Files, Quick switcher, Command palette, Bookmarks, Search]] | all gestures of the day (Scoria, Obsidian, you); none unattributed; baseline `snapshot-2026-11-28` | passed |
+| 1 | 2026-11-27/28 | socket, headless sway | by hand | D1–D16: 4 fixed (D2, D6, D13, D14), 1 listed, 10 accepted, D4 matched (settled on day 2); see [[#Day 1, 2026-11-27 and 28 — Files, Quick switcher, Command palette, Bookmarks, Search]] | all gestures of the day (Scoria, Obsidian, you); none unattributed; baseline `snapshot-2026-11-28` | passed |
+| 2 | 2026-12-07 | socket, headless sway | by hand | D17–D26: 9 fixed (D17–D25), D26 carried to day 3, D4 of day 1 closed as matched; Obsidian's Outgoing links pane not read, carried to day 3; see [[#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]] | all gestures of the day (Scoria, Obsidian, you) and Obsidian's `showRibbon` from before it; none unattributed; baseline `snapshot-2026-12-07` | passed, bar Outgoing links |
