@@ -84,7 +84,7 @@ impl Section {
 
     fn of(label: &'static str, groups: Vec<Group>) -> Section {
         // A Links row stands for one link; a mentions group for its matches.
-        let count = groups.iter().map(|g| g.matches.len().max(1)).sum();
+        let count = groups.iter().map(|g| g.count().max(1)).sum();
         Section {
             label,
             groups,
@@ -100,6 +100,14 @@ impl Section {
             self.label,
             group.path.as_deref().unwrap_or(&group.label)
         )
+    }
+}
+
+impl Group {
+    /// What the group's count says: one for each occurrence, so a row that
+    /// holds two links on one line counts two, as Obsidian counts it.
+    pub fn count(&self) -> usize {
+        self.matches.iter().map(|m| m.ranges.len().max(1)).sum()
     }
 }
 
@@ -206,7 +214,29 @@ pub fn linked_mentions(
             .iter_mut()
             .find(|g| g.path.as_deref() == Some(b.source))
         {
-            Some(g) => g.matches.push(m),
+            Some(g) => {
+                // Two links on one line are one row with both highlighted,
+                // as in Obsidian (Parity gate day 2).
+                let same_line = |last: &Match| {
+                    let (Some(from), Some(text)) = (last.offset, texts.get(b.source)) else {
+                        return false;
+                    };
+                    b.key.is_none()
+                        && last.mention.is_none()
+                        && !last.ranges.is_empty()
+                        && last.text == m.text
+                        && text
+                            .get(from.min(offset)..from.max(offset))
+                            .is_some_and(|between| !between.contains('\n'))
+                };
+                match g.matches.last_mut() {
+                    Some(last) if same_line(last) => {
+                        last.ranges.extend(m.ranges);
+                        last.ranges.sort_by_key(|r| r.start);
+                    }
+                    _ => g.matches.push(m),
+                }
+            }
             None => groups.push(Group {
                 path: Some(b.source.to_string()),
                 label: label_of(b.source),
@@ -450,9 +480,10 @@ pub fn sort_groups(section: &mut Section, order: SortOrder, stat: &dyn Fn(&str) 
     });
 }
 
-/// The section with only what `query` matches, case-insensitively: a group
-/// whose name or path matches keeps every match, any other keeps the
-/// matches whose context matches. An empty query keeps everything.
+/// The section with only the files `query` matches, case-insensitively: a
+/// group is kept whole when its name, its path or any of its matches'
+/// context matches, as Obsidian keeps every row of a file the filter lets
+/// through (Parity gate day 2). An empty query keeps everything.
 pub fn filter(section: &Section, query: &str) -> Section {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
@@ -462,18 +493,14 @@ pub fn filter(section: &Section, query: &str) -> Section {
     let groups: Vec<Group> = section
         .groups
         .iter()
-        .filter_map(|g| {
-            if hit(&g.label) || g.path.as_deref().is_some_and(hit) {
-                return Some(g.clone());
-            }
-            let matches: Vec<Match> = g.matches.iter().filter(|m| hit(&m.text)).cloned().collect();
-            (!matches.is_empty()).then(|| Group {
-                matches,
-                ..g.clone()
-            })
+        .filter(|g| {
+            hit(&g.label)
+                || g.path.as_deref().is_some_and(hit)
+                || g.matches.iter().any(|m| hit(&m.text))
         })
+        .cloned()
         .collect();
-    let count = groups.iter().map(|g| g.matches.len().max(1)).sum();
+    let count = groups.iter().map(|g| g.count().max(1)).sum();
     Section {
         label: section.label,
         groups,
@@ -657,6 +684,28 @@ mod tests {
     /// under; a note row by the written path with its folder under; a
     /// self link and a root note carry no subtext; the alias is dropped.
     #[test]
+    fn two_links_on_one_line_are_one_row_counted_twice() {
+        let mut cache = MetadataCache::default();
+        let a = "- [[Plan]] and the [[Plan|plan]] again\n[[Plan]]\n[[Plan]]\n";
+        cache.insert_file("A.md".into(), scoria_cache::index_markdown(a));
+        cache.add_path("Plan.md");
+        cache.reresolve();
+        let mut texts = HashMap::new();
+        texts.insert("A.md".to_string(), Arc::new(a.to_string()));
+        let section = linked_mentions(&cache, &texts, "Plan.md", false);
+        let group = &section.groups[0];
+        // The two equal lines after it stay two rows.
+        assert_eq!(group.matches.len(), 3);
+        assert_eq!(
+            group.matches[0].text,
+            "- [[Plan]] and the [[Plan|plan]] again"
+        );
+        assert_eq!(group.matches[0].ranges, vec![2..10, 19..32]);
+        assert_eq!(group.count(), 4);
+        assert_eq!(section.count, 4);
+    }
+
+    #[test]
     fn links_rows_are_one_per_target_with_obsidians_labels() {
         let mut cache = MetadataCache::default();
         let alpha = "---\nrelated: \"[[Gamma]]\"\n---\nSee [[Beta]] and [[Beta#Heading|the alias]] and [[Beta]], then [[Missing]], [Beta link](Beta.md), ![[Beta]], [[#Local]], [[Gamma#^blk]] and [[Sub/Deep]].\n\n## Local\n";
@@ -724,10 +773,10 @@ mod tests {
     }
 
     #[test]
-    fn the_filter_keeps_matching_files_whole_and_other_files_matching_lines() {
+    fn the_filter_keeps_every_row_of_a_file_it_lets_through() {
         let m = |text: &str| Match {
             text: text.to_string(),
-            ranges: vec![0..1, 1..1],
+            ranges: std::iter::once(0..1).collect(),
             offset: None,
             mention: None,
             target: None,
@@ -751,13 +800,22 @@ mod tests {
                     icon: None,
                     matches: vec![m("an apple"), m("a fig")],
                 },
+                Group {
+                    path: Some("Plum.md".into()),
+                    label: "Plum".into(),
+                    link: None,
+                    subtext: None,
+                    icon: None,
+                    matches: vec![m("a fig")],
+                },
             ],
         );
         let kept = filter(&section, "APPLE");
-        assert_eq!(kept.count, 3);
+        assert_eq!(kept.count, 4);
+        assert_eq!(kept.groups.len(), 2);
         assert_eq!(kept.groups[0].matches.len(), 2);
-        assert_eq!(kept.groups[1].matches.len(), 1);
-        assert_eq!(filter(&section, "  ").count, 4);
+        assert_eq!(kept.groups[1].matches.len(), 2);
+        assert_eq!(filter(&section, "  ").count, 5);
         assert!(filter(&section, "zzz").groups.is_empty());
     }
 

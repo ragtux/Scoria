@@ -12602,3 +12602,96 @@ properties" as a main-area view.
   Add property; no edit was made in it).
 - What the linked Outline's `followCursor` does to its rows while the note's cursor moves.
 - Whether a row of the submenu is withheld when its core plugin is off.
+
+## Observed on the Parity gate's day 2, Obsidian 1.15
+
+Read by hand on the gate vault on 2026-12-07, from the notes and screenshots of
+[[Parity gate run#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]].
+
+### Backlinks: one row a line, and a filter that keeps files whole
+
+- Two links to the note on one line are **one** match row with both links highlighted, and the
+  file's count is 2: `- [[Data Architecture]] - … the data [[Data Architecture|lake]] (~985 GB)`
+  was one row under a file counted 2, in the pane and in the note's backlinks block.
+- The search filter keeps a file with **every** row it has: `lake` left four files and
+  "Linked mentions 9", among them all three rows of a daily note of which only
+  `[[Data Architecture|lake]]` holds the word. The four files are exactly the linking notes whose
+  text contains `lake`. Nothing in a kept row is highlighted for the filter.
+- By modified time, a note either app has just written comes first.
+
+### Graph: canvases, nested tags, and groups as they are typed
+
+- A `.canvas` is a node with **Attachments off**: grey like a note and labelled with its
+  extension (`PLMCRZY Mindmap.canvas`), linked from the note that embeds it. Attachments on added
+  the images only. The search filter drops it like a note: `path:Daily` left the two daily notes.
+- A nested tag's node is labelled by its last part: `#gate/d2/a` and `#gate/d2/b` were drawn as
+  `a` and `b` beside `#day4`, and no node stood for `#gate` or `#gate/d2`.
+- A colour group paints as its query is typed: at `path:Ar`, with no Enter, the matching nodes
+  were already green and the path suggestions were open under the field. What was typed is what is
+  saved, trailing spaces included (`"path:Archive  "`).
+- A local graph of `Data Architecture` at depth 3 had 16 nodes, the two canvases among them.
+
+### The panes under a linked local graph
+
+With the linked local graph's tab active, the Outline went on listing the note's headings and the
+status bar its backlinks, properties, words and characters.
+
+### Which tab a new note opens in
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/new-note-tab.mjs` (results
+`2026-12-07-new-note-tab.json`), after the hand run remembered the current tab for both gestures.
+With `Plan` open in the active tab:
+
+| Gesture | Where `Untitled` opens |
+| --- | --- |
+| The Files header's **New note** | a new tab, which becomes active; `Plan` keeps its tab |
+| A folder's menu, **New note** | the current tab, in place of `Plan` |
+| `file-explorer:new-file` | a new tab |
+| `file-explorer:new-file-in-current-tab` | the current tab |
+| `file-explorer:new-file-in-new-pane` | a split to the right |
+
+With an empty tab active, the first four all use that tab. The focus is the inline title each
+time.
+
+### The Outline's heading drag
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/outline-drag.mjs` (results
+`2026-12-07-outline-drag.json`): a note of `# A`, `## B`, `### B1`, `## C`, `# D`, each with a
+line of text, and 14 pairs of rows dropped on the top, the middle and the bottom of the target.
+
+- Every row is `draggable`. Held, the source row is `is-being-dragged`, the row under the
+  pointer `is-being-dragged-over`, the pane has a `drop-indicator is-active`, and a `drag-ghost`
+  carries the heading's text. A cancelled drag writes nothing.
+- **What moves** is the heading's section: its line through the line before the next heading of
+  its level or above, so `## B` takes `### B1` along. Levels are never changed: `### B1` dropped
+  on `# A` is still `###`, and `# D` dropped on `## B` still `#`.
+- **Where it lands.** On a row with no sub-headings, the top half is in front of that heading and
+  the bottom half under that heading's own text (in front of the next heading of any level). On
+  a row whose sub-headings are showing, every height is under its own text, in front of its first
+  sub-heading: `D` on `A` gave `# A`, `a text`, `# D`, `d text`, `## B` at all three heights.
+  A drop at exactly the middle went either way.
+- A drop on the row itself, on a row inside the dragged section, or at the place the section
+  already has writes nothing.
+- **Blank lines.** A section lands ending in a blank line. The note's last section, which ends
+  at the end of the file, gains what it lacks when it moves up (`d text\n` and a bare `d text`
+  both became `d text\n\n`), and a section dropped at the end of the note is put after a blank
+  line (`d text\n\n## C\nc text\n\n`). A move in the middle of a note with no final newline
+  leaves it without one.
+
+Scoria's rule for a **folded** row is its own, the probe having folded none: the top half in
+front of it, the bottom half under its whole section.
+
+### An embed on its own line of a paragraph, in Live Preview
+
+`![[PLMCRZY Mindmap.canvas]]` with `#day4` on the next line, one paragraph, is drawn in Live
+Preview as the canvas with the tag under it, as the reading view draws it (the gate vault's
+daily note, by hand). Scoria draws an embed that has a source line to itself; one sharing its
+line with text stays source, which Obsidian was not asked about.
+
+### Not settled: day 2
+- What a drop on a folded Outline row does, and what a section with no blank line after it
+  (`## C`, `c text`, `# D` with nothing between) is given when it moves.
+
+- Whether a canvas nothing links to is a node (both of the vault's are embedded in a note).
+- What the Outgoing links pane shows for these notes: the hand run read the backlinks block
+  instead.

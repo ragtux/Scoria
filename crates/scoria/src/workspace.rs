@@ -1649,6 +1649,32 @@ enum RightTab {
 
 /// The Outline pane's headings for one note's metadata, whether that
 /// metadata came from the index or from the buffer being typed into.
+/// The span two texts differ over: where it starts in both, and where it
+/// ends in `old` and in `new`, on character boundaries. Replacing
+/// `old[start..old_end]` with `new[start..new_end]` turns one into the other.
+fn changed_span(old: &str, new: &str) -> (usize, usize, usize) {
+    let mut start = old
+        .bytes()
+        .zip(new.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !old.is_char_boundary(start) {
+        start -= 1;
+    }
+    let room = old.len().min(new.len()) - start;
+    let mut tail = old
+        .bytes()
+        .rev()
+        .zip(new.bytes().rev())
+        .take(room)
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !old.is_char_boundary(old.len() - tail) {
+        tail -= 1;
+    }
+    (start, old.len() - tail, new.len() - tail)
+}
+
 fn outline_headings(meta: &CachedMetadata) -> Vec<panes::Heading> {
     meta.headings
         .iter()
@@ -1731,6 +1757,16 @@ struct OutlinePaneState {
     /// The keyboard's row, by index into the outline; it goes with the
     /// note, as the folds do.
     focused: Option<usize>,
+    /// The row a dragged heading is held over, and where it would land.
+    drop: Option<(usize, panes::HeadingDrop)>,
+}
+
+/// A heading's row dragged in the Outline: its index and its text, for the
+/// ghost under the pointer.
+#[derive(Debug, Clone)]
+struct OutlineDrag {
+    ix: usize,
+    title: SharedString,
 }
 
 /// Mentions computed off the UI thread for one open note.
@@ -8248,6 +8284,14 @@ impl Workspace {
     /// backlinks and outgoing links of a note that is gone stay on screen
     /// and stay clickable.
     fn clear_panes(&mut self, cx: &mut Context<Self>) {
+        // A linked local graph's tab has no note of its own, and the panes
+        // stay on the note the graph is of.
+        if self.current.is_none() && self.panes_file().is_some() {
+            if let Some(state) = self.state.clone() {
+                self.refresh_panes(&state, cx);
+                return;
+            }
+        }
         self.outline.clear();
         self.outline_state.collapsed.clear();
         self.outline_state.file = None;
@@ -8269,9 +8313,19 @@ impl Workspace {
         }
     }
 
+    /// The note the right panes and the status bar describe: the open one,
+    /// or under a linked local graph's tab the note that graph is of.
+    fn panes_file(&self) -> Option<String> {
+        if self.current.is_some() {
+            return self.current.clone();
+        }
+        let tab = self.tabs.get(self.active_tab)?;
+        local_graph_tab::followed_note(tab, &self.link_sources())
+    }
+
     fn refresh_panes(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
         self.linked_views.forget_mentions(&mut self.doc_mentions);
-        let Some(path) = self.current.clone() else {
+        let Some(path) = self.panes_file() else {
             self.clear_panes(cx);
             return;
         };
@@ -8482,6 +8536,86 @@ impl Workspace {
             self.report(format!("Could not write {source}: {err}"), cx);
             return;
         }
+        self.files_changed(vec![absolute], cx);
+    }
+
+    /// A heading's row dropped on another in the Outline: its section moves
+    /// in the note, in the buffer when the note is in it (one undoable edit
+    /// over the lines that change) and on disk otherwise. The folds, kept
+    /// by index, move with their headings.
+    fn move_outline_heading(
+        &mut self,
+        from: usize,
+        to: usize,
+        zone: panes::HeadingDrop,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(path), Some(state)) = (self.current.clone(), self.state.clone()) else {
+            return;
+        };
+        let in_buffer = self.editor.read(cx).name.as_ref() == path.as_str();
+        let text: String = if in_buffer {
+            self.editor.read(cx).text().to_string()
+        } else {
+            match state.texts().get(&path) {
+                Some(text) => text.to_string(),
+                None => return,
+            }
+        };
+        // The rows must be this text's, or their offsets point elsewhere.
+        let headings = outline_headings(&index_markdown(&text));
+        if headings != self.outline {
+            self.report("The outline is behind the note; nothing moved", cx);
+            return;
+        }
+        let (Some(moved), Some(order)) = (
+            panes::move_heading(&text, &headings, from, to, zone),
+            panes::moved_order(&headings, from, to, zone),
+        ) else {
+            return;
+        };
+        let folds = &self.outline_state.collapsed;
+        let carried: HashSet<usize> = order
+            .iter()
+            .enumerate()
+            .filter(|(_, old)| folds.contains(old))
+            .map(|(new, _)| new)
+            .collect();
+        if in_buffer {
+            let (start, old_end, new_end) = changed_span(&text, &moved);
+            self.editor.update(cx, |e, cx| {
+                e.set_selection_range(start, old_end, window, cx);
+                e.insert_at_cursors(&moved[start..new_end], window, cx);
+            });
+            self.outline_state.collapsed = carried;
+            self.outline = outline_headings(&index_markdown(&moved));
+            cx.notify();
+            return;
+        }
+        let absolute = match state.vault().write_path(&path) {
+            Ok(absolute) => absolute,
+            Err(err) => {
+                self.report(format!("{path} not changed: {err}"), cx);
+                return;
+            }
+        };
+        match std::fs::read_to_string(&absolute) {
+            Ok(on_disk) if on_disk == text => {}
+            Ok(_) => {
+                self.report(format!("{path} changed on disk; nothing moved"), cx);
+                return;
+            }
+            Err(err) => {
+                self.report(format!("Could not read {path}: {err}"), cx);
+                return;
+            }
+        }
+        if let Err(err) = scoria_vault::write_no_follow(&absolute, moved.as_bytes()) {
+            self.report(format!("Could not write {path}: {err}"), cx);
+            return;
+        }
+        self.outline_state.collapsed = carried;
         self.files_changed(vec![absolute], cx);
     }
 
@@ -17214,6 +17348,24 @@ impl Workspace {
 
     /// The items [`Workspace::status_items`] gives the open leaf.
     pub fn status_bar_items(&self, cx: &App) -> Vec<String> {
+        let backlinks = self
+            .backlink_sections
+            .first()
+            .map(|section| section.count)
+            .unwrap_or(0);
+        // A linked local graph's tab counts the note it is of.
+        if self.current.is_none() {
+            if let Some(path) = self.panes_file() {
+                let text = self
+                    .state
+                    .as_ref()
+                    .and_then(|s| s.texts().get(&path).cloned());
+                let (words, chars) = text
+                    .map(|t| (t.split_whitespace().count(), t.chars().count()))
+                    .unwrap_or((0, 0));
+                return Self::status_items(Some(&path), "", backlinks, words, chars);
+            }
+        }
         let (caret, words, chars) = if self.mode.is_editing() {
             let editor = self.editor.read(cx);
             let cursor = editor.cursor();
@@ -17243,11 +17395,6 @@ impl Workspace {
         } else {
             (String::new(), self.words, self.chars)
         };
-        let backlinks = self
-            .backlink_sections
-            .first()
-            .map(|section| section.count)
-            .unwrap_or(0);
         Self::status_items(self.current.as_deref(), &caret, backlinks, words, chars)
     }
 
@@ -17500,13 +17647,9 @@ impl Workspace {
                 ),
             );
         let query = self.backlink_filter.read(cx).text().to_string();
-        let filter = show_search.then(|| {
-            div()
-                .flex_shrink_0()
-                .px_2()
-                .pb_2()
-                .child(self.backlink_filter.clone())
-        });
+        // The same field as the Tags and Outline panes: a bare input here
+        // was laid out at its padding's width once a match card was open.
+        let filter = show_search.then(|| self.render_pane_filter(RightTab::Backlinks, theme, cx));
         let body = self.render_sections(RightTab::Backlinks, &query, theme, cx);
         div()
             .flex()
@@ -18305,8 +18448,7 @@ impl Workspace {
                         ))
                         .into_any_element()
                 };
-                let flair: Option<SharedString> =
-                    (!flat).then(|| group.matches.len().to_string().into());
+                let flair: Option<SharedString> = (!flat).then(|| group.count().to_string().into());
                 let subtext: Option<SharedString> = group.subtext.clone().map(Into::into);
                 let unresolved = flat && !resolved;
                 // A Links row previews its link as the note would, subpath
@@ -19526,6 +19668,10 @@ impl Workspace {
     /// filter when shown, then the headings as a structural tree with the
     /// one holding the cursor marked, or "No headings found.".
     fn render_outline_pane(&mut self, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
+        // A drag that ended anywhere leaves no bar behind.
+        if !cx.has_active_drag() {
+            self.outline_state.drop = None;
+        }
         // The mark follows the cursor and the reading view; a mode or note
         // switch lands here before anything else can notice it.
         let current = self.current.clone().unwrap_or_default();
@@ -19625,6 +19771,16 @@ impl Workspace {
                 .pb(px(32.));
             for row in rows {
                 let offset = row.offset;
+                let (row_ix, parent, folded) = (row.ix, row.has_children, row.collapsed);
+                let drop_here = self
+                    .outline_state
+                    .drop
+                    .filter(|(over, _)| *over == row_ix)
+                    .map(|(_, zone)| zone);
+                let drag = OutlineDrag {
+                    ix: row_ix,
+                    title: row.text.clone().into(),
+                };
                 let fold = row.has_children.then(|| {
                     let ix = row.ix;
                     let on_fold: FoldAction =
@@ -19677,6 +19833,59 @@ impl Workspace {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.reveal_heading(offset, window, cx)
                     }))
+                    // A heading dragged onto another moves its section there
+                    // (Obsidian's Outline, probed 2026-12-07).
+                    .relative()
+                    .on_drag(drag, |drag, grab, _, cx| {
+                        cx.new(|_| crate::bookmarks::Ghost(drag.title.clone(), grab))
+                    })
+                    .on_drag_move(cx.listener(
+                        move |this, event: &DragMoveEvent<OutlineDrag>, _, cx| {
+                            if !event.bounds.contains(&event.event.position) {
+                                return;
+                            }
+                            let from = event.drag(cx).ix;
+                            let y = f32::from(event.event.position.y - event.bounds.top());
+                            let height = f32::from(event.bounds.size.height);
+                            let zone = panes::heading_drop_zone(y, height, parent, folded);
+                            // A place that moves nothing is not offered.
+                            let next = panes::moved_order(&this.outline, from, row_ix, zone)
+                                .filter(|order| order.iter().enumerate().any(|(at, ix)| at != *ix))
+                                .map(|_| (row_ix, zone));
+                            if this.outline_state.drop != next {
+                                this.outline_state.drop = next;
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    .on_drop(cx.listener(move |this, drag: &OutlineDrag, window, cx| {
+                        let zone = this
+                            .outline_state
+                            .drop
+                            .take()
+                            .filter(|(over, _)| *over == row_ix)
+                            .map(|(_, zone)| zone);
+                        if let Some(zone) = zone {
+                            this.move_outline_heading(drag.ix, row_ix, zone, window, cx);
+                        }
+                        cx.notify();
+                    }))
+                    .when_some(drop_here, |row, zone| {
+                        // `drop-indicator`: the accent bar on the edge the
+                        // section lands at.
+                        let bar = div()
+                            .absolute()
+                            .left(px(0.))
+                            .right(px(0.))
+                            .h(px(4.))
+                            .bg(theme.tokens.interactive_accent)
+                            .rounded(px(2.));
+                        row.child(if zone == panes::HeadingDrop::Before {
+                            bar.top(px(-3.))
+                        } else {
+                            bar.bottom(px(-3.))
+                        })
+                    })
                     .map(|row| crate::hover_preview::hover_row(row, preview)),
                 );
             }
@@ -20070,7 +20279,7 @@ fn section_rows_json(
                 "link": group.link,
                 "subtext": group.subtext,
                 "icon": group.icon,
-                "count": group.matches.len(),
+                "count": group.count(),
                 "collapsed": !group.matches.is_empty()
                     && group_folded(&section.group_key(group)),
             }));
@@ -22154,6 +22363,19 @@ mod tests {
         assert_eq!(section.count, 2);
     }
 
+    #[test]
+    fn the_changed_span_is_the_lines_a_move_touches() {
+        let old = "# A\na\n\n# B\nb\n\n# C\nc\n";
+        let new = "# A\na\n\n# C\nc\n\n# B\nb\n\n";
+        let (start, old_end, new_end) = changed_span(old, new);
+        let mut patched = old.to_string();
+        patched.replace_range(start..old_end, &new[start..new_end]);
+        assert_eq!(patched, new);
+        assert!(start >= "# A\na\n\n# ".len());
+        assert_eq!(changed_span("é", "è"), (0, 2, 2));
+        assert_eq!(changed_span("same", "same"), (4, 4, 4));
+    }
+
     /// The Linked mentions match for a property link is named by its
     /// property; a body link shows its line with the link itself marked,
     /// and the matches are grouped by the note they are in.
@@ -22180,11 +22402,11 @@ mod tests {
             shown,
             vec![
                 ("B.md", "related", vec![]),
-                ("B.md", "[[A]] and [[A#A|the a]] and `[[A]]`", vec!["[[A]]"]),
+                // Two links on one line: one row, both marked.
                 (
                     "B.md",
                     "[[A]] and [[A#A|the a]] and `[[A]]`",
-                    vec!["[[A#A|the a]]"]
+                    vec!["[[A]]", "[[A#A|the a]]"]
                 ),
                 ("Sub/S.md", "[A](../A.md) [[B]]", vec!["[A](../A.md)"]),
             ]

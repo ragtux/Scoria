@@ -38,6 +38,20 @@ pub(super) fn is_local_graph(tab: &Tab) -> bool {
             == Some(local_graph::VIEW_TYPE)
 }
 
+/// The note a linked local graph stands for, from the files each link
+/// shows: what the Outline, the other panes and the status bar go on
+/// describing while the graph's tab is the active one, as Obsidian's do
+/// (Parity gate day 2). An unlinked one, or any other tab, gives none.
+pub(super) fn followed_note(
+    tab: &Tab,
+    sources: &std::collections::HashMap<String, Option<String>>,
+) -> Option<String> {
+    if !is_local_graph(tab) {
+        return None;
+    }
+    sources.get(tab.link.as_ref()?)?.clone()
+}
+
 /// The leaf id a local-graph tab's view is kept under.
 pub(super) fn view_key(tab: &Tab) -> Option<String> {
     is_local_graph(tab)
@@ -398,6 +412,18 @@ mod tests {
         assert_eq!(leaf["group"], json!("e071386aa5650ab0"));
         set_group(&mut leaf, None);
         assert!(leaf.get("group").is_none());
+    }
+
+    #[test]
+    fn a_linked_local_graph_stands_for_its_links_note() {
+        let sources: std::collections::HashMap<String, Option<String>> =
+            [("g".to_string(), Some("Alpha.md".to_string()))].into();
+        let mut tab = new_tab("g".into(), Some("Alpha.md"), ViewMode::LivePreview);
+        assert_eq!(followed_note(&tab, &sources).as_deref(), Some("Alpha.md"));
+        tab.link = Some("other".into());
+        assert_eq!(followed_note(&tab, &sources), None);
+        tab.link = None;
+        assert_eq!(followed_note(&tab, &sources), None);
     }
 
     #[test]

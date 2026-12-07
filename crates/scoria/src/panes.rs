@@ -562,9 +562,273 @@ pub fn tree_key(rows: &[NavRow], focused: Option<usize>, key: NavKey) -> Option<
     }
 }
 
+/// Where a heading dragged in the Outline lands, relative to the row it is
+/// let go on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeadingDrop {
+    /// In front of the row's heading line.
+    Before,
+    /// Under the row's own text: in front of the next heading of any level.
+    AfterText,
+    /// Under the row's whole section, its sub-headings included.
+    AfterSection,
+}
+
+/// The place a drop at `y` of a row `height` tall means. Obsidian 1.15.1
+/// (`tools/obsidian-probe/outline-drag.mjs`): the top half of a row is in
+/// front of it and the bottom half under its own text, and a row whose
+/// sub-headings are showing is under its own text at any height. A folded
+/// row was not probed: its bottom half is taken as under the whole section,
+/// since under its own text would be among the rows it hides.
+pub fn heading_drop_zone(y: f32, height: f32, has_children: bool, collapsed: bool) -> HeadingDrop {
+    let top = y < height / 2.0;
+    match (has_children, collapsed) {
+        (true, false) => HeadingDrop::AfterText,
+        (true, true) if !top => HeadingDrop::AfterSection,
+        _ if top => HeadingDrop::Before,
+        _ => HeadingDrop::AfterText,
+    }
+}
+
+/// The headings' old indices in the order a move leaves them, or `None`
+/// for a drop on itself or inside its own section: what a fold kept by index
+/// is carried across the move with.
+pub fn moved_order(
+    headings: &[Heading],
+    from: usize,
+    to: usize,
+    zone: HeadingDrop,
+) -> Option<Vec<usize>> {
+    let section_end = |ix: usize| {
+        let level = headings[ix].level;
+        (ix + 1..headings.len())
+            .find(|&j| headings[j].level <= level)
+            .unwrap_or(headings.len())
+    };
+    if from >= headings.len() || to >= headings.len() {
+        return None;
+    }
+    let source_end = section_end(from);
+    if (from..source_end).contains(&to) {
+        return None;
+    }
+    // The heading the section goes in front of, as an old index.
+    let before = match zone {
+        HeadingDrop::Before => to,
+        HeadingDrop::AfterText => to + 1,
+        HeadingDrop::AfterSection => section_end(to),
+    };
+    let mut order: Vec<usize> = (0..headings.len())
+        .filter(|ix| !(from..source_end).contains(ix))
+        .collect();
+    let at = order
+        .iter()
+        .position(|&ix| ix >= before)
+        .unwrap_or(order.len());
+    order.splice(at..at, from..source_end);
+    Some(order)
+}
+
+/// `text` with heading `from`'s section moved to `zone` of heading `to`, or
+/// `None` when that moves nothing: a drop on itself, inside its own section,
+/// or where the section already is.
+///
+/// The section is the heading's line through the line before the next
+/// heading of its level or above. Levels are not changed. Every section ends
+/// in a blank line where it lands, as Obsidian leaves it: the note's last
+/// section gains the line ending it lacked when it moves up, and the text it
+/// is put after at the end of the note gains one too.
+pub fn move_heading(
+    text: &str,
+    headings: &[Heading],
+    from: usize,
+    to: usize,
+    zone: HeadingDrop,
+) -> Option<String> {
+    let line_start = |h: &Heading| {
+        text[..h.offset.min(text.len())]
+            .rfind('\n')
+            .map_or(0, |i| i + 1)
+    };
+    let source = headings.get(from)?;
+    let target = headings.get(to)?;
+    // The end of a heading's section, as an index into the headings.
+    let section_end = |ix: usize| {
+        let level = headings[ix].level;
+        (ix + 1..headings.len())
+            .find(|&j| headings[j].level <= level)
+            .unwrap_or(headings.len())
+    };
+    let at = |ix: usize| headings.get(ix).map_or(text.len(), line_start);
+    let source_end = section_end(from);
+    if (from..source_end).contains(&to) {
+        return None;
+    }
+    let (start, end) = (line_start(source), at(source_end));
+    let mut point = match zone {
+        HeadingDrop::Before => line_start(target),
+        HeadingDrop::AfterText => at(to + 1),
+        HeadingDrop::AfterSection => at(section_end(to)),
+    };
+    if (start..=end).contains(&point) {
+        return None;
+    }
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let blank = format!("{nl}{nl}");
+    let mut section = text[start..end].to_string();
+    if !section.ends_with(&blank) {
+        section.truncate(section.trim_end_matches(['\n', '\r']).len());
+        section.push_str(&blank);
+    }
+    let mut rest = String::with_capacity(text.len() + 4);
+    rest.push_str(&text[..start]);
+    rest.push_str(&text[end..]);
+    if point >= end {
+        point -= end - start;
+    }
+    if point == rest.len() && !rest.is_empty() && !rest.ends_with(&blank) {
+        if !rest.ends_with(nl) {
+            rest.push_str(nl);
+        }
+        rest.push_str(nl);
+        point = rest.len();
+    }
+    rest.insert_str(point, &section);
+    (rest != text).then_some(rest)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Outline's drag, against what Obsidian 1.15.1 wrote for the same
+    /// drops (`tools/obsidian-probe/results/2026-12-07-outline-drag.json`).
+    #[test]
+    fn a_dragged_heading_moves_its_section_as_obsidian_does() {
+        let doc = "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n# D\nd text\n";
+        let heads = |text: &str| -> Vec<Heading> {
+            let mut out = Vec::new();
+            let mut offset = 0;
+            for (line, l) in text.split('\n').enumerate() {
+                let level = l.bytes().take_while(|b| *b == b'#').count();
+                if level > 0 {
+                    out.push(Heading {
+                        text: l[level..].trim().to_string(),
+                        level: level as u8,
+                        line,
+                        offset,
+                    });
+                }
+                offset += l.len() + 1;
+            }
+            out
+        };
+        let go = |text: &str, from: &str, to: &str, zone| {
+            let h = heads(text);
+            let ix = |name: &str| h.iter().position(|x| x.text == name).unwrap();
+            move_heading(text, &h, ix(from), ix(to), zone)
+        };
+        use HeadingDrop::{AfterSection, AfterText, Before};
+        // The last section moved up gains its blank line; the note ends as
+        // the section before it did.
+        assert_eq!(
+            go(doc, "D", "A", AfterText).as_deref(),
+            Some("intro\n\n# A\na text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n")
+        );
+        // A heading takes its sub-headings along, and keeps its level.
+        assert_eq!(
+            go(doc, "B", "C", AfterText).as_deref(),
+            Some("intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n")
+        );
+        assert_eq!(
+            go(doc, "B1", "A", AfterText).as_deref(),
+            Some("intro\n\n# A\na text\n\n### B1\nb1 text\n\n## B\nb text\n\n## C\nc text\n\n# D\nd text\n")
+        );
+        assert_eq!(
+            go(doc, "C", "B1", Before).as_deref(),
+            Some("intro\n\n# A\na text\n\n## B\nb text\n\n## C\nc text\n\n### B1\nb1 text\n\n# D\nd text\n")
+        );
+        assert_eq!(
+            go(doc, "B", "D", Before).as_deref(),
+            Some("intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n")
+        );
+        // To the end of the note: the text it lands under gains a blank line.
+        let c_last = "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n\n## C\nc text\n\n";
+        assert_eq!(go(doc, "C", "D", AfterText).as_deref(), Some(c_last));
+        let bare = doc.trim_end_matches('\n');
+        assert_eq!(go(bare, "C", "D", AfterText).as_deref(), Some(c_last));
+        assert_eq!(go(bare, "D", "A", AfterText), go(doc, "D", "A", AfterText));
+        // A move in the middle leaves a note with no final newline without one.
+        assert!(go(bare, "B", "C", AfterText)
+            .unwrap()
+            .ends_with("# D\nd text"));
+        // Where it already is, on itself and inside itself: nothing.
+        for (from, to, zone) in [
+            ("B", "C", Before),
+            ("C", "D", Before),
+            ("C", "B1", AfterText),
+            ("B1", "B", AfterText),
+            ("B", "B1", Before),
+            ("B", "B1", AfterText),
+            ("A", "C", AfterText),
+            ("D", "D", Before),
+        ] {
+            assert_eq!(go(doc, from, to, zone), None, "{from} -> {to} {zone:?}");
+        }
+        // Under a folded row's whole section, which Obsidian was not asked.
+        assert_eq!(
+            go(doc, "D", "B", AfterSection).as_deref(),
+            Some("intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n\n## C\nc text\n\n")
+        );
+        // CRLF notes keep their line ending in what is added.
+        let crlf = "# A\r\na\r\n\r\n# D\r\nd";
+        assert_eq!(
+            go(crlf, "D", "A", Before).as_deref(),
+            Some("# D\r\nd\r\n\r\n# A\r\na\r\n\r\n")
+        );
+    }
+
+    #[test]
+    fn a_move_carries_the_headings_indices_with_it() {
+        let h = |level: u8| Heading {
+            text: String::new(),
+            level,
+            line: 0,
+            offset: 0,
+        };
+        // A, B, B1, C, D
+        let heads = [h(1), h(2), h(3), h(2), h(1)];
+        use HeadingDrop::{AfterSection, AfterText, Before};
+        assert_eq!(
+            moved_order(&heads, 1, 3, AfterText),
+            Some(vec![0, 3, 1, 2, 4])
+        );
+        assert_eq!(
+            moved_order(&heads, 4, 0, AfterText),
+            Some(vec![0, 4, 1, 2, 3])
+        );
+        assert_eq!(moved_order(&heads, 3, 2, Before), Some(vec![0, 1, 3, 2, 4]));
+        assert_eq!(
+            moved_order(&heads, 4, 1, AfterSection),
+            Some(vec![0, 1, 2, 4, 3])
+        );
+        assert_eq!(
+            moved_order(&heads, 0, 4, AfterText),
+            Some(vec![4, 0, 1, 2, 3])
+        );
+        assert_eq!(moved_order(&heads, 1, 2, Before), None);
+    }
+
+    #[test]
+    fn a_drop_is_before_a_row_on_its_top_half_and_under_an_open_parent_always() {
+        use HeadingDrop::{AfterSection, AfterText, Before};
+        assert_eq!(heading_drop_zone(3., 24., false, false), Before);
+        assert_eq!(heading_drop_zone(20., 24., false, false), AfterText);
+        assert_eq!(heading_drop_zone(3., 24., true, false), AfterText);
+        assert_eq!(heading_drop_zone(20., 24., true, false), AfterText);
+        assert_eq!(heading_drop_zone(3., 24., true, true), Before);
+        assert_eq!(heading_drop_zone(20., 24., true, true), AfterSection);
+    }
 
     fn nav(depth: usize, has_children: bool, collapsed: bool) -> NavRow {
         NavRow {

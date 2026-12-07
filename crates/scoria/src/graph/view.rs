@@ -502,6 +502,9 @@ impl GraphView {
                 &group_field,
                 |this, _, event: &InputEvent, cx| match event {
                     InputEvent::Submit => this.commit_group(cx),
+                    // Obsidian paints a group as its query is typed, with
+                    // no Enter (Parity gate day 2).
+                    InputEvent::Changed => this.group_typed(cx),
                     InputEvent::Cancel => {
                         this.editing_group = None;
                         cx.notify();
@@ -1376,18 +1379,21 @@ impl GraphView {
     }
 
     fn commit_group(&mut self, cx: &mut Context<Self>) {
-        let Some(ix) = self.editing_group.take() else {
+        self.group_typed(cx);
+        self.editing_group = None;
+        cx.notify();
+    }
+
+    /// The group being edited takes the field's text as it stands.
+    fn group_typed(&mut self, cx: &mut Context<Self>) {
+        let Some(ix) = self.editing_group else {
             return;
         };
         let text = self.group_field.read(cx).text().to_string();
-        if let Some(group) = self.config.color_groups.get_mut(ix) {
-            if group.query != text {
-                group.query = text;
-                self.rebuild(cx);
-                self.schedule_save(cx);
-            }
+        if set_group_query(&mut self.config, ix, text) {
+            self.rebuild(cx);
+            self.schedule_save(cx);
         }
-        cx.notify();
     }
 
     /// Writes `graph.json` a beat after the last change, so a slider drag
@@ -1974,6 +1980,34 @@ fn frame(
     Some((scale, point(-cx * scale, -cy * scale)))
 }
 
+/// Gives group `ix` the query `text`; `false` when that changes nothing,
+/// so a keystroke that leaves the query alone costs no rebuild.
+fn set_group_query(config: &mut GraphConfig, ix: usize, text: String) -> bool {
+    match config.color_groups.get_mut(ix) {
+        Some(group) if group.query != text => {
+            group.query = text;
+            true
+        }
+        _ => false,
+    }
+}
+
+/// The files that are nodes whatever "Attachments" says: notes and
+/// canvases. Everything else the vault shows is an attachment.
+fn is_note_node(kind: FileKind) -> bool {
+    matches!(kind, FileKind::Markdown | FileKind::Canvas)
+}
+
+/// A tag node's label: Obsidian names a node by the last part of its id,
+/// as it does a file's, so `#gate/d2/a` is drawn as `a` and `#day4` whole
+/// (Parity gate day 2).
+fn tag_label(tag: &str) -> String {
+    match tag.rsplit_once('/') {
+        Some((_, last)) if !last.is_empty() => last.to_string(),
+        _ => format!("#{tag}"),
+    }
+}
+
 /// Builds the node and edge lists for the current filters.
 fn build(
     state: &VaultState,
@@ -2037,7 +2071,20 @@ fn build(
         }
         let Some(search) = &filter else { return true };
         let (Some(meta), Some(text)) = (cache.file(path), texts.get(path)) else {
-            return true;
+            // A canvas has no metadata to ask, but its path still answers
+            // the search: `path:Daily` drops both of the gate vault's.
+            return !is_note_node(FileKind::from_path(path))
+                || search
+                    .matches(&SearchFile {
+                        path,
+                        content: "",
+                        tags: &[],
+                        frontmatter: None,
+                        blocks: &[],
+                        sections: &[],
+                        tasks: &[],
+                    })
+                    .is_some();
         };
         let (tags, blocks, sections, tasks) = inputs(meta, text);
         search
@@ -2064,9 +2111,23 @@ fn build(
             );
         }
     }
+    // A canvas is a node of its own with "Attachments" off, grey like a
+    // note and labelled with its extension (Obsidian 1.15, Parity gate
+    // day 2: both of the gate vault's canvases were in the graph).
+    for file in vault.files() {
+        if file.kind == FileKind::Canvas && passes(&file.path) {
+            add(
+                &mut index,
+                &mut nodes,
+                file.path.clone(),
+                label_of(&file.path),
+                NodeKind::Note,
+            );
+        }
+    }
     if show_attachments {
         for file in vault.files() {
-            if file.kind != FileKind::Markdown
+            if !is_note_node(file.kind)
                 && file.kind != FileKind::Other
                 && !excluded.is_excluded(&file.path)
             {
@@ -2086,7 +2147,7 @@ fn build(
     // Without this the centre is missing from the index and the whole
     // graph comes back empty.
     if let Some(center) = local {
-        let kind = if FileKind::from_path(center) == FileKind::Markdown {
+        let kind = if is_note_node(FileKind::from_path(center)) {
             NodeKind::Note
         } else {
             NodeKind::Attachment
@@ -2112,7 +2173,7 @@ fn build(
                 // An edge into the centre is drawn whatever the filters
                 // say about its kind, for the same reason the node is.
                 let is_center = local == Some(target.as_str());
-                if kind != FileKind::Markdown && !show_attachments && !is_center {
+                if !is_note_node(kind) && !show_attachments && !is_center {
                     continue;
                 }
                 if excluded.is_excluded(target) && !is_center {
@@ -2120,7 +2181,7 @@ fn build(
                 }
                 let to = match index.get(target) {
                     Some(&ix) => ix,
-                    None if kind == FileKind::Markdown => continue, // filtered out
+                    None if is_note_node(kind) => continue, // filtered out
                     None => add(
                         &mut index,
                         &mut nodes,
@@ -2158,7 +2219,7 @@ fn build(
                         &mut index,
                         &mut nodes,
                         format!("tag:{}", tag.to_lowercase()),
-                        format!("#{tag}"),
+                        tag_label(&tag),
                         NodeKind::Tag,
                     );
                     edge_set.insert((from as u32, to as u32));
@@ -2871,6 +2932,22 @@ mod tests {
         }
     }
 
+    /// A group's query is taken as it is typed; the same text again is no
+    /// change, so it asks for no rebuild.
+    #[test]
+    fn a_group_query_is_taken_as_it_is_typed() {
+        let mut config = GraphConfig::default();
+        config.color_groups.push(GraphColorGroup {
+            query: String::new(),
+            color: GraphColor { a: 1.0, rgb: 0 },
+            extra: Default::default(),
+        });
+        assert!(set_group_query(&mut config, 0, "path:Ar".into()));
+        assert_eq!(config.color_groups[0].query, "path:Ar");
+        assert!(!set_group_query(&mut config, 0, "path:Ar".into()));
+        assert!(!set_group_query(&mut config, 3, "x".into()));
+    }
+
     #[test]
     fn restore_keeps_the_panel_state_and_the_camera() {
         let mut config = GraphConfig {
@@ -2940,6 +3017,20 @@ mod tests {
         let built = finish(nodes, Vec::new(), Some([1].into_iter().collect()), true);
         let kept: Vec<&str> = built.nodes.iter().map(|n| n.id.as_str()).collect();
         assert_eq!(kept, ["lonely.png"]);
+    }
+
+    #[test]
+    fn a_canvas_is_a_node_without_attachments_and_an_image_is_not() {
+        assert!(is_note_node(FileKind::from_path("Map.canvas")));
+        assert!(is_note_node(FileKind::from_path("Note.md")));
+        assert!(!is_note_node(FileKind::from_path("shot.png")));
+        assert!(!is_note_node(FileKind::from_path("Table.base")));
+    }
+
+    #[test]
+    fn a_nested_tag_node_is_named_by_its_last_part() {
+        assert_eq!(tag_label("day4"), "#day4");
+        assert_eq!(tag_label("gate/d2/a"), "a");
     }
 
     #[test]

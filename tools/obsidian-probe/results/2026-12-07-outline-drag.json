@@ -1,0 +1,1137 @@
+{
+ "run": {
+  "startedAt": "2026-12-07T21:32:18.613Z",
+  "doc": "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n# D\nd text\n",
+  "steps": {
+   "s00": {
+    "version": "Doc - probe-vault - Obsidian 1.15.1",
+    "rows": [
+     {
+      "text": "A",
+      "cls": "tree-item-self is-clickable mod-collapsible",
+      "draggable": "true",
+      "x": 1312,
+      "y": 84.09375,
+      "w": 276,
+      "h": 24.890625
+     },
+     {
+      "text": "B",
+      "cls": "tree-item-self is-clickable mod-collapsible",
+      "draggable": "true",
+      "x": 1312,
+      "y": 111.078125,
+      "w": 276,
+      "h": 24.890625
+     },
+     {
+      "text": "B1",
+      "cls": "tree-item-self is-clickable",
+      "draggable": "true",
+      "x": 1312,
+      "y": 138.0625,
+      "w": 276,
+      "h": 24.890625
+     },
+     {
+      "text": "C",
+      "cls": "tree-item-self is-clickable",
+      "draggable": "true",
+      "x": 1312,
+      "y": 164.953125,
+      "w": 276,
+      "h": 24.890625
+     },
+     {
+      "text": "D",
+      "cls": "tree-item-self is-clickable",
+      "draggable": "true",
+      "x": 1312,
+      "y": 191.84375,
+      "w": 276,
+      "h": 24.890625
+     }
+    ],
+    "html": "<div class=\"nav-header\"><div class=\"nav-buttons-container\"><div class=\"clickable-icon nav-action-button\" aria-label=\"Show search filter\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-search\"><path d=\"m21 21-4.34-4.34\"></path><circle cx=\"11\" cy=\"11\" r=\"8\"></circle></svg></div><div class=\"clickable-icon nav-action-button\" aria-label=\"Auto-scroll to current section\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-gallery-vertical\"><path d=\"M3 2h18\"></path><rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"></rect><path d=\"M3 22h18\"></path></svg></div><div class=\"clickable-icon nav-action-button\" aria-label=\"Collapse all\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-chevrons-down-up\"><path d=\"m7 20 5-5 5 5\"></path><path d=\"m7 4 5 5 5-5\"></path></svg></div></div><div class=\"search-input-container\" style=\"display: none;\"><input enterkeyhint=\"search\" type=\"search\" spellcheck=\"false\" placeholder=\"Search...\"><div class=\"search-input-clear-button\" aria-label=\"Clear search\"></div></div></div><div class=\"view-header\"><div class=\"view-header-left\"><div class=\"view-header-nav-buttons\"><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate back\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-arrow-left\"><path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path></svg></button><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate forward\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-arrow-right\"><path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path></svg></button></div></div><div class=\"view-header-title-container mod-at-start mod-fade mod-at-end\"><div class=\"view-header-title-parent\"></div><div class=\"view-header-title\">Outline</div></div><div class=\"view-actions mod-raised\"><button class=\"clickable-icon view-action mod-bookmark\" aria-label=\"Bookmark\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"><path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"></path></svg></button><button class=\"clickable-icon view-action\" aria-label=\"More options\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-more-vertical\"><circle cx=\"12\" cy=\"12\" r=\"1\"></circle><circle cx=\"12\" cy=\"5\" r=\"1\"></circle><circle cx=\"12\" cy=\"19\" r=\"1\"></circle></svg></button></div></div><div class=\"view-content node-insert-event\" style=\"position: relative;\"><div style=\"\"><div style=\"width: 1px; height: 0.1px; margin-bottom: 0px;\"></div><div class=\"tree-item\"><div class=\"tree-item-self is-clickable mod-collapsible\" draggable=\"true\" style=\"margin-inline-start: 0px !important; padding-inline-start: 24px !important;\"><div class=\"tree-item-icon collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon right-triangle\"><path d=\"M3 8L12 17L21 8\""
+   },
+   "s01": {
+    "top": {
+     "started": true,
+     "data": {
+      "items": [
+       {
+        "mimeType": "text/plain",
+        "data": "C"
+       }
+      ],
+      "dragOperationsMask": -1
+     },
+     "error": null,
+     "rows": [
+      {
+       "text": "A",
+       "cls": "tree-item-self is-clickable mod-collapsible",
+       "draggable": "true",
+       "x": 1312,
+       "y": 84.09375,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "B",
+       "cls": "tree-item-self is-clickable mod-collapsible is-being-dragged-over",
+       "draggable": "true",
+       "x": 1312,
+       "y": 111.078125,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "B1",
+       "cls": "tree-item-self is-clickable",
+       "draggable": "true",
+       "x": 1312,
+       "y": 138.0625,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "C",
+       "cls": "tree-item-self is-clickable is-being-dragged",
+       "draggable": "true",
+       "x": 1312,
+       "y": 164.953125,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "D",
+       "cls": "tree-item-self is-clickable",
+       "draggable": "true",
+       "x": 1312,
+       "y": 191.84375,
+       "w": 276,
+       "h": 24.890625
+      }
+     ],
+     "extra": {
+      "marked": [
+       {
+        "tag": "DIV",
+        "cls": "drop-indicator is-active",
+        "text": "",
+        "rect": [
+         0,
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "tree-item-self is-clickable mod-collapsible is-being-dragged-over",
+        "text": "B",
+        "rect": [
+         1312,
+         111.078125,
+         276,
+         24.890625
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "tree-item-self is-clickable is-being-dragged",
+        "text": "C",
+        "rect": [
+         1312,
+         164.953125,
+         276,
+         24.890625
+        ]
+       }
+      ],
+      "body": [
+       {
+        "cls": "drag-ghost",
+        "text": "C"
+       }
+      ]
+     },
+     "afterCancel": "unchanged"
+    },
+    "middle": {
+     "started": true,
+     "data": {
+      "items": [
+       {
+        "mimeType": "text/plain",
+        "data": "C"
+       }
+      ],
+      "dragOperationsMask": -1
+     },
+     "error": null,
+     "rows": [
+      {
+       "text": "A",
+       "cls": "tree-item-self is-clickable mod-collapsible",
+       "draggable": "true",
+       "x": 1312,
+       "y": 84.09375,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "B",
+       "cls": "tree-item-self is-clickable mod-collapsible is-being-dragged-over",
+       "draggable": "true",
+       "x": 1312,
+       "y": 111.078125,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "B1",
+       "cls": "tree-item-self is-clickable",
+       "draggable": "true",
+       "x": 1312,
+       "y": 138.0625,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "C",
+       "cls": "tree-item-self is-clickable is-being-dragged",
+       "draggable": "true",
+       "x": 1312,
+       "y": 164.953125,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "D",
+       "cls": "tree-item-self is-clickable",
+       "draggable": "true",
+       "x": 1312,
+       "y": 191.84375,
+       "w": 276,
+       "h": 24.890625
+      }
+     ],
+     "extra": {
+      "marked": [
+       {
+        "tag": "DIV",
+        "cls": "drop-indicator is-active",
+        "text": "",
+        "rect": [
+         0,
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "tree-item-self is-clickable mod-collapsible is-being-dragged-over",
+        "text": "B",
+        "rect": [
+         1312,
+         111.078125,
+         276,
+         24.890625
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "tree-item-self is-clickable is-being-dragged",
+        "text": "C",
+        "rect": [
+         1312,
+         164.953125,
+         276,
+         24.890625
+        ]
+       }
+      ],
+      "body": [
+       {
+        "cls": "drag-ghost",
+        "text": "C"
+       }
+      ]
+     },
+     "afterCancel": "unchanged"
+    },
+    "bottom": {
+     "started": true,
+     "data": {
+      "items": [
+       {
+        "mimeType": "text/plain",
+        "data": "C"
+       }
+      ],
+      "dragOperationsMask": -1
+     },
+     "error": null,
+     "rows": [
+      {
+       "text": "A",
+       "cls": "tree-item-self is-clickable mod-collapsible",
+       "draggable": "true",
+       "x": 1312,
+       "y": 84.09375,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "B",
+       "cls": "tree-item-self is-clickable mod-collapsible is-being-dragged-over",
+       "draggable": "true",
+       "x": 1312,
+       "y": 111.078125,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "B1",
+       "cls": "tree-item-self is-clickable",
+       "draggable": "true",
+       "x": 1312,
+       "y": 138.0625,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "C",
+       "cls": "tree-item-self is-clickable is-being-dragged",
+       "draggable": "true",
+       "x": 1312,
+       "y": 164.953125,
+       "w": 276,
+       "h": 24.890625
+      },
+      {
+       "text": "D",
+       "cls": "tree-item-self is-clickable",
+       "draggable": "true",
+       "x": 1312,
+       "y": 191.84375,
+       "w": 276,
+       "h": 24.890625
+      }
+     ],
+     "extra": {
+      "marked": [
+       {
+        "tag": "DIV",
+        "cls": "drop-indicator is-active",
+        "text": "",
+        "rect": [
+         0,
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "tree-item-self is-clickable mod-collapsible is-being-dragged-over",
+        "text": "B",
+        "rect": [
+         1312,
+         111.078125,
+         276,
+         24.890625
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "tree-item-self is-clickable is-being-dragged",
+        "text": "C",
+        "rect": [
+         1312,
+         164.953125,
+         276,
+         24.890625
+        ]
+       }
+      ],
+      "body": [
+       {
+        "cls": "drag-ghost",
+        "text": "C"
+       }
+      ]
+     },
+     "afterCancel": "unchanged"
+    }
+   },
+   "s02": [
+    {
+     "from": "D",
+     "to": "A",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "D",
+      "B",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "A",
+     "at": "middle",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "D",
+      "B",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "A",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "D",
+      "B",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "B",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n## C\nc text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B",
+      "C",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "B",
+     "at": "middle",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n## C\nc text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B",
+      "C",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "B",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n## C\nc text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B",
+      "C",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "C",
+     "at": "top",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "C",
+     "at": "middle",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "C",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "C",
+      "B",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "C",
+     "at": "top",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "C",
+     "at": "middle",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "C",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n## C\nc text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B",
+      "C",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "A",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n### B1\nb1 text\n\n## B\nb text\n\n## C\nc text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B1",
+      "B",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "A",
+     "at": "middle",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n### B1\nb1 text\n\n## B\nb text\n\n## C\nc text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B1",
+      "B",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "A",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n### B1\nb1 text\n\n## B\nb text\n\n## C\nc text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B1",
+      "B",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "D",
+     "at": "top",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "D",
+     "at": "middle",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "D",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "D",
+      "C"
+     ]
+    },
+    {
+     "from": "A",
+     "to": "D",
+     "at": "top",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "A",
+     "to": "D",
+     "at": "middle",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "A",
+     "to": "D",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# D\nd text\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "D",
+      "A",
+      "B",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "B1",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n## C\nc text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "B",
+      "C",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "B1",
+     "at": "middle",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "B1",
+     "at": "bottom",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "B1",
+     "at": "top",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "B1",
+     "at": "middle",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "B1",
+     "at": "bottom",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "B",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n# D\nd text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "B",
+      "D",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "B",
+     "at": "middle",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n# D\nd text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "B",
+      "D",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "B",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n# D\nd text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "B",
+      "D",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "B1",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n# D\nd text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "B",
+      "D",
+      "B1",
+      "C"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "B1",
+     "at": "middle",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "D",
+      "C"
+     ]
+    },
+    {
+     "from": "D",
+     "to": "B1",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n\n## C\nc text\n\n",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "D",
+      "C"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "D",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "C",
+      "B",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "D",
+     "at": "middle",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "C",
+      "B",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "B",
+     "to": "D",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## C\nc text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n",
+     "outline": [
+      "A",
+      "C",
+      "D",
+      "B",
+      "B1"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "A",
+     "at": "top",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "C",
+      "B",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "A",
+     "at": "middle",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "C",
+      "B",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "C",
+     "to": "A",
+     "at": "bottom",
+     "started": true,
+     "text": "intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n",
+     "outline": [
+      "A",
+      "C",
+      "B",
+      "B1",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "B",
+     "at": "top",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "B",
+     "at": "middle",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    },
+    {
+     "from": "B1",
+     "to": "B",
+     "at": "bottom",
+     "started": true,
+     "text": "unchanged",
+     "outline": [
+      "A",
+      "B",
+      "B1",
+      "C",
+      "D"
+     ]
+    }
+   ],
+   "s03": {
+    "doc": "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n# D\nd text",
+    "runs": [
+     {
+      "from": "D",
+      "to": "A",
+      "at": "top",
+      "started": true,
+      "text": "intro\n\n# A\na text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+      "outline": [
+       "A",
+       "D",
+       "B",
+       "B1",
+       "C"
+      ]
+     },
+     {
+      "from": "D",
+      "to": "A",
+      "at": "middle",
+      "started": true,
+      "text": "intro\n\n# A\na text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+      "outline": [
+       "A",
+       "D",
+       "B",
+       "B1",
+       "C"
+      ]
+     },
+     {
+      "from": "D",
+      "to": "A",
+      "at": "bottom",
+      "started": true,
+      "text": "intro\n\n# A\na text\n\n# D\nd text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+      "outline": [
+       "A",
+       "D",
+       "B",
+       "B1",
+       "C"
+      ]
+     },
+     {
+      "from": "C",
+      "to": "D",
+      "at": "top",
+      "started": true,
+      "text": "unchanged",
+      "outline": [
+       "A",
+       "B",
+       "B1",
+       "C",
+       "D"
+      ]
+     },
+     {
+      "from": "C",
+      "to": "D",
+      "at": "middle",
+      "started": true,
+      "text": "unchanged",
+      "outline": [
+       "A",
+       "B",
+       "B1",
+       "C",
+       "D"
+      ]
+     },
+     {
+      "from": "C",
+      "to": "D",
+      "at": "bottom",
+      "started": true,
+      "text": "intro\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text\n\n## C\nc text\n\n",
+      "outline": [
+       "A",
+       "B",
+       "B1",
+       "D",
+       "C"
+      ]
+     },
+     {
+      "from": "A",
+      "to": "D",
+      "at": "top",
+      "started": true,
+      "text": "unchanged",
+      "outline": [
+       "A",
+       "B",
+       "B1",
+       "C",
+       "D"
+      ]
+     },
+     {
+      "from": "A",
+      "to": "D",
+      "at": "middle",
+      "started": true,
+      "text": "unchanged",
+      "outline": [
+       "A",
+       "B",
+       "B1",
+       "C",
+       "D"
+      ]
+     },
+     {
+      "from": "A",
+      "to": "D",
+      "at": "bottom",
+      "started": true,
+      "text": "intro\n\n# D\nd text\n\n# A\na text\n\n## B\nb text\n\n### B1\nb1 text\n\n## C\nc text\n\n",
+      "outline": [
+       "D",
+       "A",
+       "B",
+       "B1",
+       "C"
+      ]
+     },
+     {
+      "from": "B",
+      "to": "C",
+      "at": "top",
+      "started": true,
+      "text": "unchanged",
+      "outline": [
+       "A",
+       "B",
+       "B1",
+       "C",
+       "D"
+      ]
+     },
+     {
+      "from": "B",
+      "to": "C",
+      "at": "middle",
+      "started": true,
+      "text": "unchanged",
+      "outline": [
+       "A",
+       "B",
+       "B1",
+       "C",
+       "D"
+      ]
+     },
+     {
+      "from": "B",
+      "to": "C",
+      "at": "bottom",
+      "started": true,
+      "text": "intro\n\n# A\na text\n\n## C\nc text\n\n## B\nb text\n\n### B1\nb1 text\n\n# D\nd text",
+      "outline": [
+       "A",
+       "C",
+       "B",
+       "B1",
+       "D"
+      ]
+     }
+    ]
+   }
+  },
+  "finishedAt": "2026-12-07T21:34:38.993Z"
+ }
+}

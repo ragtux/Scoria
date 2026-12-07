@@ -629,7 +629,14 @@ pub fn build_widgets(
             BlockKind::HtmlBlock { content } => {
                 html_images(content).is_some() || html_block_renders(content)
             }
-            BlockKind::Paragraph { content } => is_lone_embed(content),
+            BlockKind::Paragraph { content } => {
+                if is_lone_embed(content) {
+                    true
+                } else {
+                    line_embed_widgets(&mut b, content, &mut out);
+                    false
+                }
+            }
             // An image alone in a list item or a quote is drawn on the
             // marker's own line, which stays painted beside it.
             BlockKind::List { .. } | BlockKind::BlockQuote { .. } => {
@@ -654,21 +661,53 @@ pub fn build_widgets(
 /// A paragraph that is one embed and nothing else, which Live Preview
 /// draws as the embed in place of its source.
 fn is_lone_embed(content: &[Inline<'_>]) -> bool {
-    match content {
-        [one] => match &one.kind {
-            InlineKind::Wikilink { embed, .. } => *embed,
-            InlineKind::Image {
-                kind: LinkKind::Inline,
-                ..
-            } => true,
-            InlineKind::Image {
-                kind: LinkKind::Reference,
-                destination,
-                ..
-            } => crate::remote::is_remote(destination),
-            _ => false,
-        },
+    matches!(content, [one] if is_embed(one))
+}
+
+/// An inline Live Preview can draw as an embed.
+fn is_embed(inline: &Inline<'_>) -> bool {
+    match &inline.kind {
+        InlineKind::Wikilink { embed, .. } => *embed,
+        InlineKind::Image {
+            kind: LinkKind::Inline,
+            ..
+        } => true,
+        InlineKind::Image {
+            kind: LinkKind::Reference,
+            destination,
+            ..
+        } => crate::remote::is_remote(destination),
         _ => false,
+    }
+}
+
+/// The widgets of a paragraph that is more than one embed: every embed that
+/// has a source line to itself, the paragraph's other lines staying text.
+/// Obsidian draws `![[Map.canvas]]` followed by `#tag` on the next line as
+/// the canvas over the tag (Parity gate day 2); an embed sharing its line
+/// with text stays source here.
+fn line_embed_widgets(b: &mut Builder<'_>, content: &[Inline<'_>], out: &mut Vec<Widget>) {
+    let text = b.text;
+    for inline in content.iter().filter(|i| is_embed(i)) {
+        let (start, end) = (inline.span.start, inline.span.end);
+        let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
+        let line_end = text[end..].find('\n').map_or(text.len(), |i| end + i);
+        if !text[line_start..start].trim().is_empty() || !text[end..line_end].trim().is_empty() {
+            continue;
+        }
+        let alone = Block {
+            kind: BlockKind::Paragraph {
+                content: vec![inline.clone()],
+            },
+            span: inline.span,
+            id: None,
+        };
+        if let Some(built) = b.block(&alone, false) {
+            out.push(Widget {
+                span: start..end,
+                block: built,
+            });
+        }
     }
 }
 
@@ -3553,6 +3592,17 @@ mod tests {
             first_embed(&w[3].block).kind,
             EmbedKind::Remote(_)
         ));
+    }
+
+    /// An embed with a line to itself inside a longer paragraph is a widget
+    /// over that line alone; one sharing its line with text is not.
+    #[test]
+    fn an_embed_on_its_own_line_of_a_paragraph_is_a_widget() {
+        let src = "![[pic.png]]\n#day4 \n\nbefore\n  ![[pic.png|60]]\nafter ![[pic.png]]\n";
+        let w = widgets(src, &stub());
+        let shown: Vec<&str> = w.iter().map(|w| &src[w.span.clone()]).collect();
+        assert_eq!(shown, vec!["![[pic.png]]", "![[pic.png|60]]"]);
+        assert!(matches!(first_embed(&w[1].block).width, Some(60.)));
     }
 
     #[test]

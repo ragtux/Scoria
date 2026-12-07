@@ -261,38 +261,52 @@ pub fn filter_field<V: 'static>(
     on_clear: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
 ) -> gpui::Div {
     let has_text = !input.read(cx).text().is_empty();
-    div().flex_shrink_0().px(px(8.)).pb(px(8.)).child(
-        div()
-            .relative()
-            .w_full()
-            .h(px(30.))
-            .child(input)
-            .child(
-                div()
-                    .absolute()
-                    .left(px(8.))
-                    .top(px(0.))
-                    .h(px(30.))
-                    .flex()
-                    .items_center()
-                    .child(icon("search", 14., theme.tokens.text_muted)),
-            )
-            .children(has_text.then(|| {
-                div()
-                    .id(clear_id)
-                    .absolute()
-                    .right(px(2.))
-                    .top(px(0.))
-                    .w(px(28.))
-                    .h(px(30.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .rounded_full()
-                    .tooltip(tooltip("Clear search"))
-                    .on_click(cx.listener(move |this, _, window, cx| on_clear(this, window, cx)))
-                    .child(icon("x", 14., theme.tokens.text_muted))
-            })),
-    )
+    // Both wrappers are columns, so the field is stretched to the pane's
+    // width rather than asked for a percentage of it: under the Backlinks
+    // pane's open match cards a percentage alone came out as the field's
+    // padding, 40 px (Parity gate day 2).
+    div()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .px(px(8.))
+        .pb(px(8.))
+        .child(
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .w_full()
+                .h(px(30.))
+                .child(input)
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(8.))
+                        .top(px(0.))
+                        .h(px(30.))
+                        .flex()
+                        .items_center()
+                        .child(icon("search", 14., theme.tokens.text_muted)),
+                )
+                .children(has_text.then(|| {
+                    div()
+                        .id(clear_id)
+                        .absolute()
+                        .right(px(2.))
+                        .top(px(0.))
+                        .w(px(28.))
+                        .h(px(30.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .rounded_full()
+                        .tooltip(tooltip("Clear search"))
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| on_clear(this, window, cx)),
+                        )
+                        .child(icon("x", 14., theme.tokens.text_muted))
+                })),
+        )
 }
