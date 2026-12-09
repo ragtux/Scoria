@@ -240,3 +240,8 @@ fetches; the release notes repeat the fingerprint that signed each release. Secu
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+### Experimental community plugins (fork)
+
+See [the local plugin developer example](examples/community-plugin/README.md) for the WIT API, build instructions, installation, and current limitations.

@@ -342,6 +342,7 @@ enum Flag {
     /// A community plugin id in `community-plugins.json`; enabled means
     /// listed.
     CommunityPlugin(String),
+    NativePlugin(String),
     /// A CSS snippet by its name (`wider.css` is `wider`); enabled means
     /// listed in `appearance.json`'s `enabledCssSnippets`.
     CssSnippet(String),
@@ -1568,6 +1569,7 @@ pub enum SettingChange {
     Switcher(SwitcherConfig),
     CorePlugins(CorePlugins),
     CommunityPlugins(Vec<String>),
+    NativePlugins(Vec<String>),
     /// `hotkeys.json` whole: the map in the file's order with one entry
     /// added, changed or removed.
     Hotkeys(Hotkeys),
@@ -1610,6 +1612,7 @@ impl SettingChange {
             SettingChange::Switcher(_) => "switcher.json",
             SettingChange::CorePlugins(_) => "core-plugins.json",
             SettingChange::CommunityPlugins(_) => "community-plugins.json",
+            SettingChange::NativePlugins(_) => "scoria-community-plugins.json",
             SettingChange::Hotkeys(_) => "hotkeys.json",
             SettingChange::DailyNotes(_) => "daily-notes.json",
             SettingChange::Templates(_) => "templates.json",
@@ -1698,6 +1701,7 @@ impl Flag {
                 core_plugin_enabled(state.core_plugins().as_ref(), id, *default_on)
             }
             Flag::CommunityPlugin(id) => state.community_plugins().contains(id),
+            Flag::NativePlugin(id) => state.native_plugins().contains(id),
             Flag::CssSnippet(name) => state
                 .appearance()
                 .enabled_css_snippets
@@ -1727,6 +1731,12 @@ impl Flag {
                 id,
                 self.is_on(state),
             )),
+            Flag::NativePlugin(id) => {
+                let mut plugins = state.native_plugins().clone();
+                if plugins.contains(id) { plugins.retain(|p| p != id); }
+                else { plugins.push(id.clone()); }
+                SettingChange::NativePlugins(plugins)
+            }
             Flag::CommunityPlugin(id) => {
                 let mut plugins = state.community_plugins().clone();
                 match plugins.iter().position(|p| p == id) {
@@ -3988,7 +3998,7 @@ impl SettingsView {
         let mut items = vec![
             item(
                 "Community plugins",
-                "Browse and install community plugins made by the community.",
+                "Install Scoria plugins manually in the vault configuration plugins folder; reopen the vault to discover new plugins. Only enable plugins you trust.",
                 Control::Button("Browse".into()),
             ),
             item(
@@ -4011,16 +4021,19 @@ impl SettingsView {
                 if !m.author.is_empty() {
                     title.push_str(&format!(" By {}", m.author));
                 }
-                items.push(
-                    toggle(
-                        &title,
-                        &m.description,
-                        state.community_plugins().contains(&m.id),
-                        Flag::CommunityPlugin(m.id.clone()),
-                    )
-                    // Scoria runs no plugins; the list is Obsidian's.
-                    .not_yet(),
-                );
+                #[cfg(feature = "plugins")]
+                if let Some(permissions) = m.extra.get("scoria")
+                    .and_then(|value| serde_json::from_value::<scoria_plugin::Permissions>(value.clone()).ok())
+                    .filter(|p| p.api_version == 1)
+                {
+                    let description = format!("{} · Scoria WASM · Active note read: {} · Active note edit: {}",
+                        m.description, permissions.read_active_note, permissions.write_active_note);
+                    items.push(toggle(&title, &description, state.native_plugins().contains(&m.id),
+                        Flag::NativePlugin(m.id.clone())));
+                    continue;
+                }
+                items.push(toggle(&title, &m.description, state.community_plugins().contains(&m.id),
+                    Flag::CommunityPlugin(m.id.clone())).not_yet());
             }
         }
         items

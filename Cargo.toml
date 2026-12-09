@@ -9,6 +9,7 @@ members = [
     "crates/scoria-mcp",
     "crates/scoria-llm-mcp",
     "crates/scoria-commands",
+    "crates/scoria-plugin",
     "crates/scoria-control",
     "crates/scoria-cli",
     "crates/scoria-search",
