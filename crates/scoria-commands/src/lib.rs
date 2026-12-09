@@ -207,7 +207,9 @@ impl CommandRegistry {
     /// Community commands are tracked explicitly, not inferred from the ID
     /// prefix or from unknown entries in a vault's hotkeys.json.
     pub fn register_community(&mut self, command: Command) -> bool {
-        if self.index.contains_key(&command.id) { return false; }
+        if self.index.contains_key(&command.id) {
+            return false;
+        }
         self.community.insert(command.id.clone());
         self.register(command);
         true
@@ -220,9 +222,14 @@ impl CommandRegistry {
     /// Reserve known built-in IDs and their namespaces, even for disabled
     /// core plugins. Unknown hotkey entries are not built-in commands.
     pub fn reserves_command(&self, id: &str) -> bool {
-        if self.get(id).is_some() || plugin_of(id).is_some() { return true; }
-        let Some((prefix, _)) = id.split_once(':') else { return false; };
-        self.iter().any(|c| c.id.split_once(':').is_some_and(|(p, _)| p == prefix))
+        if self.get(id).is_some() || plugin_of(id).is_some() {
+            return true;
+        }
+        let Some((prefix, _)) = id.split_once(':') else {
+            return false;
+        };
+        self.iter()
+            .any(|c| c.id.split_once(':').is_some_and(|(p, _)| p == prefix))
     }
 
     pub fn get(&self, id: &str) -> Option<&Command> {
@@ -533,8 +540,11 @@ mod plugin_tests {
         assert!(registry.reserves_command("graph:plugin-command"));
         assert!(!registry.reserves_command("example-plugin:count-words"));
         let command = Command {
-            id: "example-plugin:count-words".into(), name: "Example: Count words".into(),
-            hotkeys: Vec::new(), default_hotkeys: Vec::new(), custom: false,
+            id: "example-plugin:count-words".into(),
+            name: "Example: Count words".into(),
+            hotkeys: Vec::new(),
+            default_hotkeys: Vec::new(),
+            custom: false,
         };
         assert!(registry.register_community(command.clone()));
         assert!(registry.is_community(&command.id));

@@ -70,11 +70,7 @@ pub fn known_vaults() -> Vec<PathBuf> {
 }
 
 /// The vault a file belongs to.
-fn vault_of(
-    file: &Path,
-    known: &[PathBuf],
-    has_config: impl Fn(&Path) -> bool,
-) -> Option<PathBuf> {
+fn vault_of(file: &Path, known: &[PathBuf], has_config: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     let parents = || file.ancestors().skip(1);
     if let Some(root) = parents().find(|dir| has_config(dir)) {
         return Some(root.to_path_buf());

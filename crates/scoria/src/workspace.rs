@@ -494,9 +494,9 @@ pub const RUNNABLE: &[&str] = &[
 /// registry that has `hotkeys.json` applied.
 pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
     let ctx = Some("Workspace");
-    let bindings: Vec<KeyBinding> = registry.iter()
-        .filter(|c| RUNNABLE.contains(&c.id.as_str())
-            || registry.is_community(&c.id))
+    let bindings: Vec<KeyBinding> = registry
+        .iter()
+        .filter(|c| RUNNABLE.contains(&c.id.as_str()) || registry.is_community(&c.id))
         .flat_map(|c| {
             c.hotkeys.iter().filter_map(|h| {
                 let keys = keystroke(h)?;
@@ -666,7 +666,10 @@ impl VaultState {
         note("community-plugins.json", community_plugins.as_ref().err());
         let community_plugins = community_plugins.unwrap_or_default();
         let native_plugins = vault.read_config::<Vec<String>>("scoria-community-plugins.json");
-        note("scoria-community-plugins.json", native_plugins.as_ref().err());
+        note(
+            "scoria-community-plugins.json",
+            native_plugins.as_ref().err(),
+        );
         let native_plugins = native_plugins.unwrap_or_default().unwrap_or_default();
         let plugin_manifests = vault.plugin_manifests();
         let palette = vault.command_palette_config();
@@ -855,7 +858,9 @@ impl VaultState {
     }
 
     pub fn native_plugins(&self) -> RwLockReadGuard<'_, Vec<String>> {
-        self.native_plugins.read().unwrap_or_else(|e| e.into_inner())
+        self.native_plugins
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn community_plugins(&self) -> RwLockReadGuard<'_, Vec<String>> {
@@ -1011,9 +1016,13 @@ impl VaultState {
                     Some(config.clone());
             }
             SettingChange::NativePlugins(config) => {
-                self.vault().replace_config("scoria-community-plugins.json", config)
+                self.vault()
+                    .replace_config("scoria-community-plugins.json", config)
                     .map_err(|e| e.to_string())?;
-                *self.native_plugins.write().unwrap_or_else(|e| e.into_inner()) = config.clone();
+                *self
+                    .native_plugins
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner()) = config.clone();
             }
             SettingChange::CommunityPlugins(config) => {
                 self.write_config("community-plugins.json", config)?;
@@ -4956,7 +4965,8 @@ impl Workspace {
         self._watcher = None;
         self.state = None;
         #[cfg(feature = "plugins")]
-        self.native_plugins.replace(scoria_plugin::Runtime::default());
+        self.native_plugins
+            .replace(scoria_plugin::Runtime::default());
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
     }
@@ -5094,10 +5104,10 @@ impl Workspace {
     #[cfg(feature = "plugins")]
     fn load_native_plugins(&mut self, state: &VaultState, cx: &mut Context<Self>) {
         let builtins = CommandRegistry::with_known_ids();
-        let (runtime, errors) = scoria_plugin::Runtime::load(
-            &state.vault(), &state.native_plugins(),
-            |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
-        );
+        let (runtime, errors) =
+            scoria_plugin::Runtime::load(&state.vault(), &state.native_plugins(), |id| {
+                RUNNABLE.contains(&id) || builtins.reserves_command(id)
+            });
         self.native_plugins.replace(runtime);
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
@@ -5108,13 +5118,20 @@ impl Workspace {
     fn run_native_plugin(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         // Use the actual editor buffer, including unsaved edits. Only an
         // editing leaf may accept a replacement; normal undo/autosave applies.
-        let active = self.current.as_ref().filter(|path| path.ends_with(".md"))
+        let active = self
+            .current
+            .as_ref()
+            .filter(|path| path.ends_with(".md"))
             .and_then(|path| {
                 let editor = self.editor.read(cx);
-                (editor.name.as_ref() == path.as_str()).then(|| (path.clone(), editor.text().to_string()))
+                (editor.name.as_ref() == path.as_str())
+                    .then(|| (path.clone(), editor.text().to_string()))
             });
         let editable = self.mode.is_editing() && active.is_some();
-        let result = self.native_plugins.borrow_mut().run(id, active.clone(), editable);
+        let result = self
+            .native_plugins
+            .borrow_mut()
+            .run(id, active.clone(), editable);
         match result {
             Ok(outcome) => {
                 if let (Some(replacement), Some((_, previous))) = (outcome.replacement, active) {
@@ -5124,7 +5141,9 @@ impl Workspace {
                         });
                     }
                 }
-                for notice in outcome.notices { self.report(notice, cx); }
+                for notice in outcome.notices {
+                    self.report(notice, cx);
+                }
                 if !self.running_from_slash {
                     self.recent_commands.retain(|r| r != id);
                     self.recent_commands.insert(0, id.to_string());
@@ -5147,8 +5166,11 @@ impl Workspace {
         #[cfg(feature = "plugins")]
         for command in self.native_plugins.borrow().commands() {
             registry.register_community(scoria_commands::Command {
-                id: command.id.clone(), name: command.name.clone(),
-                hotkeys: Vec::new(), default_hotkeys: Vec::new(), custom: false,
+                id: command.id.clone(),
+                name: command.name.clone(),
+                hotkeys: Vec::new(),
+                default_hotkeys: Vec::new(),
+                custom: false,
             });
         }
         match overrides {

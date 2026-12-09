@@ -1733,8 +1733,11 @@ impl Flag {
             )),
             Flag::NativePlugin(id) => {
                 let mut plugins = state.native_plugins().clone();
-                if plugins.contains(id) { plugins.retain(|p| p != id); }
-                else { plugins.push(id.clone()); }
+                if plugins.contains(id) {
+                    plugins.retain(|p| p != id);
+                } else {
+                    plugins.push(id.clone());
+                }
                 SettingChange::NativePlugins(plugins)
             }
             Flag::CommunityPlugin(id) => {
@@ -4022,18 +4025,35 @@ impl SettingsView {
                     title.push_str(&format!(" By {}", m.author));
                 }
                 #[cfg(feature = "plugins")]
-                if let Some(permissions) = m.extra.get("scoria")
-                    .and_then(|value| serde_json::from_value::<scoria_plugin::Permissions>(value.clone()).ok())
+                if let Some(permissions) = m
+                    .extra
+                    .get("scoria")
+                    .and_then(|value| {
+                        serde_json::from_value::<scoria_plugin::Permissions>(value.clone()).ok()
+                    })
                     .filter(|p| p.api_version == 1)
                 {
-                    let description = format!("{} · Scoria WASM · Active note read: {} · Active note edit: {}",
-                        m.description, permissions.read_active_note, permissions.write_active_note);
-                    items.push(toggle(&title, &description, state.native_plugins().contains(&m.id),
-                        Flag::NativePlugin(m.id.clone())));
+                    let description = format!(
+                        "{} · Scoria WASM · Active note read: {} · Active note edit: {}",
+                        m.description, permissions.read_active_note, permissions.write_active_note
+                    );
+                    items.push(toggle(
+                        &title,
+                        &description,
+                        state.native_plugins().contains(&m.id),
+                        Flag::NativePlugin(m.id.clone()),
+                    ));
                     continue;
                 }
-                items.push(toggle(&title, &m.description, state.community_plugins().contains(&m.id),
-                    Flag::CommunityPlugin(m.id.clone())).not_yet());
+                items.push(
+                    toggle(
+                        &title,
+                        &m.description,
+                        state.community_plugins().contains(&m.id),
+                        Flag::CommunityPlugin(m.id.clone()),
+                    )
+                    .not_yet(),
+                );
             }
         }
         items
