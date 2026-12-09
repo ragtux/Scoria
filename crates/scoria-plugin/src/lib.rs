@@ -2,14 +2,20 @@
 //! filesystem access, network, subprocesses or native artifact loading.
 use scoria_vault::Vault;
 use serde::Deserialize;
-use std::{collections::BTreeMap, fs::File, io::Read, path::Path};
+use std::{
+    collections::BTreeMap, fs::File, io::Read, path::Path,
+    sync::mpsc, thread, time::Duration,
+};
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 wasmtime::component::bindgen!({ world: "plugin", path: "wit" });
 
-pub const PREFIX: &str = "scoria-community:";
 const FUEL: u64 = 5_000_000;
+const EPOCH_TICK: Duration = Duration::from_millis(5);
+// Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
+const CHECK_EPOCHS: u64 = 2;
+const RUN_EPOCHS: u64 = 20;
 const MAX_COMPONENT: usize = 8 * 1024 * 1024;
 const MAX_NOTE: usize = 2 * 1024 * 1024;
 
@@ -101,12 +107,51 @@ pub struct Command { pub id: String, pub name: String, guest_id: String, has_che
 #[derive(Debug, Default)]
 pub struct Outcome { pub replacement: Option<String>, pub notices: Vec<String> }
 struct Loaded { instance: Plugin, store: Store<Host>, commands: Vec<Command> }
+// One ticker per loaded runtime, not per plugin. Dropping the runtime stops
+// its ticker, including when a vault closes or plugins are reloaded.
+struct EpochTicker {
+    stop: mpsc::Sender<()>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+impl EpochTicker {
+    fn start(engine: &Engine) -> Result<Self, String> {
+        let (stop, receive) = mpsc::channel();
+        let engine = engine.clone();
+        let thread = thread::Builder::new().name("scoria-plugin-epoch".into())
+            .spawn(move || {
+                while let Err(mpsc::RecvTimeoutError::Timeout) = receive.recv_timeout(EPOCH_TICK) {
+                    engine.increment_epoch();
+                }
+            }).map_err(|error| error.to_string())?;
+        Ok(Self { stop, thread: Some(thread) })
+    }
+}
+impl Drop for EpochTicker {
+    fn drop(&mut self) {
+        let _ = self.stop.send(());
+        if let Some(thread) = self.thread.take() { let _ = thread.join(); }
+    }
+}
+
 #[derive(Default)]
-pub struct Runtime { plugins: BTreeMap<String, Loaded> }
+pub struct Runtime {
+    plugins: BTreeMap<String, Loaded>,
+    _ticker: Option<EpochTicker>,
+}
+
+fn arm(store: &mut Store<Host>, epochs: u64) -> Result<(), String> {
+    store.set_epoch_deadline(epochs);
+    store.set_fuel(FUEL).map_err(|error| error.to_string())
+}
+
+fn command_id(plugin: &str, command: &str) -> String {
+    format!("{plugin}:{command}")
+}
 
 fn engine() -> Result<Engine, String> {
     let mut config = Config::new();
     config.consume_fuel(true);
+    config.epoch_interruption(true);
     Engine::new(&config).map_err(|e| e.to_string())
 }
 fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> {
@@ -125,9 +170,10 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
     let pre = PluginPre::new(linker.instantiate_pre(&component).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let mut store = Store::new(engine, Host::new(manifest.scoria));
     store.limiter(|host| &mut host.limits);
-    store.set_fuel(FUEL).map_err(|e| e.to_string())?;
+    store.epoch_deadline_trap();
+    arm(&mut store, RUN_EPOCHS)?;
     let instance = pre.instantiate(&mut store).map_err(|e| e.to_string())?;
-    store.set_fuel(FUEL).map_err(|e| e.to_string())?;
+    arm(&mut store, RUN_EPOCHS)?;
     let guest_commands = instance.call_commands(&mut store).map_err(|e| e.to_string())?;
     if guest_commands.len() > 64 { return Err("too many plugin commands".into()); }
     let mut commands: Vec<Command> = Vec::new();
@@ -136,22 +182,34 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
             || commands.iter().any(|old| old.guest_id == c.id) {
             return Err("invalid or duplicate plugin command".into());
         }
-        commands.push(Command { id: format!("{PREFIX}{id}:{}", c.id),
+        commands.push(Command { id: command_id(id, &c.id),
             name: format!("{}: {}", manifest.name, c.name), guest_id: c.id, has_check: c.has_check });
     }
     Ok(Loaded { instance, store, commands })
 }
 impl Runtime {
-    pub fn load(vault: &Vault, enabled: &[String]) -> (Self, Vec<String>) {
+    pub fn load(
+        vault: &Vault, enabled: &[String], reserved: impl Fn(&str) -> bool,
+    ) -> (Self, Vec<String>) {
         let mut runtime = Self::default();
         let mut errors = Vec::new();
         if enabled.is_empty() { return (runtime, errors); }
         let engine = match engine() { Ok(engine) => engine, Err(error) => return (runtime, vec![error]) };
+        runtime._ticker = match EpochTicker::start(&engine) {
+            Ok(ticker) => Some(ticker),
+            Err(error) => return (runtime, vec![error]),
+        };
         if enabled.len() > 32 { errors.push("Only the first 32 enabled plugins will be loaded".into()); }
         for id in enabled.iter().take(32) {
             if runtime.plugins.contains_key(id) { continue; }
             match load_one(&engine, vault, id) {
-                Ok(plugin) => { runtime.plugins.insert(id.clone(), plugin); }
+                Ok(plugin) => {
+                    if let Some(command) = plugin.commands.iter().find(|c| reserved(&c.id)) {
+                        errors.push(format!("{id}: reserved command id {}", command.id));
+                    } else {
+                        runtime.plugins.insert(id.clone(), plugin);
+                    }
+                }
                 Err(error) => errors.push(format!("{id}: {error}")),
             }
         }
@@ -160,8 +218,12 @@ impl Runtime {
     pub fn commands(&self) -> impl Iterator<Item = &Command> {
         self.plugins.values().flat_map(|p| p.commands.iter())
     }
+    pub fn contains_command(&self, id: &str) -> bool {
+        id.split_once(':').and_then(|(plugin_id, _)| self.plugins.get(plugin_id))
+            .is_some_and(|plugin| plugin.commands.iter().any(|command| command.id == id))
+    }
     fn find(&mut self, id: &str) -> Option<(&mut Loaded, Command)> {
-        let (plugin_id, _) = id.strip_prefix(PREFIX)?.split_once(':')?;
+        let (plugin_id, _) = id.split_once(':')?;
         let plugin = self.plugins.get_mut(plugin_id)?;
         let command = plugin.commands.iter().find(|c| c.id == id)?.clone();
         Some((plugin, command))
@@ -170,7 +232,7 @@ impl Runtime {
         let Some((p, c)) = self.find(id) else { return false; };
         if !c.has_check { return true; }
         p.store.data_mut().clear();
-        if p.store.set_fuel(FUEL).is_err() { return false; }
+        if arm(&mut p.store, CHECK_EPOCHS).is_err() { return false; }
         p.instance.call_check(&mut p.store, &c.guest_id, active).unwrap_or(false)
     }
     pub fn run(&mut self, id: &str, active: Option<(String, String)>, editable: bool) -> Result<Outcome, String> {
@@ -178,7 +240,7 @@ impl Runtime {
         let active_path = active.as_ref().map(|(path, _)| path.clone());
         if !self.can_run(id, active_path.as_deref()) { return Err("plugin command is unavailable".into()); }
         let (p, c) = self.find(id).ok_or("plugin command is not loaded")?;
-        p.store.set_fuel(FUEL).map_err(|e| e.to_string())?;
+        arm(&mut p.store, RUN_EPOCHS)?;
         let host = p.store.data_mut();
         host.clear(); host.active = active; host.editable = editable; host.running = true;
         let result = p.instance.call_run(&mut p.store, &c.guest_id, active_path.as_deref());
@@ -194,6 +256,17 @@ impl Runtime {
 mod tests {
     use super::*;
     use scoria::plugin::vault::Host as _;
+    #[test]
+    fn command_ids_match_the_sdk_contract() {
+        assert_eq!(command_id("example-plugin", "count-words"), "example-plugin:count-words");
+        assert!(!Runtime::default().contains_command("example-plugin:count-words"));
+    }
+    #[test]
+    fn epoch_ticker_can_start_and_stop() {
+        let engine = engine().unwrap();
+        let ticker = EpochTicker::start(&engine).unwrap();
+        drop(ticker);
+    }
     #[test]
     fn active_note_only_and_permissions() {
         let mut host = Host::new(Permissions { api_version: 1, read_active_note: true, write_active_note: true });

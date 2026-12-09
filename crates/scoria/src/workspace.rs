@@ -496,7 +496,7 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
     let ctx = Some("Workspace");
     let bindings: Vec<KeyBinding> = registry.iter()
         .filter(|c| RUNNABLE.contains(&c.id.as_str())
-            || (cfg!(feature = "plugins") && c.id.starts_with("scoria-community:") && c.is_named()))
+            || registry.is_community(&c.id))
         .flat_map(|c| {
             c.hotkeys.iter().filter_map(|h| {
                 let keys = keystroke(h)?;
@@ -5093,7 +5093,11 @@ impl Workspace {
     /// `hotkeys.json` is applied over what is left.
     #[cfg(feature = "plugins")]
     fn load_native_plugins(&mut self, state: &VaultState, cx: &mut Context<Self>) {
-        let (runtime, errors) = scoria_plugin::Runtime::load(&state.vault(), &state.native_plugins());
+        let builtins = CommandRegistry::with_known_ids();
+        let (runtime, errors) = scoria_plugin::Runtime::load(
+            &state.vault(), &state.native_plugins(),
+            |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
+        );
         self.native_plugins.replace(runtime);
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
@@ -5142,7 +5146,7 @@ impl Workspace {
         registry.retain_enabled(|plugin| state.core_plugin_enabled(plugin));
         #[cfg(feature = "plugins")]
         for command in self.native_plugins.borrow().commands() {
-            registry.register(scoria_commands::Command {
+            registry.register_community(scoria_commands::Command {
                 id: command.id.clone(), name: command.name.clone(),
                 hotkeys: Vec::new(), default_hotkeys: Vec::new(), custom: false,
             });
@@ -6445,7 +6449,7 @@ impl Workspace {
     /// ids are reported in the status bar.
     pub fn run_command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(feature = "plugins")]
-        if id.starts_with(scoria_plugin::PREFIX) {
+        if self.native_plugins.borrow().contains_command(id) {
             self.run_native_plugin(id, window, cx);
             return;
         }
@@ -7415,9 +7419,11 @@ impl Workspace {
 
     pub fn can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
         #[cfg(feature = "plugins")]
-        if id.starts_with(scoria_plugin::PREFIX) {
-            let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
-            return self.native_plugins.try_borrow_mut().is_ok_and(|mut host| host.can_run(id, active));
+        if let Ok(mut host) = self.native_plugins.try_borrow_mut() {
+            if host.contains_command(id) {
+                let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
+                return host.can_run(id, active);
+            }
         }
         if !RUNNABLE.contains(&id) {
             return false;
