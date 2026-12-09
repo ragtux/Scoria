@@ -31,12 +31,22 @@ pub fn resolve(given: &Path) -> Result<Target, String> {
 /// [`resolve`], against a given list of the machine's vaults, so a test
 /// never reads the developer's own.
 pub fn resolve_with(given: &Path, known: &[PathBuf]) -> Result<Target, String> {
+    resolve_with_config(given, known, |dir| dir.join(DEFAULT_CONFIG_DIR).is_dir())
+}
+
+/// Separate the filesystem configuration lookup from path resolution so tests
+/// can model a vault hierarchy without consulting ancestors outside their fixture.
+fn resolve_with_config(
+    given: &Path,
+    known: &[PathBuf],
+    has_config: impl Fn(&Path) -> bool,
+) -> Result<Target, String> {
     let path = absolute(given);
     let meta = std::fs::metadata(&path).map_err(|e| format!("{}: {e}", given.display()))?;
     if meta.is_dir() {
         return Ok(Target::Vault(path));
     }
-    let vault = vault_of(&path, known)
+    let vault = vault_of(&path, known, has_config)
         .ok_or_else(|| format!("{}: no folder above it to open as a vault", given.display()))?;
     let relative = path
         .strip_prefix(&vault)
@@ -60,9 +70,13 @@ pub fn known_vaults() -> Vec<PathBuf> {
 }
 
 /// The vault a file belongs to.
-fn vault_of(file: &Path, known: &[PathBuf]) -> Option<PathBuf> {
+fn vault_of(
+    file: &Path,
+    known: &[PathBuf],
+    has_config: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
     let parents = || file.ancestors().skip(1);
-    if let Some(root) = parents().find(|dir| dir.join(DEFAULT_CONFIG_DIR).is_dir()) {
+    if let Some(root) = parents().find(|dir| has_config(dir)) {
         return Some(root.to_path_buf());
     }
     // A vault that nothing has configured yet has no `.obsidian` — Scoria
@@ -107,6 +121,12 @@ fn same_folder(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn resolve_fixture(root: &Path, given: &Path, known: &[PathBuf]) -> Result<Target, String> {
+        resolve_with_config(given, known, |dir| {
+            dir.starts_with(root) && dir.join(DEFAULT_CONFIG_DIR).is_dir()
+        })
+    }
 
     #[test]
     fn a_folder_is_a_vault() {
@@ -155,7 +175,7 @@ mod tests {
         let note = vault.join("Sub/Alpha.md");
         std::fs::write(&note, "alpha\n").expect("a note");
         assert_eq!(
-            resolve_with(&note, std::slice::from_ref(&vault)).expect("resolves"),
+            resolve_fixture(dir.path(), &note, std::slice::from_ref(&vault)).expect("resolves"),
             Target::File {
                 vault,
                 path: "Sub/Alpha.md".into(),
@@ -169,10 +189,28 @@ mod tests {
         let note = dir.path().join("Scratch.md");
         std::fs::write(&note, "scratch\n").expect("a note");
         assert_eq!(
-            resolve_with(&note, &[]).expect("resolves"),
+            resolve_fixture(dir.path(), &note, &[]).expect("resolves"),
             Target::File {
                 vault: dir.path().to_path_buf(),
                 path: "Scratch.md".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn an_ancestor_config_takes_precedence_over_a_remembered_vault() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let outer = dir.path().join("outer");
+        let remembered = outer.join("notes");
+        std::fs::create_dir_all(outer.join(DEFAULT_CONFIG_DIR)).expect("the config dir");
+        std::fs::create_dir_all(&remembered).expect("a folder");
+        let note = remembered.join("Scratch.md");
+        std::fs::write(&note, "scratch\n").expect("a note");
+        assert_eq!(
+            resolve_with(&note, std::slice::from_ref(&remembered)).expect("resolves"),
+            Target::File {
+                vault: outer,
+                path: "notes/Scratch.md".into(),
             }
         );
     }
