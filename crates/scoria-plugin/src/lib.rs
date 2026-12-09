@@ -103,10 +103,10 @@ impl scoria::plugin::workspace::Host for Host {
     }
 }
 #[derive(Clone, Debug)]
-pub struct Command { pub id: String, pub name: String, guest_id: String, has_check: bool }
+pub struct RegisteredCommand { pub id: String, pub name: String, guest_id: String, has_check: bool }
 #[derive(Debug, Default)]
 pub struct Outcome { pub replacement: Option<String>, pub notices: Vec<String> }
-struct Loaded { instance: Plugin, store: Store<Host>, commands: Vec<Command> }
+struct Loaded { instance: Plugin, store: Store<Host>, commands: Vec<RegisteredCommand> }
 // One ticker per loaded runtime, not per plugin. Dropping the runtime stops
 // its ticker, including when a vault closes or plugins are reloaded.
 struct EpochTicker {
@@ -176,13 +176,13 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
     arm(&mut store, RUN_EPOCHS)?;
     let guest_commands = instance.call_commands(&mut store).map_err(|e| e.to_string())?;
     if guest_commands.len() > 64 { return Err("too many plugin commands".into()); }
-    let mut commands: Vec<Command> = Vec::new();
+    let mut commands: Vec<RegisteredCommand> = Vec::new();
     for c in guest_commands {
         if !valid_id(&c.id) || c.name.trim().is_empty() || c.name.len() > 128
             || commands.iter().any(|old| old.guest_id == c.id) {
             return Err("invalid or duplicate plugin command".into());
         }
-        commands.push(Command { id: command_id(id, &c.id),
+        commands.push(RegisteredCommand { id: command_id(id, &c.id),
             name: format!("{}: {}", manifest.name, c.name), guest_id: c.id, has_check: c.has_check });
     }
     Ok(Loaded { instance, store, commands })
@@ -215,14 +215,14 @@ impl Runtime {
         }
         (runtime, errors)
     }
-    pub fn commands(&self) -> impl Iterator<Item = &Command> {
+    pub fn commands(&self) -> impl Iterator<Item = &RegisteredCommand> {
         self.plugins.values().flat_map(|p| p.commands.iter())
     }
     pub fn contains_command(&self, id: &str) -> bool {
         id.split_once(':').and_then(|(plugin_id, _)| self.plugins.get(plugin_id))
             .is_some_and(|plugin| plugin.commands.iter().any(|command| command.id == id))
     }
-    fn find(&mut self, id: &str) -> Option<(&mut Loaded, Command)> {
+    fn find(&mut self, id: &str) -> Option<(&mut Loaded, RegisteredCommand)> {
         let (plugin_id, _) = id.split_once(':')?;
         let plugin = self.plugins.get_mut(plugin_id)?;
         let command = plugin.commands.iter().find(|c| c.id == id)?.clone();
