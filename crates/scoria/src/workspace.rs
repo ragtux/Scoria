@@ -5205,12 +5205,15 @@ impl Workspace {
         };
         let today = now();
         if let Some(forward) = step {
-            // From the note in hand when it is a daily note, else from today.
-            let from = self
+            // Only from a daily note: on any other the command does nothing
+            // and says nothing.
+            let Some(from) = self
                 .current
                 .as_deref()
                 .and_then(|path| state.vault().daily_note_day(&format, &folder, path, &today))
-                .unwrap_or(today);
+            else {
+                return;
+            };
             let next = state
                 .vault()
                 .step_daily_note(&format, &folder, &from, forward);
@@ -5222,9 +5225,9 @@ impl Workspace {
                 }
                 None => self.report(
                     if forward {
-                        "No next daily note"
+                        "There's no daily note after this one."
                     } else {
-                        "No previous daily note"
+                        "There's no daily note before this one."
                     },
                     cx,
                 ),
@@ -5418,21 +5421,11 @@ impl Workspace {
             }
         };
         let text = scoria_text::FileText::parse(&raw).text;
-        let title = basename(path).to_string();
-        let templates = state.templates();
-        let context = templates::Context {
-            at: now(),
-            date_format: non_empty(templates.date_format.as_deref())
-                .unwrap_or(templates::DEFAULT_DATE_FORMAT),
-            time_format: non_empty(templates.time_format.as_deref())
-                .unwrap_or(templates::DEFAULT_TIME_FORMAT),
-            title: &title,
-        };
-        templates::expand(&text, &context)
+        expand_daily_template(&text, basename(path), now())
     }
 
-    /// Obsidian's template chooser: the template folder's notes by
-    /// basename, sorted, with its own placeholder. An unset or empty
+    /// Obsidian's template chooser: the template folder's notes by their
+    /// path under it, sorted ignoring case, with its own placeholder. An unset or empty
     /// folder still opens the list, which then says why it is empty.
     fn open_template_chooser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.mode.is_editing() {
@@ -5453,22 +5446,22 @@ impl Workspace {
         } else {
             format!("No templates in {folder}")
         };
-        let mut rows: Vec<ChooserRow> = Vec::new();
-        if !folder.is_empty() {
-            let prefix = format!("{folder}/");
+        let rows: Vec<ChooserRow> = {
             let vault = state.vault();
-            for file in vault.files() {
-                if file.kind != FileKind::Markdown || !file.path.starts_with(&prefix) {
-                    continue;
-                }
-                rows.push(ChooserRow {
-                    label: basename(&file.path).to_string(),
-                    value: file.path.clone(),
+            let notes = vault
+                .files()
+                .iter()
+                .filter(|f| f.kind == FileKind::Markdown)
+                .map(|f| f.path.as_str());
+            template_rows(&folder, notes)
+                .into_iter()
+                .map(|(label, value)| ChooserRow {
+                    label,
+                    value,
                     flair: None,
-                });
-            }
-        }
-        rows.sort_by(|a, b| a.label.cmp(&b.label));
+                })
+                .collect()
+        };
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Template;
         self.modal = Modal::Chooser;
@@ -21303,6 +21296,47 @@ fn leaf_view_type(path: &str) -> &'static str {
 /// and three buttons in that order with no Cancel. The probe read the
 /// second line as "This will affect 1 link in 1 file.", so Obsidian
 /// pluralises rather than writing "link(s)".
+/// A daily note's template, expanded for the note named `title`. Its
+/// `{{date}}` and `{{time}}` are the defaults whatever the Templates plugin's
+/// `dateFormat` and `timeFormat` say: those are Insert template's alone
+/// ([[Specification#A daily note's template takes the default formats]]).
+fn expand_daily_template(text: &str, title: &str, at: templates::Stamp) -> String {
+    templates::expand(
+        text,
+        &templates::Context {
+            at,
+            date_format: templates::DEFAULT_DATE_FORMAT,
+            time_format: templates::DEFAULT_TIME_FORMAT,
+            title,
+        },
+    )
+}
+
+/// Insert template's rows for the template folder `folder` (no slashes at
+/// either end) over the vault's `notes`: each note under it as `(label,
+/// path)`, the label its path under the folder without the extension
+/// (`Sub/Inner T`), in the label's order ignoring case
+/// ([[Specification#Insert template names a template by its path under the folder]]).
+fn template_rows<'a>(folder: &str, notes: impl Iterator<Item = &'a str>) -> Vec<(String, String)> {
+    if folder.is_empty() {
+        return Vec::new();
+    }
+    let prefix = format!("{folder}/");
+    let mut rows: Vec<(String, String)> = notes
+        .filter_map(|path| {
+            let under = path.strip_prefix(&prefix)?;
+            let label = under.strip_suffix(".md").unwrap_or(under);
+            Some((label.to_string(), path.to_string()))
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        a.0.to_lowercase()
+            .cmp(&b.0.to_lowercase())
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    rows
+}
+
 fn update_links_prompt(files: usize, links: usize) -> PromptSpec {
     PromptSpec {
         title: "Update links".into(),
@@ -23980,6 +24014,59 @@ mod tests {
                 .is_some(),
             "bases:new-file is not one of Obsidian's own command ids"
         );
+    }
+
+    /// The `gate-day4` probe's `s02`, with `dateFormat` `DD-MM-YYYY` and
+    /// `timeFormat` `HH:mm:ss` in `templates.json`: a daily note took
+    /// neither.
+    #[test]
+    fn a_daily_note_expands_its_template_with_the_default_formats() {
+        let at = scoria_templates::Stamp {
+            year: 2026,
+            month: 12,
+            day: 10,
+            hour: 21,
+            minute: 12,
+            second: 17,
+        };
+        assert_eq!(
+            expand_daily_template(
+                "d={{date}} t={{time}} title={{title}} d2={{date:YYYY}} t2={{time:HH}}\n",
+                "2026.12.10",
+                at
+            ),
+            "d=2026-12-10 t=21:12 title=2026.12.10 d2=2026 t2=21\n"
+        );
+    }
+
+    /// The probe's `s04`: the rows of a template folder with sub-folders.
+    #[test]
+    fn insert_template_lists_paths_under_the_folder_ignoring_case() {
+        let notes = [
+            "Plain.md",
+            "Templates/Zed.md",
+            "Templates/Daily T.md",
+            "Templates/Sub/Inner T.md",
+            "Templates/alpha top.md",
+            "Templates/Sub/Deep/Deep T.md",
+            "Templates/Aaa/B.md",
+            "Templates2/Other.md",
+        ];
+        let rows = template_rows("Templates", notes.into_iter());
+        let labels: Vec<&str> = rows.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(
+            labels,
+            [
+                "Aaa/B",
+                "alpha top",
+                "Daily T",
+                "Sub/Deep/Deep T",
+                "Sub/Inner T",
+                "Zed"
+            ]
+        );
+        assert_eq!(rows[4].1, "Templates/Sub/Inner T.md");
+        assert!(template_rows("", notes.into_iter()).is_empty());
     }
 
     /// Creating a daily note: the bytes on disk are the template expanded,

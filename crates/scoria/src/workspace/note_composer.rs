@@ -41,6 +41,10 @@ enum Op {
         /// the edit is refused if the buffer moved under the prompt.
         text: String,
         range: Range<usize>,
+        /// Set once a note is chosen, while the "Update links" question is
+        /// up: the target, whether the extraction creates it, and Enter or
+        /// Shift+Enter.
+        chosen: Option<(String, bool, Placement)>,
     },
 }
 
@@ -226,6 +230,7 @@ impl VaultState {
         create: bool,
         place: Placement,
         at: scoria_templates::Stamp,
+        taken: Option<&str>,
     ) -> Result<ExtractOutcome, String> {
         let mut changes = if create {
             Changes::default()
@@ -240,6 +245,7 @@ impl VaultState {
                 markdown_links: self.app().use_markdown_links.unwrap_or(false),
             },
             template: template.as_deref().map(|t| (t, at)),
+            taken,
         };
         let target_was = if create {
             None
@@ -284,6 +290,28 @@ impl VaultState {
             changes.notes.extend(indexed.notes);
         }
         Ok(ExtractOutcome { changes, plan })
+    }
+
+    /// The links an extraction of `range` of `source_text` into `target`
+    /// moves: the other notes' links into the section, the source's own,
+    /// and the ones inside the text itself.
+    pub(super) fn extract_links(
+        &self,
+        source: &str,
+        source_text: &str,
+        range: Range<usize>,
+        target: &str,
+    ) -> scoria_cache::MovePlan {
+        let texts = self.texts();
+        let cache = self.cache();
+        cache.plan_section_move(
+            source,
+            source_text,
+            range,
+            target,
+            self.link_format(),
+            &|p| texts.get(p).map(|t| t.to_string()),
+        )
     }
 
     /// Where a note an extraction creates under `name` goes: the
@@ -451,6 +479,7 @@ impl Workspace {
             source,
             text,
             range,
+            chosen: None,
         };
         self.open_composer(Kind::Extract, op, "", window, cx);
     }
@@ -473,6 +502,7 @@ impl Workspace {
             source,
             text,
             range: section.range,
+            chosen: None,
         };
         self.open_composer(Kind::Extract, op, &section.name, window, cx);
     }
@@ -516,21 +546,12 @@ impl Workspace {
                 self.merge_links(window, cx);
             }
             (ComposerEvent::Links(answer), Op::Merge { .. }) => {
-                let update = match answer {
-                    LinksAnswer::DoNot => false,
-                    LinksAnswer::Once => true,
-                    // The rename prompt's "Always update": the setting first,
-                    // then the links by it.
-                    LinksAnswer::Always => {
-                        if let Some(state) = self.state.clone() {
-                            let mut app = state.app().clone();
-                            app.always_update_links = Some(true);
-                            self.change_setting(SettingChange::App(app), cx);
-                        }
-                        true
-                    }
-                };
+                let update = self.links_answer(*answer, cx);
                 self.finish_merge(update, window, cx);
+            }
+            (ComposerEvent::Links(answer), Op::Extract { .. }) => {
+                let update = self.links_answer(*answer, cx);
+                self.finish_extract(update, window, cx);
             }
             (
                 ComposerEvent::Chosen(choice, place),
@@ -538,9 +559,27 @@ impl Workspace {
                     source,
                     text,
                     range,
+                    chosen: None,
                 },
             ) => self.extract_chosen(source, text, range, choice.clone(), *place, window, cx),
             _ => {}
+        }
+    }
+
+    /// What the "Update links" answer means for the links. The rename
+    /// prompt's "Always update" writes the setting first, then updates by it.
+    fn links_answer(&mut self, answer: LinksAnswer, cx: &mut Context<Self>) -> bool {
+        match answer {
+            LinksAnswer::DoNot => false,
+            LinksAnswer::Once => true,
+            LinksAnswer::Always => {
+                if let Some(state) = self.state.clone() {
+                    let mut app = state.app().clone();
+                    app.always_update_links = Some(true);
+                    self.change_setting(SettingChange::App(app), cx);
+                }
+                true
+            }
         }
     }
 
@@ -700,21 +739,125 @@ impl Workspace {
                 (state.composer_new_path(&name, &source), true)
             }
         };
+        let unchanged =
+            self.current.as_deref() == Some(source.as_str()) && self.editor.read(cx).text() == text;
+        if !unchanged {
+            self.close_composer(window, cx);
+            return self.report(format!("{source} changed; nothing was extracted"), cx);
+        }
+        // The links into what moves: rewritten at once under
+        // `alwaysUpdateLinks`, asked about when other notes have any, as a
+        // rename asks.
+        let ask = if state.update_links_automatically() {
+            None
+        } else {
+            let plan = state.extract_links(&source, &text, range.clone(), &target);
+            let (files, links) = scoria_composer::counts(&plan.rewrites);
+            (links > 0).then_some((files, links))
+        };
+        let Some(modal) = self.composer.as_mut() else {
+            return;
+        };
+        modal.op = Op::Extract {
+            source,
+            text,
+            range,
+            chosen: Some((target, create, place)),
+        };
+        match ask {
+            Some((files, links)) => {
+                let view = modal.view.clone();
+                view.update(cx, |v, cx| {
+                    v.ask_links(update_links_prompt(files, links), window, cx)
+                });
+            }
+            None => self.finish_extract(true, window, cx),
+        }
+    }
+
+    /// Writes the extraction: the target on disk, the source through its
+    /// editor in one undo step and, with `update_links`, every link into
+    /// what moved -- the other notes', the source's own, and the ones
+    /// inside the text.
+    fn finish_extract(&mut self, update_links: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let Some(Op::Extract {
+            source,
+            text,
+            range,
+            chosen: Some((target, create, place)),
+        }) = self.composer.as_ref().map(|m| m.op.clone())
+        else {
+            return;
+        };
         self.close_composer(window, cx);
         let unchanged =
             self.current.as_deref() == Some(source.as_str()) && self.editor.read(cx).text() == text;
         if !unchanged {
             return self.report(format!("{source} changed; nothing was extracted"), cx);
         }
-        let outcome = match state.extract_into(&source, &text, range, &target, create, place, now())
-        {
-            Ok(outcome) => outcome,
-            Err(err) => return self.report(err, cx),
-        };
+        let links =
+            update_links.then(|| state.extract_links(&source, &text, range.clone(), &target));
+        let taken = links.as_ref().map(|p| p.moved.as_str());
+        let outcome =
+            match state.extract_into(&source, &text, range, &target, create, place, now(), taken) {
+                Ok(outcome) => outcome,
+                Err(err) => return self.report(err, cx),
+            };
         let (range, replacement) = (outcome.plan.range.clone(), outcome.plan.replacement.clone());
         self.after_changes(outcome.changes, cx);
-        self.editor
-            .update(cx, |e, cx| e.replace_range(range, &replacement, window, cx));
+        let links = links.unwrap_or_default();
+        if links.own.is_empty() {
+            self.editor
+                .update(cx, |e, cx| e.replace_range(range, &replacement, window, cx));
+        } else {
+            let mut edits = links.own.clone();
+            edits.push((range, replacement));
+            edits.sort_by_key(|(r, _)| r.start);
+            self.editor
+                .update(cx, |e, cx| e.replace_ranges(edits, window, cx));
+        }
+        if !links.rewrites.is_empty() {
+            // The source reaches the disk with the notes that now point
+            // away from it.
+            self.flush_save(cx);
+            match state.write_link_rewrites(&links.rewrites) {
+                Ok((changes, stale)) => {
+                    self.after_changes(changes, cx);
+                    let kept: Vec<&scoria_cache::Rewrite> = links
+                        .rewrites
+                        .iter()
+                        .filter(|r| !stale.contains(&r.new_path))
+                        .collect();
+                    let n: usize = kept.iter().map(|r| r.links).sum();
+                    if n > 0 {
+                        self.report(
+                            format!(
+                                "Updated {n} link{} in {} file{}.",
+                                plural(n),
+                                kept.len(),
+                                plural(kept.len()),
+                            ),
+                            cx,
+                        );
+                    }
+                    if !stale.is_empty() {
+                        let n = stale.len();
+                        self.report(
+                            format!(
+                                "{n} file{} changed on disk and {} left alone",
+                                plural(n),
+                                if n == 1 { "was" } else { "were" }
+                            ),
+                            cx,
+                        );
+                    }
+                }
+                Err(err) => self.report(err, cx),
+            }
+        }
         window.focus(&self.editor.focus_handle(cx), cx);
         cx.notify();
     }

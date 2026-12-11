@@ -378,7 +378,7 @@ fn extract(
 ) {
     let text = std::fs::read_to_string(dir.path().join(source)).unwrap();
     let outcome = state
-        .extract_into(source, &text, range, target, create, place, stamp())
+        .extract_into(source, &text, range, target, create, place, stamp(), None)
         .unwrap();
     std::fs::write(dir.path().join(source), outcome.plan.applied(&text)).unwrap();
 }
@@ -673,6 +673,60 @@ fn extract_heading_moves_the_section_and_leaves_a_link_named_after_it() {
             section.name
         );
     }
+}
+
+/// The 2026-12-10 `gate-day4` probe's `s01-A` and `s05-J` in one vault:
+/// the links into the section follow it, in the third note (the eight the
+/// question counts), in the source, and inside the text that moved.
+#[test]
+fn extract_heading_takes_the_links_into_its_section_along() {
+    let src = "Self [[Src A#Moved A]] and [[#Inner A]] and [[#Stay A]].\n\n## Stay A\nstay body ^staya\n\n## Moved A\nmoved [[#Stay A]] [[Src A#Inner A]] ^mblka\n\n### Inner A\ninner body\n\n## After A\nafter body\n";
+    let third = "[[Src A#Moved A]]\n[[Src A#Inner A]]\n[[Src A#Moved A#Inner A]]\n[[Src A#Stay A]]\n[[Src A#^mblka]]\n[[Src A#^staya]]\n[[Src A#Moved A|alias]]\n![[Src A#Moved A]]\n[md](Src%20A.md#Moved%20A)\n[[Src A]]\n[[Src A#moved a]]\n[[Src A#After A]]\n";
+    let (dir, state) = vault(&[("Src A.md", src), ("Third A.md", third)], LOCAL, None);
+    let section = scoria_composer::heading_section(src, &index_markdown(src), 5).unwrap();
+    let target = state.composer_new_path(&section.name, "Src A.md");
+    let links = state.extract_links("Src A.md", src, section.range.clone(), &target);
+    assert_eq!(scoria_composer::counts(&links.rewrites), (1, 8));
+    let outcome = state
+        .extract_into(
+            "Src A.md",
+            src,
+            section.range,
+            &target,
+            true,
+            Placement::Append,
+            stamp(),
+            Some(&links.moved),
+        )
+        .unwrap();
+    // The editor's one undo step: the section's link and the note's own.
+    let mut edits = links.own.clone();
+    edits.push((outcome.plan.range.clone(), outcome.plan.replacement.clone()));
+    edits.sort_by_key(|(r, _)| r.start);
+    std::fs::write(
+        dir.path().join("Src A.md"),
+        scoria_cache::apply_edits(src, &edits),
+    )
+    .unwrap();
+    let (_, stale) = state.write_link_rewrites(&links.rewrites).unwrap();
+    assert!(stale.is_empty());
+    assert_eq!(
+        files(&dir),
+        expect(&[
+            (
+                "Src A.md",
+                "Self [[Moved A#Moved A]] and [[Moved A#Inner A]] and [[#Stay A]].\n\n## Stay A\nstay body ^staya\n\n[[Moved A]]\n## After A\nafter body\n"
+            ),
+            (
+                "Third A.md",
+                "[[Moved A#Moved A]]\n[[Moved A#Inner A]]\n[[Moved A#Moved A#Inner A]]\n[[Src A#Stay A]]\n[[Moved A#^mblka]]\n[[Src A#^staya]]\n[[Moved A#Moved A|alias]]\n![[Moved A#Moved A]]\n[md](Moved%20A.md#Moved%20A)\n[[Src A]]\n[[Moved A#moved a]]\n[[Src A#After A]]\n"
+            ),
+            (
+                "Moved A.md",
+                "## Moved A\nmoved [[Src A#Stay A]] [[#Inner A]] ^mblka\n\n### Inner A\ninner body\n"
+            ),
+        ])
+    );
 }
 
 /// s08d-heading-with-template.

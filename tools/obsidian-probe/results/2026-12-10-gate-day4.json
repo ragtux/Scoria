@@ -1,0 +1,1370 @@
+{
+ "run": {
+  "startedAt": "2026-12-11T03:11:29.686Z",
+  "steps": {
+   "s00": {
+    "version": "1.15.1",
+    "plugins": {
+     "daily-notes": {
+      "enabled": true,
+      "options": {
+       "format": "YYYY.MM.DD",
+       "folder": "Daily",
+       "template": "Templates/Daily T.md"
+      }
+     },
+     "templates": {
+      "enabled": true,
+      "options": {
+       "folder": "Templates",
+       "dateFormat": "DD-MM-YYYY",
+       "timeFormat": "HH:mm:ss"
+      }
+     },
+     "note-composer": {
+      "enabled": true,
+      "options": {
+       "askBeforeMerging": true
+      }
+     }
+    },
+    "app": {
+     "alwaysUpdateLinks": false,
+     "useMarkdownLinks": false
+    },
+    "ok": true
+   },
+   "s01-A-unset": {
+    "setup": {
+     "alwaysUpdateLinks": false
+    },
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src A.md",
+       "active": true
+      }
+     ],
+     "active": "Src A.md"
+    },
+    "caret": {
+     "sel": "",
+     "from": {
+      "line": 5,
+      "ch": 3
+     },
+     "to": {
+      "line": 5,
+      "ch": 3
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Moved A"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Moved AEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved A</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [
+     {
+      "title": "Update links",
+      "content": "Do you want to update internal links that link to this file?This will affect 8 links in 1 file.",
+      "inputs": [],
+      "buttons": [
+       {
+        "text": "Always update",
+        "focused": true
+       },
+       {
+        "text": "Just once",
+        "focused": false
+       },
+       {
+        "text": "Do not update",
+        "focused": false
+       }
+      ],
+      "items": [],
+      "empty": null
+     }
+    ],
+    "linkPrompt": {
+     "content": "Do you want to update internal links that link to this file?This will affect 8 links in 1 file.",
+     "buttons": [
+      {
+       "text": "Always update",
+       "focused": true
+      },
+      {
+       "text": "Just once",
+       "focused": false
+      },
+      {
+       "text": "Do not update",
+       "focused": false
+      }
+     ]
+    },
+    "clicked": "Just once",
+    "notices": [
+     "Updated 8 links in 1 file.",
+     "Updated 8 links in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src A.md",
+       "active": true
+      }
+     ],
+     "active": "Src A.md"
+    },
+    "alwaysUpdateLinksAfter": false,
+    "created": [
+     "Moved A.md"
+    ],
+    "bytes": {
+     "Src A.md": "Self [[Moved A#Moved A]] and [[Moved A#Inner A]] and [[#Stay A]].\n\n## Stay A\nstay body ^staya\n\n[[Moved A]]\n## After A\nafter body\n",
+     "Third A.md": "[[Moved A#Moved A]]\n[[Moved A#Inner A]]\n[[Moved A#Moved A#Inner A]]\n[[Src A#Stay A]]\n[[Moved A#^mblka]]\n[[Src A#^staya]]\n[[Moved A#Moved A|alias]]\n![[Moved A#Moved A]]\n[md](Moved%20A.md#Moved%20A)\n[[Src A]]\n[[Moved A#moved a]]\n[[Src A#After A]]\n",
+     "Moved A.md": "## Moved A\nmoved body ^mblka\n\n### Inner A\ninner body\n"
+    },
+    "ok": true
+   },
+   "s01-B-always": {
+    "setup": {
+     "alwaysUpdateLinks": true
+    },
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src B.md",
+       "active": true
+      }
+     ],
+     "active": "Src B.md"
+    },
+    "caret": {
+     "sel": "",
+     "from": {
+      "line": 5,
+      "ch": 3
+     },
+     "to": {
+      "line": 5,
+      "ch": 3
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Moved B"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Moved BEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved B</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 8 links in 1 file.",
+     "Updated 8 links in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src B.md",
+       "active": true
+      }
+     ],
+     "active": "Src B.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Moved B.md"
+    ],
+    "bytes": {
+     "Src B.md": "Self [[Moved B#Moved B]] and [[Moved B#Inner B]] and [[#Stay B]].\n\n## Stay B\nstay body ^stayb\n\n[[Moved B]]\n## After B\nafter body\n",
+     "Third B.md": "[[Moved B#Moved B]]\n[[Moved B#Inner B]]\n[[Moved B#Moved B#Inner B]]\n[[Src B#Stay B]]\n[[Moved B#^mblkb]]\n[[Src B#^stayb]]\n[[Moved B#Moved B|alias]]\n![[Moved B#Moved B]]\n[md](Moved%20B.md#Moved%20B)\n[[Src B]]\n[[Moved B#moved b]]\n[[Src B#After B]]\n",
+     "Moved B.md": "## Moved B\nmoved body ^mblkb\n\n### Inner B\ninner body\n"
+    },
+    "ok": true
+   },
+   "s01-C-typed-name": {
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src C.md",
+       "active": true
+      }
+     ],
+     "active": "Src C.md"
+    },
+    "caret": {
+     "sel": "",
+     "from": {
+      "line": 5,
+      "ch": 3
+     },
+     "to": {
+      "line": 5,
+      "ch": 3
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Moved C"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Moved CEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved C</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "typed": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Typed C"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Typed CEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Typed C</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 8 links in 1 file.",
+     "Updated 8 links in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src C.md",
+       "active": true
+      }
+     ],
+     "active": "Src C.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Typed C.md"
+    ],
+    "bytes": {
+     "Src C.md": "Self [[Typed C#Moved C]] and [[Typed C#Inner C]] and [[#Stay C]].\n\n## Stay C\nstay body ^stayc\n\n[[Typed C]]\n## After C\nafter body\n",
+     "Third C.md": "[[Typed C#Moved C]]\n[[Typed C#Inner C]]\n[[Typed C#Moved C#Inner C]]\n[[Src C#Stay C]]\n[[Typed C#^mblkc]]\n[[Src C#^stayc]]\n[[Typed C#Moved C|alias]]\n![[Typed C#Moved C]]\n[md](Typed%20C.md#Moved%20C)\n[[Src C]]\n[[Typed C#moved c]]\n[[Src C#After C]]\n",
+     "Typed C.md": "## Moved C\nmoved body ^mblkc\n\n### Inner C\ninner body\n"
+    },
+    "ok": true
+   },
+   "s01-D-selection": {
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src D.md",
+       "active": true
+      }
+     ],
+     "active": "Src D.md"
+    },
+    "caret": {
+     "sel": "## Moved D\nmoved body ^mblkd\n\n### Inner D\ninner body\n\n",
+     "from": {
+      "line": 5,
+      "ch": 0
+     },
+     "to": {
+      "line": 11,
+      "ch": 0
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Moved D"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Moved DEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved D</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "typed": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Picked D"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Picked DEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked D</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 9 links in 1 file.",
+     "Updated 9 links in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src D.md",
+       "active": true
+      }
+     ],
+     "active": "Src D.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Picked D.md"
+    ],
+    "bytes": {
+     "Src D.md": "Self [[Picked D#Moved D]] and [[Picked D#Inner D]] and [[#Stay D]].\n\n## Stay D\nstay body ^stayd\n\n[[Picked D]]## After D\nafter body\n",
+     "Third D.md": "[[Picked D#Moved D]]\n[[Picked D#Inner D]]\n[[Picked D#Moved D#Inner D]]\n[[Src D#Stay D]]\n[[Picked D#^mblkd]]\n[[Src D#^stayd]]\n[[Picked D#Moved D|alias]]\n![[Picked D#Moved D]]\n[md](Picked%20D.md#Moved%20D)\n[[Src D]]\n[[Picked D#moved d]]\n[[Picked D#After D]]\n",
+     "Picked D.md": "## Moved D\nmoved body ^mblkd\n\n### Inner D\ninner body\n\n"
+    },
+    "ok": true
+   },
+   "s01-E-existing": {
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src E.md",
+       "active": true
+      }
+     ],
+     "active": "Src E.md"
+    },
+    "caret": {
+     "sel": "",
+     "from": {
+      "line": 5,
+      "ch": 3
+     },
+     "to": {
+      "line": 5,
+      "ch": 3
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Moved E"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Moved EEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved E</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "typed": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Exist E"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Exist E",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Exist</span> <span class=\"suggestion-highlight\">E</span></div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 8 links in 1 file.",
+     "Updated 8 links in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src E.md",
+       "active": true
+      }
+     ],
+     "active": "Src E.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [],
+    "bytes": {
+     "Src E.md": "Self [[Exist E#Moved E]] and [[Exist E#Inner E]] and [[#Stay E]].\n\n## Stay E\nstay body ^staye\n\n[[Exist E]]\n## After E\nafter body\n",
+     "Third E.md": "[[Exist E#Moved E]]\n[[Exist E#Inner E]]\n[[Exist E#Moved E#Inner E]]\n[[Src E#Stay E]]\n[[Exist E#^mblke]]\n[[Src E#^staye]]\n[[Exist E#Moved E|alias]]\n![[Exist E#Moved E]]\n[md](Exist%20E.md#Moved%20E)\n[[Src E]]\n[[Exist E#moved e]]\n[[Src E#After E]]\n",
+     "Exist E.md": "existing e\n\n## Moved E\nmoved body ^mblke\n\n### Inner E\ninner body\n"
+    },
+    "ok": true
+   },
+   "s01-F-markdown-links": {
+    "setup": {
+     "useMarkdownLinks": true
+    },
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src F.md",
+       "active": true
+      }
+     ],
+     "active": "Src F.md"
+    },
+    "caret": {
+     "sel": "",
+     "from": {
+      "line": 5,
+      "ch": 3
+     },
+     "to": {
+      "line": 5,
+      "ch": 3
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Moved F"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Moved FEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved F</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 8 links in 1 file.",
+     "Updated 8 links in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src F.md",
+       "active": true
+      }
+     ],
+     "active": "Src F.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Moved F.md"
+    ],
+    "bytes": {
+     "Src F.md": "Self [[Moved F#Moved F]] and [[Moved F#Inner F]] and [[#Stay F]].\n\n## Stay F\nstay body ^stayf\n\n[Moved F](Moved%20F.md)\n## After F\nafter body\n",
+     "Third F.md": "[[Moved F#Moved F]]\n[[Moved F#Inner F]]\n[[Moved F#Moved F#Inner F]]\n[[Src F#Stay F]]\n[[Moved F#^mblkf]]\n[[Src F#^stayf]]\n[[Moved F#Moved F|alias]]\n![[Moved F#Moved F]]\n[md](Moved%20F.md#Moved%20F)\n[[Src F]]\n[[Moved F#moved f]]\n[[Src F#After F]]\n",
+     "Moved F.md": "## Moved F\nmoved body ^mblkf\n\n### Inner F\ninner body\n"
+    },
+    "ok": true
+   },
+   "s01-reset": {
+    "useMarkdownLinks": false,
+    "alwaysUpdateLinks": false,
+    "ok": true
+   },
+   "s02-daily-template": {
+    "today": "2026.12.10",
+    "options": {
+     "daily-notes": {
+      "format": "YYYY.MM.DD",
+      "folder": "Daily",
+      "template": "Templates/Daily T.md"
+     },
+     "templates": {
+      "folder": "Templates",
+      "dateFormat": "DD-MM-YYYY",
+      "timeFormat": "HH:mm:ss"
+     }
+    },
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plain.md",
+       "active": true
+      }
+     ],
+     "active": "Plain.md"
+    },
+    "ran": true,
+    "clock": "2026-12-10 21:12:17",
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Daily/2026.12.10.md",
+       "active": true
+      }
+     ],
+     "active": "Daily/2026.12.10.md"
+    },
+    "notices": [],
+    "bytes": "d=2026-12-10 t=21:12 title=2026.12.10 d2=2026 t2=21\n",
+    "ok": true
+   },
+   "s03-prev-next": {
+    "listed": {
+     "daily-notes": {
+      "name": "Daily notes: Open today's daily note",
+      "check": false,
+      "callback": true
+     },
+     "daily-notes:goto-prev": {
+      "name": "Daily notes: Open previous daily note",
+      "check": true,
+      "callback": false
+     },
+     "daily-notes:goto-next": {
+      "name": "Daily notes: Open next daily note",
+      "check": true,
+      "callback": false
+     }
+    },
+    "fromToday": [
+     {
+      "id": "daily-notes:goto-prev",
+      "ran": true,
+      "active": "Daily/2020.01.02.md",
+      "notices": [],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-prev",
+      "ran": true,
+      "active": "Daily/2020.01.01.md",
+      "notices": [],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-prev",
+      "ran": true,
+      "active": "Daily/2020.01.01.md",
+      "notices": [
+       "There's no daily note before this one.",
+       "There's no daily note before this one."
+      ],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-prev",
+      "ran": true,
+      "active": "Daily/2020.01.01.md",
+      "notices": [
+       "There's no daily note before this one."
+      ],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-next",
+      "ran": true,
+      "active": "Daily/2020.01.02.md",
+      "notices": [],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-next",
+      "ran": true,
+      "active": "Daily/2026.12.10.md",
+      "notices": [],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-next",
+      "ran": true,
+      "active": "Daily/2099.01.01.md",
+      "notices": [],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-next",
+      "ran": true,
+      "active": "Daily/2099.01.01.md",
+      "notices": [
+       "There's no daily note after this one."
+      ],
+      "modals": []
+     },
+     {
+      "id": "daily-notes:goto-next",
+      "ran": true,
+      "active": "Daily/2099.01.01.md",
+      "notices": [
+       "There's no daily note after this one."
+      ],
+      "modals": []
+     }
+    ],
+    "fromPlainPrev": {
+     "id": "daily-notes:goto-prev",
+     "ran": true,
+     "active": "Plain.md",
+     "notices": [],
+     "modals": []
+    },
+    "fromPlainNext": {
+     "id": "daily-notes:goto-next",
+     "ran": true,
+     "active": "Plain.md",
+     "notices": [],
+     "modals": []
+    },
+    "tree": [
+     "Daily/2020.01.01.md",
+     "Daily/2020.01.02.md",
+     "Daily/2026.12.10.md",
+     "Daily/2099.01.01.md"
+    ],
+    "ok": true
+   },
+   "s04-insert-template": {
+    "ran": true,
+    "empty": {
+     "placeholder": "Type name of a template...",
+     "items": [
+      {
+       "text": "Aaa/B",
+       "selected": true,
+       "html": "Aaa/B"
+      },
+      {
+       "text": "alpha top",
+       "selected": false,
+       "html": "alpha top"
+      },
+      {
+       "text": "Daily T",
+       "selected": false,
+       "html": "Daily T"
+      },
+      {
+       "text": "Sub/Deep/Deep T",
+       "selected": false,
+       "html": "Sub/Deep/Deep T"
+      },
+      {
+       "text": "Sub/Inner T",
+       "selected": false,
+       "html": "Sub/Inner T"
+      },
+      {
+       "text": "Zed",
+       "selected": false,
+       "html": "Zed"
+      }
+     ],
+     "empty": null
+    },
+    "queries": {
+     "sub": {
+      "placeholder": "Type name of a template...",
+      "items": [
+       {
+        "text": "Sub/Inner T",
+        "selected": true,
+        "html": "<span class=\"suggestion-highlight\">Sub</span>/Inner T"
+       },
+       {
+        "text": "Sub/Deep/Deep T",
+        "selected": false,
+        "html": "<span class=\"suggestion-highlight\">Sub</span>/Deep/Deep T"
+       }
+      ],
+      "empty": null
+     },
+     "deep t": {
+      "placeholder": "Type name of a template...",
+      "items": [
+       {
+        "text": "Sub/Deep/Deep T",
+        "selected": true,
+        "html": "Sub/<span class=\"suggestion-highlight\">Deep</span>/Deep <span class=\"suggestion-highlight\">T</span>"
+       }
+      ],
+      "empty": null
+     },
+     "Sub/": {
+      "placeholder": "Type name of a template...",
+      "items": [
+       {
+        "text": "Sub/Inner T",
+        "selected": true,
+        "html": "<span class=\"suggestion-highlight\">Sub/</span>Inner T"
+       },
+       {
+        "text": "Sub/Deep/Deep T",
+        "selected": false,
+        "html": "<span class=\"suggestion-highlight\">Sub/</span>Deep/Deep T"
+       }
+      ],
+      "empty": null
+     },
+     "b": {
+      "placeholder": "Type name of a template...",
+      "items": [
+       {
+        "text": "Aaa/B",
+        "selected": true,
+        "html": "Aaa/<span class=\"suggestion-highlight\">B</span>"
+       },
+       {
+        "text": "Sub/Inner T",
+        "selected": false,
+        "html": "Su<span class=\"suggestion-highlight\">b</span>/Inner T"
+       },
+       {
+        "text": "Sub/Deep/Deep T",
+        "selected": false,
+        "html": "Su<span class=\"suggestion-highlight\">b</span>/Deep/Deep T"
+       }
+      ],
+      "empty": null
+     },
+     "Templates": {
+      "placeholder": "Type name of a template...",
+      "items": [],
+      "empty": "No templates found"
+     },
+     "T.md": {
+      "placeholder": "Type name of a template...",
+      "items": [],
+      "empty": "No templates found"
+     },
+     "zzz": {
+      "placeholder": "Type name of a template...",
+      "items": [],
+      "empty": "No templates found"
+     }
+    },
+    "inserted": "plain\ninner\n\nline\n",
+    "ok": true
+   }
+  },
+  "finishedAt": "2026-12-11T03:12:37.758Z"
+ },
+ "run:s00|s05": {
+  "startedAt": "2026-12-11T03:14:12.715Z",
+  "steps": {
+   "s00": {
+    "version": "1.15.1",
+    "plugins": {
+     "daily-notes": {
+      "enabled": true,
+      "options": {
+       "format": "YYYY.MM.DD",
+       "folder": "Daily",
+       "template": "Templates/Daily T.md"
+      }
+     },
+     "templates": {
+      "enabled": true,
+      "options": {
+       "folder": "Templates",
+       "dateFormat": "DD-MM-YYYY",
+       "timeFormat": "HH:mm:ss"
+      }
+     },
+     "note-composer": {
+      "enabled": true,
+      "options": {
+       "askBeforeMerging": true
+      }
+     }
+    },
+    "app": {
+     "alwaysUpdateLinks": false,
+     "useMarkdownLinks": false
+    },
+    "ok": true
+   },
+   "s05-G-mid-heading-to-mid-block": {
+    "setup": {
+     "alwaysUpdateLinks": true
+    },
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src G.md",
+       "active": true
+      }
+     ],
+     "active": "Src G.md"
+    },
+    "caret": {
+     "sel": "Moved G\nmoved",
+     "from": {
+      "line": 5,
+      "ch": 3
+     },
+     "to": {
+      "line": 6,
+      "ch": 5
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": ""
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Plain",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Plain</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2099.01.01",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2099.01.01</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2026.12.10",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2026.12.10</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2020.01.02",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2020.01.02</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2020.01.01",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2020.01.01</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Src F",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src F</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Moved F",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved F</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Src E",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src E</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Src D",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src D</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Picked D",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked D</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "typed": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Picked G"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Picked GEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked G</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 1 link in 1 file.",
+     "Updated 1 link in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src G.md",
+       "active": true
+      }
+     ],
+     "active": "Src G.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Picked G.md"
+    ],
+    "bytes": {
+     "Src G.md": "Self [[Src G#Moved G]] and [[#Inner G]] and [[#Stay G]].\n\n## Stay G\nstay body ^stayg\n\n## [[Picked G]] body ^mblkg\n\n### Inner G\ninner body\n\n## After G\nafter body\n",
+     "Third G.md": "[[Src G#Moved G]]\n[[Src G#Inner G]]\n[[Src G#Moved G#Inner G]]\n[[Src G#Stay G]]\n[[Picked G#^mblkg]]\n[[Src G#^stayg]]\n[[Src G#Moved G|alias]]\n![[Src G#Moved G]]\n[md](Src%20G.md#Moved%20G)\n[[Src G]]\n[[Src G#moved g]]\n[[Src G#After G]]\n",
+     "Picked G.md": "Moved G\nmoved"
+    },
+    "ok": true
+   },
+   "s05-H-start-of-block": {
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src H.md",
+       "active": true
+      }
+     ],
+     "active": "Src H.md"
+    },
+    "caret": {
+     "sel": "moved",
+     "from": {
+      "line": 6,
+      "ch": 0
+     },
+     "to": {
+      "line": 6,
+      "ch": 5
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": ""
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Src G",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src G</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Picked G",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked G</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Plain",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Plain</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2099.01.01",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2099.01.01</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2026.12.10",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2026.12.10</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2020.01.02",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2020.01.02</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2020.01.01",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2020.01.01</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Src F",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src F</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Moved F",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved F</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Src E",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src E</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "typed": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Picked H"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Picked HEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked H</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 1 link in 1 file.",
+     "Updated 1 link in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src H.md",
+       "active": true
+      }
+     ],
+     "active": "Src H.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Picked H.md"
+    ],
+    "bytes": {
+     "Src H.md": "Self [[Src H#Moved H]] and [[#Inner H]] and [[#Stay H]].\n\n## Stay H\nstay body ^stayh\n\n## Moved H\n[[Picked H]] body ^mblkh\n\n### Inner H\ninner body\n\n## After H\nafter body\n",
+     "Third H.md": "[[Src H#Moved H]]\n[[Src H#Inner H]]\n[[Src H#Moved H#Inner H]]\n[[Src H#Stay H]]\n[[Picked H#^mblkh]]\n[[Src H#^stayh]]\n[[Src H#Moved H|alias]]\n![[Src H#Moved H]]\n[md](Src%20H.md#Moved%20H)\n[[Src H]]\n[[Src H#moved h]]\n[[Src H#After H]]\n",
+     "Picked H.md": "moved"
+    },
+    "ok": true
+   },
+   "s05-I-mid-block-to-mid-inner": {
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src I.md",
+       "active": true
+      }
+     ],
+     "active": "Src I.md"
+    },
+    "caret": {
+     "sel": "ved body ^mblki\n\n### Inner I\ninn",
+     "from": {
+      "line": 6,
+      "ch": 2
+     },
+     "to": {
+      "line": 9,
+      "ch": 3
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": ""
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Src H",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src H</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Picked H",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked H</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Src G",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src G</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Picked G",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked G</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Plain",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Plain</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2099.01.01",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2099.01.01</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2026.12.10",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2026.12.10</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2020.01.02",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2020.01.02</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Daily/2020.01.01",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Daily/2020.01.01</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       },
+       {
+        "text": "Src F",
+        "selected": false,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Src F</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "typed": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Picked I"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Picked IEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Picked I</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 2 links in 1 file.",
+     "Updated 2 links in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src I.md",
+       "active": true
+      }
+     ],
+     "active": "Src I.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Picked I.md"
+    ],
+    "bytes": {
+     "Src I.md": "Self [[Src I#Moved I]] and [[Picked I#Inner I]] and [[#Stay I]].\n\n## Stay I\nstay body ^stayi\n\n## Moved I\nmo[[Picked I]]er body\n\n## After I\nafter body\n",
+     "Third I.md": "[[Src I#Moved I]]\n[[Picked I#Inner I]]\n[[Picked I#Moved I#Inner I]]\n[[Src I#Stay I]]\n[[Src I#^mblki]]\n[[Src I#^stayi]]\n[[Src I#Moved I|alias]]\n![[Src I#Moved I]]\n[md](Src%20I.md#Moved%20I)\n[[Src I]]\n[[Src I#moved i]]\n[[Src I#After I]]\n",
+     "Picked I.md": "ved body ^mblki\n\n### Inner I\ninn"
+    },
+    "ok": true
+   },
+   "s05-J-links-inside": {
+    "opened": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src J.md",
+       "active": true
+      }
+     ],
+     "active": "Src J.md"
+    },
+    "caret": {
+     "sel": "",
+     "from": {
+      "line": 5,
+      "ch": 3
+     },
+     "to": {
+      "line": 5,
+      "ch": 3
+     }
+    },
+    "ran": true,
+    "prompt": [
+     {
+      "title": null,
+      "content": null,
+      "inputs": [
+       {
+        "placeholder": "Select file to merge into...",
+        "value": "Moved J"
+       }
+      ],
+      "buttons": [],
+      "items": [
+       {
+        "text": "Moved JEnter to create",
+        "selected": true,
+        "html": "<div class=\"suggestion-content\"><div class=\"suggestion-title\">Moved J</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div>"
+       }
+      ],
+      "empty": null
+     }
+    ],
+    "afterEnter": [],
+    "notices": [
+     "Updated 1 link in 1 file.",
+     "Updated 1 link in 1 file."
+    ],
+    "where": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Src J.md",
+       "active": true
+      }
+     ],
+     "active": "Src J.md"
+    },
+    "alwaysUpdateLinksAfter": true,
+    "created": [
+     "Moved J.md"
+    ],
+    "bytes": {
+     "Src J.md": "Top [[Moved J#Moved J]].\n\n## Stay J\nstay body\n\n[[Moved J]]\n## After J\nafter body\n",
+     "Third J.md": "[[Moved J#Moved J]]\n",
+     "Moved J.md": "## Moved J\nmoved [[Src J#Stay J]] [[#Inner J]] [[Src J#Stay J]] [[#Inner J]] [[Src J]] ^mblkj\n\n### Inner J\ninner body\n"
+    },
+    "ok": true
+   }
+  },
+  "finishedAt": "2026-12-11T03:14:44.974Z"
+ }
+}

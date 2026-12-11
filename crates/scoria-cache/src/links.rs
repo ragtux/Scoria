@@ -356,6 +356,301 @@ fn rebuild_markdown_link(original: &str, target: &Target<'_>) -> Option<String> 
     Some(out)
 }
 
+// ------------------------------------------------- a section that moves out
+//
+// The Note composer's two extractions, observed in Obsidian 1.15.1 (the
+// 2026-12-10 `gate-day4` probe, `s01` and `s05`):
+//
+// - A link to the source note whose subpath names a heading or a block that
+//   went with the text follows it to the note the text went into: the file
+//   part becomes that note's, and the subpath, the display text and a
+//   Markdown link's text stay as written (`[[Src#Moved|alias]]` to
+//   `[[New#Moved|alias]]`, `[md](Src.md#Moved)` to `[md](New.md#Moved)`).
+// - A heading or a block went with the text when it *starts* inside the cut,
+//   either end included: a heading that begins exactly where a selection
+//   ends follows, one whose line the selection enters after its `#` does
+//   not, and a block follows a selection that takes only the first word of
+//   its paragraph, the `^id` left behind or not.
+// - A nested subpath follows its last heading (`[[Src#Stays#Moved]]`), and
+//   the heading is matched ignoring case.
+// - The source's own links follow too, `[[#Moved]]` gaining the new note's
+//   name, though the "Update links" count and the Notice name only the links
+//   of other notes.
+// - Inside the text that moved, a link is turned round: `[[Src#Moved]]`
+//   becomes `[[#Moved]]`, and `[[#Stays]]` becomes `[[Src#Stays]]`.
+
+/// What an extraction took out of `source` and put into `target`: the
+/// headings and blocks that start inside the cut.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SectionMove {
+    pub source: String,
+    pub target: String,
+    /// The moved headings' texts, lowercased.
+    headings: BTreeSet<String>,
+    /// The moved blocks' ids, lowercased.
+    blocks: BTreeSet<String>,
+}
+
+/// A heading's text as a link names it: inline markup read away.
+fn heading_plain(raw: &str) -> String {
+    let doc = scoria_markdown::parse(raw);
+    match doc.blocks.first().map(|b| &b.kind) {
+        Some(scoria_markdown::BlockKind::Paragraph { content }) => {
+            scoria_markdown::plain_text(content)
+        }
+        _ => raw.to_string(),
+    }
+    .trim()
+    .to_lowercase()
+}
+
+impl SectionMove {
+    /// The move of `range` of the note `meta` indexes. A heading text the
+    /// note has twice is the first one's, as a link to it is.
+    pub fn new(
+        meta: &CachedMetadata,
+        range: std::ops::Range<usize>,
+        source: &str,
+        target: &str,
+    ) -> SectionMove {
+        let inside = |at: usize| at >= range.start && at <= range.end;
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        let mut headings = BTreeSet::new();
+        for h in &meta.headings {
+            let name = heading_plain(&h.heading);
+            if seen.insert(name.clone()) && inside(h.position.start.offset) {
+                headings.insert(name);
+            }
+        }
+        let blocks = meta
+            .blocks
+            .values()
+            .filter(|b| inside(b.position.start.offset))
+            .map(|b| b.id.to_lowercase())
+            .collect();
+        SectionMove {
+            source: source.to_string(),
+            target: target.to_string(),
+            headings,
+            blocks,
+        }
+    }
+
+    /// Nothing a link can name went with the text.
+    pub fn is_empty(&self) -> bool {
+        self.headings.is_empty() && self.blocks.is_empty()
+    }
+
+    /// Whether `link` (a link's target as the cache holds it) names
+    /// something that moved; `None` when it has no subpath.
+    fn takes(&self, link: &str) -> Option<bool> {
+        match scoria_markdown::parse_linktext(link).subpath? {
+            scoria_markdown::Subpath::Headings(names) => {
+                let last = names.last()?;
+                Some(self.headings.contains(&last.trim().to_lowercase()))
+            }
+            scoria_markdown::Subpath::Block(id) => Some(self.blocks.contains(&id.to_lowercase())),
+        }
+    }
+}
+
+/// The byte range of a link's file part within `original` (empty for
+/// `[[#Heading]]`), and how a Markdown destination is written.
+fn file_part_range(original: &str) -> Option<(std::ops::Range<usize>, Option<bool>)> {
+    let (subpath, angle) = subpath_range(original)?;
+    let hash = subpath.start - 1;
+    let start = if angle.is_none() {
+        if original.starts_with('!') {
+            3
+        } else {
+            2
+        }
+    } else {
+        let open = if angle == Some(true) { '<' } else { '(' };
+        let before = &original[..hash];
+        let at = before.rfind(open)? + 1;
+        at + (before[at..].len() - before[at..].trim_start().len())
+    };
+    (start <= hash).then_some((start..hash, angle))
+}
+
+/// The file part a link from `from` to `to` writes: nothing for a note's
+/// link into itself.
+fn file_part(
+    after: &LinkResolver,
+    to: &str,
+    from: &str,
+    angle: Option<bool>,
+    format: LinkFormat,
+) -> String {
+    if to == from {
+        return String::new();
+    }
+    let path = link_path(after, to, from, format);
+    match angle {
+        None => path,
+        Some(angle) => {
+            let dest = if FileKind::from_path(to).is_markdown() {
+                format!("{path}.md")
+            } else {
+                path
+            };
+            if angle {
+                dest
+            } else {
+                encode_destination(&dest)
+            }
+        }
+    }
+}
+
+/// The edits a section move makes to the links of the note at `note`, over
+/// `text`. `keep` says which links count (by their start offset), and
+/// `home` is the note the links will sit in afterwards: `note` itself, or
+/// the move's target for the links inside the text that moved.
+#[allow(clippy::too_many_arguments)]
+fn move_edits(
+    text: &str,
+    meta: &CachedMetadata,
+    note: &str,
+    home: &str,
+    mv: &SectionMove,
+    before: &LinkResolver,
+    after: &LinkResolver,
+    format: LinkFormat,
+    keep: &dyn Fn(usize) -> bool,
+) -> Vec<(std::ops::Range<usize>, String)> {
+    let mut edits = Vec::new();
+    for link in meta.links.iter().chain(meta.embeds.iter()) {
+        let at = link.position.start.offset;
+        if !keep(at) {
+            continue;
+        }
+        let Some(moved) = mv.takes(&link.link) else {
+            continue;
+        };
+        let own = scoria_markdown::parse_linktext(&link.link).path.is_empty();
+        if !own && before.resolve(&link.link, note) != Some(mv.source.as_str()) {
+            continue;
+        }
+        if own && note != mv.source {
+            continue;
+        }
+        // Where what the link names is now, against the note the link as
+        // written would reach from where it sits.
+        let to = if moved { &mv.target } else { &mv.source };
+        let reaches = if own { home } else { mv.source.as_str() };
+        if reaches == to {
+            continue;
+        }
+        let Some((range, angle)) = file_part_range(&link.original) else {
+            continue;
+        };
+        let new = file_part(after, to, home, angle, format);
+        let range = at + range.start..at + range.end;
+        if text.get(range.clone()) == Some(new.as_str()) {
+            continue;
+        }
+        edits.push((range, new));
+    }
+    edits.sort_by_key(|(r, _)| r.start);
+    edits
+}
+
+/// What an extraction does to links.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MovePlan {
+    /// Edits to the source outside the cut, over the text the plan was
+    /// given, in file order.
+    pub own: Vec<(std::ops::Range<usize>, String)>,
+    /// The text that moved, its own links turned round.
+    pub moved: String,
+    /// Every other note whose links follow the section: what the "Update
+    /// links" question and the Notice count.
+    pub rewrites: Vec<Rewrite>,
+}
+
+impl MetadataCache {
+    /// Plans the links of an extraction of `range` of the note at `source`
+    /// into `target`. `own_text` is the source as its editor holds it;
+    /// every other note is planned over `texts`, as a rename's are.
+    pub fn plan_section_move(
+        &self,
+        source: &str,
+        own_text: &str,
+        range: std::ops::Range<usize>,
+        target: &str,
+        format: LinkFormat,
+        texts: &dyn Fn(&str) -> Option<String>,
+    ) -> MovePlan {
+        let before = self.resolver();
+        let mut after = before.clone();
+        after.insert(target);
+        let own_meta = crate::index_markdown(own_text);
+        let mv = SectionMove::new(&own_meta, range.clone(), source, target);
+        let cut = |at: usize| at >= range.start && at < range.end;
+        let own = move_edits(
+            own_text,
+            &own_meta,
+            source,
+            source,
+            &mv,
+            before,
+            &after,
+            format,
+            &|at| !cut(at),
+        );
+        let inner: Vec<_> = move_edits(
+            own_text, &own_meta, source, target, &mv, before, &after, format, &cut,
+        )
+        .into_iter()
+        .filter(|(r, _)| r.end <= range.end)
+        .map(|(r, new)| (r.start - range.start..r.end - range.start, new))
+        .collect();
+        let moved = apply_edits(&own_text[range], &inner);
+        let mut rewrites = Vec::new();
+        if !mv.is_empty() {
+            let sources: BTreeSet<String> = self
+                .sources_linking_to(source)
+                .map(str::to_string)
+                .collect();
+            for path in sources {
+                if path == source || path == target {
+                    continue;
+                }
+                let (Some(meta), Some(text)) = (self.file(&path), texts(&path)) else {
+                    continue;
+                };
+                let edits = move_edits(
+                    &text,
+                    meta,
+                    &path,
+                    &path,
+                    &mv,
+                    before,
+                    &after,
+                    format,
+                    &|_| true,
+                );
+                if edits.is_empty() {
+                    continue;
+                }
+                rewrites.push(Rewrite {
+                    old_path: path.clone(),
+                    new_path: path,
+                    text: apply_edits(&text, &edits),
+                    links: edits.len(),
+                });
+            }
+        }
+        MovePlan {
+            own,
+            moved,
+            rewrites,
+        }
+    }
+}
+
 // ------------------------------------------------------------ heading rename
 //
 // `editor:rename-heading`, observed in Obsidian 1.15.0 (the 2026-11-09
@@ -1169,5 +1464,80 @@ mod tests {
         assert_eq!(LinkFormat::from_config(None), LinkFormat::Shortest);
         assert_eq!(basename("Sub/Note v1.2.md"), "Note v1.2");
         assert_eq!(basename("pic.png"), "pic");
+    }
+
+    const SRC: &str = "Self [[Src#Moved]] and [[#Inner]] and [[#Stay]].\n\n## Stay\nstay body ^stay\n\n## Moved\nmoved [[#Stay]] [[#Inner]] [[Src#Stay]] [[Src#Inner]] [[Src]] ^mblk\n\n### Inner\ninner body\n\n## After\nafter body\n";
+    const THIRD: &str = "[[Src#Moved]]\n[[Src#Inner]]\n[[Src#Moved#Inner]]\n[[Src#Stay]]\n[[Src#^mblk]]\n[[Src#^stay]]\n[[Src#Moved|alias]]\n![[Src#Moved]]\n[md](Src.md#Moved)\n[[Src]]\n[[Src#moved]]\n[[Src#After]]\n";
+
+    fn move_vault() -> (MetadataCache, HashMap<String, String>) {
+        let notes = [("Src.md", SRC), ("Third.md", THIRD)];
+        let cache = MetadataCache::new(
+            LinkResolver::new(notes.iter().map(|(p, _)| *p)),
+            notes.iter().map(|(p, t)| (*p, index_markdown(t))),
+        );
+        let texts = notes
+            .iter()
+            .map(|(p, t)| (p.to_string(), t.to_string()))
+            .collect();
+        (cache, texts)
+    }
+
+    fn plan_move(range: std::ops::Range<usize>, target: &str) -> MovePlan {
+        let (cache, texts) = move_vault();
+        cache.plan_section_move("Src.md", SRC, range, target, LinkFormat::Shortest, &|p| {
+            texts.get(p).cloned()
+        })
+    }
+
+    /// The `gate-day4` probe's `s01` and `s05-J`: the heading's section.
+    #[test]
+    fn links_into_an_extracted_section_follow_it() {
+        let start = SRC.find("## Moved").unwrap();
+        let end = SRC.find("\n## After").unwrap();
+        let plan = plan_move(start..end, "New.md");
+        assert_eq!(plan.rewrites.len(), 1);
+        assert_eq!(plan.rewrites[0].links, 8);
+        assert_eq!(
+            plan.rewrites[0].text,
+            "[[New#Moved]]\n[[New#Inner]]\n[[New#Moved#Inner]]\n[[Src#Stay]]\n[[New#^mblk]]\n[[Src#^stay]]\n[[New#Moved|alias]]\n![[New#Moved]]\n[md](New.md#Moved)\n[[Src]]\n[[New#moved]]\n[[Src#After]]\n"
+        );
+        assert_eq!(
+            apply_edits(SRC, &plan.own).lines().next(),
+            Some("Self [[New#Moved]] and [[New#Inner]] and [[#Stay]].")
+        );
+        assert_eq!(
+            plan.moved,
+            "## Moved\nmoved [[Src#Stay]] [[#Inner]] [[Src#Stay]] [[#Inner]] [[Src]] ^mblk\n\n### Inner\ninner body\n"
+        );
+    }
+
+    /// `s01-D` and `s05`: a heading or a block moves when it starts inside
+    /// the selection, either end included.
+    #[test]
+    fn a_selection_takes_what_starts_inside_it() {
+        let moved = SRC.find("## Moved").unwrap();
+        let after = SRC.find("## After").unwrap();
+        // Up to the very start of the next heading: that heading follows.
+        let plan = plan_move(moved..after, "New.md");
+        assert!(plan.rewrites[0].text.ends_with("[[New#After]]\n"));
+        assert_eq!(plan.rewrites[0].links, 9);
+        // From inside the heading line into the block's first word: the
+        // block follows, the heading does not.
+        let block = SRC.find("moved [[#Stay]]").unwrap();
+        let plan = plan_move(moved + 3..block + 5, "New.md");
+        assert_eq!(plan.rewrites[0].links, 1);
+        assert!(plan.rewrites[0].text.contains("[[New#^mblk]]"));
+        assert!(plan.rewrites[0].text.starts_with("[[Src#Moved]]\n"));
+        // From inside the block's paragraph past the sub-heading: only the
+        // sub-heading follows.
+        let inner = SRC.find("### Inner").unwrap();
+        let plan = plan_move(block + 2..inner + 12, "New.md");
+        assert_eq!(plan.rewrites[0].links, 2);
+        assert!(plan.rewrites[0].text.contains("[[Src#^mblk]]"));
+        assert!(plan.rewrites[0].text.contains("[[New#Moved#Inner]]"));
+        // Plain text: nothing to follow.
+        let plan = plan_move(0..4, "New.md");
+        assert!(plan.rewrites.is_empty() && plan.own.is_empty());
+        assert_eq!(plan.moved, "Self");
     }
 }

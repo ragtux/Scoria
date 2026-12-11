@@ -467,6 +467,10 @@ pub struct ExtractOptions<'a> {
     /// The template's text, if `template` names one, and the instant its
     /// dates read.
     pub template: Option<(&'a str, Stamp)>,
+    /// The text as the target receives it, when updating links turned the
+    /// ones inside it round (`MetadataCache::plan_section_move`); the range
+    /// as written otherwise.
+    pub taken: Option<&'a str>,
 }
 
 /// Moves `range` of `source_text` (the note at `source`) into `target`:
@@ -486,7 +490,7 @@ pub fn plan_extract(
     resolver: &LinkResolver,
     opts: &ExtractOptions<'_>,
 ) -> ExtractPlan {
-    let taken = &source_text[range.clone()];
+    let taken = opts.taken.unwrap_or(&source_text[range.clone()]);
     let content = match opts.template {
         Some((tpl, at)) => expand_template(
             tpl,

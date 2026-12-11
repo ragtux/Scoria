@@ -12835,6 +12835,145 @@ longer one.
 - What reading view's status bar counts while text is selected there.
 - What Paste writes over a key the note has with another value, and what `obsidian/properties`
   holds.
-- Whether Ctrl+A selects a property's name: the hand run's press came after Enter had moved on.
-- The rows of the All properties pane's sort menu.
 - Which gesture pads a table's cells in Live Preview ([[#The status bar's counts]]).
+
+Settled on day 4: Ctrl+A in a property's name selects the name, and the All properties pane's
+sort menu has four rows, `Property name (A to Z)`, `Property name (Z to A)`, a separator,
+`Frequency (high to low)` (checked by default) and `Frequency (low to high)`, which are Scoria's.
+
+## Observed on the Parity gate's day 4, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-10, read from the bytes each app left and
+from screenshots: `app.json` there sets neither `alwaysUpdateLinks`, `trashOption` nor a link
+format, `templates.json` is `{"folder": "Templates", "timeFormat": "HH:mm:ss", "dateFormat": "YYYY-MM-DD"}`,
+and each app worked on its own copy of the same seven notes (`D4 S …` for Scoria, `D4 O …` for
+Obsidian), so the results compare byte for byte. And `tools/obsidian-probe/gate-day4.mjs` on
+1.15.1 the same evening, on a scratch vault in a private headless sway, results in
+`tools/obsidian-probe/results/2026-12-10-gate-day4.json` (steps `s00` to `s05`), which settled
+what the hand run raised.
+
+### A daily note's template takes the default formats
+
+By hand, `Templates/Day 4 Template.md` (`"# {{title}}\n\nCreated {{date}} at {{time}} from the template.\n"`)
+made `Created 2026-12-10 at 20:41 from the template.` as a daily note, where Insert template
+wrote `20:52:26` in the same vault. The probe (`s02`), with `dateFormat` `DD-MM-YYYY` and
+`timeFormat` `HH:mm:ss` and the template
+`"d={{date}} t={{time}} title={{title}} d2={{date:YYYY}} t2={{time:HH}}\n"`, got
+`"d=2026-12-10 t=21:12 title=2026.12.10 d2=2026 t2=21\n"`: a daily note's `{{date}}` is
+`YYYY-MM-DD` and its `{{time}}` `HH:mm` whatever the Templates plugin says, a format written in
+the placeholder is honoured, and `{{title}}` is the note's name. The note opens in the current
+tab and no notice is raised. With no template the note is empty.
+
+Scoria: `expand_daily_template` (test
+`a_daily_note_expands_its_template_with_the_default_formats`).
+
+### Open previous and next daily note
+
+`daily-notes:goto-prev` and `daily-notes:goto-next` are `checkCallback` commands (`s03`). From a
+daily note each opens the nearest daily note before or after it by date, a note dated in the
+future included (`2026.12.10` to `2099.01.01`). Past either end the note stays and a notice
+says `There's no daily note before this one.` or `There's no daily note after this one.`, again
+on every further press. From a note that is not a daily note nothing happens and nothing is
+said.
+
+Scoria: `Workspace::open_daily` raises the same two sentences and does nothing off a daily note.
+
+### Insert template names a template by its path under the folder
+
+The prompt's placeholder is `Type name of a template...`. A row is the note's path under the
+template folder without the extension, and the rows are in that path's order ignoring case
+(`s04`): `Aaa/B`, `alpha top`, `Daily T`, `Sub/Deep/Deep T`, `Sub/Inner T`, `Zed`; on the gate
+vault `Day 4 Template`, then `Sub/Day 4 Sub Template`. Typing fuzzy-matches that label: `sub`
+and `Sub/` leave the two under `Sub`, `deep t` one, and `Templates` and `T.md` nothing
+(`No templates found`), since neither the folder nor the extension is part of it. The first
+row is selected, and Enter inserts it.
+
+Scoria: `template_rows` (test `insert_template_lists_paths_under_the_folder_ignoring_case`).
+The order of several matches is Scoria's own fuzzy score, as in its other prompts.
+
+### A merge writes the target's own link to the source at its old offset
+
+The prompt (`Merge file`, the sentence, `Don't ask again`, `Merge`, `Cancel`), the Update links
+prompt and its counts ("8 links in 3 files" for a source with a self-link, a link in the target
+and six in a third note; "2 links in 2 files" for the second pair) are Scoria's, and so are the
+third note's rewritten links and the joined front matter. The difference is the target's own
+link to the source, which Obsidian rewrites **at the offset it had before the merge**:
+
+| Merge | Target before | Obsidian's line after | What shifted the text |
+| --- | --- | --- | --- |
+| Enter, both with front matter | `Beta body, linking to [[D4 O Merge A]].` | `Beta body,[[D4 O Merge B]] O Merge A]].` | the joined front matter is 12 bytes longer (`  - merge-a\n`) |
+| Shift+Enter, source `"Gamma line 1\nGamma line 2"` | `Delta line 1, linking to [[D4 O Merge C\|gamma]].` | `Gamma line 2[[D4 O Merge D\|gamma]]g to [[D4 O Merge C\|gamma]].` | the source and its joint now come first |
+
+In the second the replacement also overwrote the joint, so the two notes are no longer apart by
+a blank line. [[#The merge prompt]]'s "the target's own `[[l-src]]` became `[[l-dst]]`" was an
+Enter merge with no front matter, where nothing moves the link. This is Obsidian's fault, and
+Scoria rewrites the link where it is (D41, accepted).
+
+### An extraction takes the links into what it moves
+
+Both extractions, `s01` and `s05`. The source was
+`"Self [[Src A#Moved A]] and [[#Inner A]] and [[#Stay A]].\n\n## Stay A\nstay body ^staya\n\n## Moved A\nmoved body ^mblka\n\n### Inner A\ninner body\n\n## After A\nafter body\n"`
+and a third note held twelve links to it, one a line.
+
+**The question.** With `alwaysUpdateLinks` off, Enter on the prompt's row raises the rename's
+`Update links` modal, "This will affect 8 links in 1 file." with `Always update` (focused),
+`Just once`, `Do not update`; with it on nothing is asked. Either way the notice is
+`Updated 8 links in 1 file.` The count is the other notes' links alone.
+
+**Which links follow.** Extract this heading on `## Moved A`:
+
+| Third note before | After |
+| --- | --- |
+| `[[Src A#Moved A]]` | `[[Moved A#Moved A]]` |
+| `[[Src A#Inner A]]` (a heading inside the section) | `[[Moved A#Inner A]]` |
+| `[[Src A#Moved A#Inner A]]` | `[[Moved A#Moved A#Inner A]]` |
+| `[[Src A#^mblka]]` (a block inside it) | `[[Moved A#^mblka]]` |
+| `[[Src A#Moved A\|alias]]` | `[[Moved A#Moved A\|alias]]` |
+| `![[Src A#Moved A]]` | `![[Moved A#Moved A]]` |
+| `[md](Src%20A.md#Moved%20A)` | `[md](Moved%20A.md#Moved%20A)` |
+| `[[Src A#moved a]]` | `[[Moved A#moved a]]` |
+| `[[Src A#Stay A]]`, `[[Src A#^staya]]`, `[[Src A]]`, `[[Src A#After A]]` | unchanged |
+
+Only the file part changes: the subpath, the alias and a Markdown link's text stay as written,
+and a link keeps its own style whatever `useMarkdownLinks` says (it decides only the link left
+in the source, `[Moved F](Moved%20F.md)`). The file part is the note the text went into: a
+typed name (`[[Typed C#Moved C]]`) or an existing note (`[[Exist E#Moved E]]`).
+
+**The source's own links** follow too, and are not counted: its first line became
+`Self [[Moved A#Moved A]] and [[Moved A#Inner A]] and [[#Stay A]].`
+
+**Links inside the text that moves** are turned round (`s05-J`): in the new note
+`[[#Stay J]]` became `[[Src J#Stay J]]` and `[[Src J#Inner J]]` became `[[#Inner J]]`, while
+`[[#Inner J]]`, `[[Src J#Stay J]]` and `[[Src J]]` stayed.
+
+**What counts as moved, for a selection.** A heading or a block follows when it *starts* inside
+the selection, either end included:
+
+| Selection | Follows | Does not |
+| --- | --- | --- |
+| `## Moved D` to the very start of `## After D` | the section's four, and `[[Src D#After D]]` (9 links) | |
+| from `Moved G` inside the heading line to `moved` in the block's paragraph | `[[Src G#^mblkg]]`, though `^mblkg` itself stayed in the source | `[[Src G#Moved G]]` |
+| `moved`, the first word of the block's paragraph | `[[Src H#^mblkh]]` | |
+| from `ved body ^mblki` to `inn` under `### Inner I` | `[[Src I#Inner I]]`, `[[Src I#Moved I#Inner I]]` | `[[Src I#^mblki]]`, whose `^mblki` did move |
+
+Scoria: `MetadataCache::plan_section_move` (tests
+`links_into_an_extracted_section_follow_it`, `a_selection_takes_what_starts_inside_it` and
+`extract_heading_takes_the_links_into_its_section_along`); the prompt is the merge's.
+
+### Where a deleted note goes with `trashOption` unset
+
+Obsidian moved the two merged sources and a deleted daily note to the trash of the file system
+the vault is on (`<mount>/.Trash-1000/files`), which settles [[#The merge prompt]]'s open
+question: unset is the system trash, and `.trash/` was the probe session's fallback. Scoria
+moved its own to the home trash (`~/.local/share/Trash/files`), a copy across file systems
+(D42, accepted).
+
+### Not settled: day 4
+
+- `Do not update` in an extraction's Update links prompt: whether the source's own links and
+  the ones inside the text still change. Scoria leaves all of them.
+- An extraction no other note links into, with `alwaysUpdateLinks` off: whether the source's
+  own links change without a question. Scoria changes them and asks nothing.
+- Property links (`related: "[[Src#Moved]]"`) into an extracted section. Scoria leaves them.
+- Whether the palette lists Open previous and Open next daily note off a daily note (they are
+  `checkCallback` commands, and running them there does nothing). Scoria lists them.

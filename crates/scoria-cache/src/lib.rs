@@ -15,7 +15,7 @@ pub mod vault;
 pub use footnotes::{footnote_rows, FootnoteRow};
 pub use links::{
     apply_edits, atx_heading_at, basename, link_path, rewrite_note, AtxHeading, HeadingRename,
-    LinkFormat, Rewrite,
+    LinkFormat, MovePlan, Rewrite, SectionMove,
 };
 pub use properties::note_properties;
 pub use resolver::LinkResolver;
