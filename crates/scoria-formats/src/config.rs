@@ -517,6 +517,25 @@ pub struct SwitcherConfig {
     pub extra: Map<String, Value>,
 }
 
+impl SwitcherConfig {
+    /// What the quick switcher starts with in a vault that has no
+    /// `switcher.json`: all three options in hand, attachments shown.
+    ///
+    /// Obsidian 1.15.1 holds the whole set then and writes the whole set at
+    /// the first change, but a file it finds is taken as it stands, with no
+    /// default filled in: a key the file lacks reads as off, Show
+    /// attachments included (Parity gate day 7, D57). So a missing file is
+    /// this, and [`Default`] is what a file with no keys means.
+    pub fn defaults() -> SwitcherConfig {
+        SwitcherConfig {
+            show_existing_only: Some(false),
+            show_attachments: Some(true),
+            show_all_file_types: Some(false),
+            extra: Map::new(),
+        }
+    }
+}
+
 /// `templates.json`: the Templates core plugin's settings.
 ///
 /// The file does not exist until a setting is written, and a cleared field
@@ -1156,6 +1175,11 @@ mod tests {
         let s: SwitcherConfig = serde_json::from_str(r#"{"showAttachments":false}"#).unwrap();
         assert_eq!(s.show_attachments, Some(false));
         assert_eq!(s.show_existing_only, None);
+        // No file: the three keys, in the order Obsidian writes them.
+        assert_eq!(
+            serde_json::to_string(&SwitcherConfig::defaults()).unwrap(),
+            r#"{"showExistingOnly":false,"showAttachments":true,"showAllFileTypes":false}"#
+        );
         let plugin = CORE_PLUGINS.iter().find(|p| p.id == "graph").unwrap();
         assert!(CorePlugins::is_enabled_or_default(None, plugin));
         let off: CorePlugins = serde_json::from_str(r#"{"graph":false}"#).unwrap();

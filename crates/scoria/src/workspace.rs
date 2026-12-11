@@ -590,6 +590,14 @@ pub struct VaultState {
 /// One re-read note: its path and, for markdown, the new record and text.
 type Reindexed = (String, Option<(CachedMetadata, Arc<String>)>);
 
+/// The links of the canvas at `path`, read from disk. One that cannot be
+/// read links to nothing.
+fn canvas_links(root: &Path, path: &str) -> scoria_cache::CanvasLinks {
+    std::fs::read_to_string(root.join(path))
+        .map(|text| scoria_cache::index_canvas(&text))
+        .unwrap_or_default()
+}
+
 /// What a batch of filesystem events changed.
 #[derive(Debug, Default)]
 pub struct Changes {
@@ -662,7 +670,7 @@ impl VaultState {
         let palette = palette.unwrap_or_default();
         let switcher = vault.switcher_config();
         note("switcher.json", switcher.as_ref().err());
-        let switcher = switcher.unwrap_or_default();
+        let switcher = switcher.unwrap_or_else(|_| SwitcherConfig::defaults());
         let templates = vault.templates_config();
         note("templates.json", templates.as_ref().err());
         let templates = templates.unwrap_or_default();
@@ -713,7 +721,18 @@ impl VaultState {
                 (path, meta)
             })
             .collect();
-        let cache = MetadataCache::new(vault.link_resolver(), metas);
+        let mut cache = MetadataCache::new(vault.link_resolver(), metas);
+        // A canvas is a source of links too: its file cards and the links
+        // in its text cards (Parity gate day 7, D58).
+        let canvases: Vec<(String, scoria_cache::CanvasLinks)> = vault
+            .files()
+            .par_iter()
+            .filter(|f| f.kind == FileKind::Canvas)
+            .map(|f| (f.path.clone(), canvas_links(vault.root(), &f.path)))
+            .collect();
+        for (path, links) in canvases {
+            cache.insert_canvas(path, links);
+        }
         let recovery = file_recovery::open_store(vault.root(), &file_recovery);
         Ok(VaultState {
             root: vault.root().to_path_buf(),
@@ -1132,6 +1151,9 @@ impl VaultState {
                         texts.insert(path.clone(), text);
                         changes.notes.push(path);
                     }
+                    (_, None) if FileKind::from_path(&path) == FileKind::Canvas => {
+                        cache.insert_canvas(path.clone(), canvas_links(&self.root, &path));
+                    }
                     (_, None) => cache.add_path(&path),
                 }
             }
@@ -1365,6 +1387,8 @@ impl VaultState {
                 cache.insert_file(new.clone(), index_markdown(&text));
                 texts.insert(new.clone(), text);
                 changes.notes.push(new.clone());
+            } else if FileKind::from_path(new) == FileKind::Canvas {
+                cache.insert_canvas(new.clone(), canvas_links(&self.root, new));
             } else {
                 cache.add_path(new);
             }
@@ -17407,7 +17431,7 @@ impl Workspace {
         let backlinks = self
             .backlink_sections
             .first()
-            .map(|section| section.count)
+            .map(|section| section.backlinks())
             .unwrap_or(0);
         // A linked local graph's tab counts the note it is of.
         if self.current.is_none() {
@@ -18525,7 +18549,9 @@ impl Workspace {
                         ))
                         .into_any_element()
                 };
-                let flair: Option<SharedString> = (!flat).then(|| group.count().to_string().into());
+                // A canvas among the linked mentions carries no count.
+                let flair: Option<SharedString> =
+                    (!flat && group.canvas.is_none()).then(|| group.count().to_string().into());
                 let subtext: Option<SharedString> = group.subtext.clone().map(Into::into);
                 let unresolved = flat && !resolved;
                 // A Links row previews its link as the note would, subpath
@@ -20353,6 +20379,7 @@ fn section_rows_json(
                 "kind": "file",
                 "label": group.label,
                 "path": group.path,
+                "canvas": group.canvas,
                 "link": group.link,
                 "subtext": group.subtext,
                 "icon": group.icon,
@@ -23895,8 +23922,10 @@ mod tests {
         );
     }
 
-    /// A config file the vault does not have yet is created, and only with
-    /// what changed.
+    /// A config file the vault does not have yet is created. The quick
+    /// switcher's is written whole, as Obsidian writes it at the first
+    /// change: a file with one key would read there as the others off
+    /// (Parity gate day 7, D57).
     #[test]
     fn a_setting_change_creates_a_missing_config_file() {
         let (dir, state) = vault();
@@ -23906,7 +23935,10 @@ mod tests {
             .apply_setting(&SettingChange::Switcher(switcher))
             .unwrap();
         let text = fs::read_to_string(dir.path().join(".obsidian/switcher.json")).unwrap();
-        assert_eq!(text, "{\n  \"showAttachments\": false\n}");
+        assert_eq!(
+            text,
+            "{\n  \"showExistingOnly\": false,\n  \"showAttachments\": false,\n  \"showAllFileTypes\": false\n}"
+        );
     }
 
     #[test]

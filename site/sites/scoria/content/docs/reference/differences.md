@@ -44,6 +44,12 @@ Scoria with them included.
   **Paste**, **Remove**), `Enter` after a property's name goes on to its value, an empty
   checkbox is a box, and a time typed to the minute is written with its seconds.
 - **Outgoing links:** a note's name inside a longer note's name is an unlinked mention too.
+- **Backlinks:** a canvas that links to a note, through a file card or a link in a text card, is
+  counted in the status bar and listed in the Backlinks pane, and the graph joins the two.
+- **CSS snippets:** a rule written for both themes at once (`.theme-dark, .theme-light`) applies
+  in both. 0.7.0 applies it in the dark theme only.
+- **Quick switcher settings:** the first change writes all three options, as Obsidian's does.
+  0.7.0 writes only the one changed, which Obsidian then reads as **Show attachments** off.
 
 ## Not yet
 
@@ -112,6 +118,7 @@ Things Obsidian does that Scoria intends to do and does not.
 |---|---|
 | **System trash on Windows and macOS** | Implemented on Linux (freedesktop trash with a `.trashinfo` record); elsewhere it falls back to the vault's `.trash/` |
 | **Settings Scoria does not act on yet** | The rows write what Obsidian writes, bar Override config folder (Spellcheck languages, which Obsidian keeps outside the vault, goes to `scoria.json`), and the option tabs of plugins Scoria does not have, which show their values only. Rows for behavior Scoria lacks are written for Obsidian and marked "not in Scoria yet": Language, Native menus, and the plugin options above. **Custom app icon** takes effect on X11 only. See [Settings](/docs/settings/) |
+| **The Settings window** | No **Search settings** box and no **Keychain** tab. **Daily notes** shows **Custom format** only while the format is a custom one, where Obsidian shows it whenever the tab opens, a preset included. The Canvas tab's **Zoom threshold** slider prints its number (`0`) where Obsidian prints a percentage (`100%`), and has no **Restore default** |
 | **URI links from a browser on macOS** | A URI given on the command line works on all three platforms; a `scoria://` or `obsidian://` link clicked in a browser does not reach Scoria on macOS yet |
 
 ### Commands

@@ -2162,7 +2162,13 @@ fn build(
     }
 
     let mut edge_set: HashSet<(u32, u32)> = HashSet::new();
-    let note_paths: Vec<String> = cache.files().map(|(p, _)| p.to_string()).collect();
+    // A canvas's cards and the links in them are edges from its node, as a
+    // note's links are (Parity gate day 7, D58).
+    let note_paths: Vec<String> = cache
+        .files()
+        .map(|(p, _)| p.to_string())
+        .chain(cache.canvases().map(|(p, _)| p.to_string()))
+        .collect();
     for path in &note_paths {
         let Some(&from) = index.get(path) else {
             continue;

@@ -711,8 +711,12 @@ impl Vault {
             .unwrap_or_default())
     }
 
+    /// The quick switcher's options. A missing file is Obsidian's own
+    /// starting set, not an empty one: see [`SwitcherConfig::defaults`].
     pub fn switcher_config(&self) -> Result<SwitcherConfig, VaultError> {
-        Ok(self.read_config("switcher.json")?.unwrap_or_default())
+        Ok(self
+            .read_config("switcher.json")?
+            .unwrap_or_else(SwitcherConfig::defaults))
     }
 
     /// The Templates plugin's settings. Neither this file nor
@@ -995,7 +999,8 @@ mod tests {
             vault.command_palette_config().unwrap().pinned,
             vec!["switcher:open"]
         );
-        assert_eq!(vault.switcher_config().unwrap().show_attachments, None);
+        // No `switcher.json`: Obsidian's starting set, attachments shown.
+        assert_eq!(vault.switcher_config().unwrap(), SwitcherConfig::defaults());
         let manifests = vault.plugin_manifests();
         assert_eq!(manifests.len(), 1);
         assert_eq!(manifests[0].name, "X");

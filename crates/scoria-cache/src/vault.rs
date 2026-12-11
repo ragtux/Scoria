@@ -3,7 +3,7 @@
 //! backlinks, and the tag index), built once from every note and updated one
 //! file at a time.
 
-use crate::{CachedMetadata, LinkCache, LinkResolver};
+use crate::{CachedMetadata, CanvasCard, CanvasLinks, LinkCache, LinkResolver};
 use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{reserved_type, PropertyType, Value};
 use std::borrow::Cow;
@@ -34,10 +34,24 @@ pub struct Backlink<'a> {
     pub key: Option<&'a str>,
 }
 
+/// A link into a file from a canvas: a file card of it, or a link written
+/// in a text card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanvasBacklink<'a> {
+    pub source: &'a str,
+    /// The text card's text and the link in it. `None` for a file card,
+    /// which Obsidian's Backlinks pane lists with no line under it.
+    pub context: Option<(&'a str, &'a LinkCache)>,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct MetadataCache {
     resolver: LinkResolver,
     files: BTreeMap<String, CachedMetadata>,
+    /// Canvas path -> the cards of it that link somewhere. A canvas is a
+    /// source of links and nothing else here: it has no tags, headings or
+    /// properties, and [`MetadataCache::files`] does not list it.
+    canvases: BTreeMap<String, CanvasLinks>,
     /// Source path -> target path -> count (`metadataCache.resolvedLinks`).
     resolved: HashMap<String, BTreeMap<String, usize>>,
     /// Source path -> raw link text -> count (`metadataCache.unresolvedLinks`).
@@ -112,16 +126,85 @@ impl MetadataCache {
         self.files.insert(path, meta);
     }
 
+    /// Replaces (or adds) one canvas's links and re-derives its edges.
+    pub fn insert_canvas(&mut self, path: String, links: CanvasLinks) {
+        self.remove_file(&path);
+        self.resolver.insert(&path);
+        self.canvas_edges(&path, &links);
+        self.canvases.insert(path, links);
+    }
+
+    /// The canvases with a record, by path.
+    pub fn canvases(&self) -> impl Iterator<Item = (&str, &CanvasLinks)> {
+        self.canvases.iter().map(|(p, l)| (p.as_str(), l))
+    }
+
+    /// Every link in a canvas that resolves to `path`: its file cards of
+    /// that file, and the links in its text cards, grouped by canvas in
+    /// path order and in the canvas's own order within one.
+    pub fn canvas_backlinks(&self, path: &str) -> Vec<CanvasBacklink<'_>> {
+        let Some(sources) = self.backlinks.get(path) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for source in sources {
+            let Some(canvas) = self.canvases.get(source) else {
+                continue;
+            };
+            for card in &canvas.cards {
+                match card {
+                    CanvasCard::File { link } => {
+                        if self.resolver.resolve(link, source) == Some(path) {
+                            out.push(CanvasBacklink {
+                                source: source.as_str(),
+                                context: None,
+                            });
+                        }
+                    }
+                    CanvasCard::Text { text, links } => {
+                        for link in links {
+                            if self.resolver.resolve(&link.link, source) == Some(path) {
+                                out.push(CanvasBacklink {
+                                    source: source.as_str(),
+                                    context: Some((text.as_str(), link)),
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
     fn link_edges(&mut self, path: &str, meta: &CachedMetadata) {
-        let mut resolved: BTreeMap<String, usize> = BTreeMap::new();
-        let mut unresolved: BTreeMap<String, usize> = BTreeMap::new();
         let links = meta
             .links
             .iter()
             .chain(meta.embeds.iter())
             .map(|l| l.link.as_str())
-            .chain(meta.frontmatter_links.iter().map(|l| l.link.as_str()));
-        for link in links {
+            .chain(meta.frontmatter_links.iter().map(|l| l.link.as_str()))
+            .map(|l| (l.to_string(), false))
+            .collect();
+        self.edges(path, links);
+    }
+
+    fn canvas_edges(&mut self, path: &str, canvas: &CanvasLinks) {
+        let links = canvas
+            .links()
+            .map(|(link, card)| (link.to_string(), card))
+            .collect();
+        self.edges(path, links);
+    }
+
+    /// Files `path`'s links under what they resolve to. `file_card` marks a
+    /// canvas's file card, whose link is a vault path: one that no file
+    /// stands behind is kept as Obsidian keeps it, without its `.md`.
+    fn edges(&mut self, path: &str, links: Vec<(String, bool)>) {
+        let mut resolved: BTreeMap<String, usize> = BTreeMap::new();
+        let mut unresolved: BTreeMap<String, usize> = BTreeMap::new();
+        for (link, file_card) in &links {
+            let link = link.as_str();
             match self.resolver.resolve(link, path) {
                 Some(target) => {
                     let target = target.to_string();
@@ -132,8 +215,12 @@ impl MetadataCache {
                     *resolved.entry(target).or_default() += 1;
                 }
                 None => {
-                    let target = scoria_markdown::parse_linktext(link).path.to_string();
-                    *unresolved.entry(target).or_default() += 1;
+                    let target = scoria_markdown::parse_linktext(link).path;
+                    let target = match target.strip_suffix(".md") {
+                        Some(stem) if *file_card => stem,
+                        _ => target,
+                    };
+                    *unresolved.entry(target.to_string()).or_default() += 1;
                 }
             }
         }
@@ -173,11 +260,23 @@ impl MetadataCache {
         for (path, meta) in &files {
             self.link_edges(path, meta);
         }
+        let canvases: Vec<(String, CanvasLinks)> = self
+            .canvases
+            .iter()
+            .map(|(p, l)| (p.clone(), l.clone()))
+            .collect();
+        for (path, links) in &canvases {
+            self.canvas_edges(path, links);
+        }
     }
 
     /// Drops one note and every edge it contributed. The file stays known to
     /// the resolver only if `forget_path` is called too.
     pub fn remove_file(&mut self, path: &str) {
+        if self.canvases.remove(path).is_some() {
+            self.unlink_edges(path);
+            return;
+        }
         let Some(meta) = self.files.remove(path) else {
             return;
         };
@@ -211,7 +310,8 @@ impl MetadataCache {
     }
 
     /// Paths of the notes with at least one resolved link, embed or
-    /// frontmatter link to `target`.
+    /// frontmatter link to `target`, and of the canvases with a card of it
+    /// or a link to it in a card.
     pub fn sources_linking_to(&self, target: &str) -> impl Iterator<Item = &str> {
         self.backlinks
             .get(target)
@@ -495,6 +595,75 @@ mod tests {
         );
         assert!(c.backlinks("Assets/pic.png").len() == 1);
         assert!(c.backlinks("nope.md").is_empty());
+    }
+
+    /// A canvas's record as Obsidian 1.15.1 keeps it (the probe's canvas,
+    /// `gate-day7.mjs` step s42): its file cards and the links in its text
+    /// cards are resolved and unresolved links of the canvas, and so
+    /// backlinks of what they reach.
+    #[test]
+    fn a_canvas_is_a_source_of_links() {
+        let canvas = r##"{"nodes":[
+            {"id":"a1","type":"text","text":"[[No Such Note D7]] and ![[Tech Stack]] and [md](Infrastructure.md) and #d7tag","x":0,"y":0,"width":250,"height":60},
+            {"id":"a2","type":"file","file":"Tech Stack.md","subpath":"#Databases","x":0,"y":100,"width":400,"height":400},
+            {"id":"a3","type":"file","file":"Gone D7.md","x":0,"y":600,"width":400,"height":400},
+            {"id":"a4","type":"group","label":"[[Infrastructure]]","x":-20,"y":-20,"width":500,"height":100}],
+            "edges":[{"id":"e1","fromNode":"a1","toNode":"a2","label":"[[Infrastructure]]"}]}"##;
+        let mut c = MetadataCache::new(
+            LinkResolver::new(["Infrastructure.md", "Tech Stack.md", "Board.canvas"]),
+            [
+                ("Infrastructure.md", index_markdown("[[Tech Stack]]")),
+                ("Tech Stack.md", index_markdown("# Databases\n\n#real")),
+            ],
+        );
+        c.insert_canvas("Board.canvas".into(), crate::index_canvas(canvas));
+        let check = |c: &MetadataCache| {
+            let resolved = c.resolved_links("Board.canvas").unwrap();
+            assert_eq!(resolved.get("Infrastructure.md"), Some(&1));
+            assert_eq!(resolved.get("Tech Stack.md"), Some(&2));
+            let unresolved = c.unresolved_links("Board.canvas").unwrap();
+            assert_eq!(
+                unresolved.iter().collect::<Vec<_>>(),
+                [
+                    (&"Gone D7".to_string(), &1),
+                    (&"No Such Note D7".to_string(), &1)
+                ]
+            );
+            let back = c.canvas_backlinks("Tech Stack.md");
+            assert_eq!(back.len(), 2);
+            assert_eq!(back[0].source, "Board.canvas");
+            let (text, link) = back[0].context.unwrap();
+            assert_eq!(
+                &text[link.position.start.offset..link.position.end.offset],
+                "![[Tech Stack]]"
+            );
+            assert_eq!(back[1].context, None, "the file card");
+            assert_eq!(
+                c.sources_linking_to("Tech Stack.md").collect::<Vec<_>>(),
+                ["Board.canvas", "Infrastructure.md"]
+            );
+            // The notes' own rows are the notes': a canvas adds none.
+            assert_eq!(c.backlinks("Tech Stack.md").len(), 1);
+            // And it is no note: no record, no tag.
+            assert!(c.file("Board.canvas").is_none());
+            assert_eq!(c.files().count(), 2);
+            assert!(c.tags().contains_key("real") && !c.tags().contains_key("d7tag"));
+        };
+        check(&c);
+        c.reresolve();
+        check(&c);
+        // The canvas saved again without its cards, then deleted.
+        c.insert_canvas("Board.canvas".into(), crate::index_canvas("{}"));
+        assert!(c.resolved_links("Board.canvas").is_none());
+        assert!(c.canvas_backlinks("Tech Stack.md").is_empty());
+        c.insert_canvas("Board.canvas".into(), crate::index_canvas(canvas));
+        c.forget_path("Board.canvas");
+        assert!(c.canvas_backlinks("Tech Stack.md").is_empty());
+        assert_eq!(c.canvases().count(), 0);
+        assert_eq!(
+            c.sources_linking_to("Tech Stack.md").collect::<Vec<_>>(),
+            ["Infrastructure.md"]
+        );
     }
 
     #[test]

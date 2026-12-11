@@ -61,6 +61,12 @@ pub struct Group {
     /// for a subpath, `file-plus` for a link nothing stands behind.
     pub icon: Option<&'static str>,
     pub matches: Vec<Match>,
+    /// A canvas among the linked mentions, with how many of its links reach
+    /// the note: its file cards and the links in its text cards. Obsidian
+    /// lists it by its name with the extension and no count, leaves it out
+    /// of the section's count and counts every link of it in the status
+    /// bar (Parity gate day 7, D58).
+    pub canvas: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,13 +90,19 @@ impl Section {
 
     fn of(label: &'static str, groups: Vec<Group>) -> Section {
         // A Links row stands for one link; a mentions group for its matches.
-        let count = groups.iter().map(|g| g.count().max(1)).sum();
+        let count = counted(&groups);
         Section {
             label,
             groups,
             count,
             capped: false,
         }
+    }
+
+    /// What the status bar's backlink count says for a linked-mentions
+    /// section: its own count and every link a canvas holds.
+    pub fn backlinks(&self) -> usize {
+        self.count + self.groups.iter().filter_map(|g| g.canvas).sum::<usize>()
     }
 
     /// The key a group's collapse is remembered under.
@@ -109,6 +121,15 @@ impl Group {
     pub fn count(&self) -> usize {
         self.matches.iter().map(|m| m.ranges.len().max(1)).sum()
     }
+}
+
+/// What a section's heading counts: every group's matches but a canvas's.
+fn counted(groups: &[Group]) -> usize {
+    groups
+        .iter()
+        .filter(|g| g.canvas.is_none())
+        .map(|g| g.count().max(1))
+        .sum()
 }
 
 fn label_of(path: &str) -> String {
@@ -244,6 +265,54 @@ pub fn linked_mentions(
                 subtext: None,
                 icon: None,
                 matches: vec![m],
+                canvas: None,
+            }),
+        }
+    }
+    // The canvases that link here, after the notes: one group each, named
+    // with its extension, a line for each text card's line that holds a
+    // link and none for a file card.
+    for b in cache.canvas_backlinks(path) {
+        let ix = match groups
+            .iter()
+            .position(|g| g.canvas.is_some() && g.path.as_deref() == Some(b.source))
+        {
+            Some(ix) => ix,
+            None => {
+                groups.push(Group {
+                    path: Some(b.source.to_string()),
+                    label: b.source.rsplit('/').next().unwrap_or(b.source).to_string(),
+                    link: None,
+                    subtext: None,
+                    icon: None,
+                    matches: Vec::new(),
+                    canvas: Some(0),
+                });
+                groups.len() - 1
+            }
+        };
+        let group = &mut groups[ix];
+        group.canvas = group.canvas.map(|n| n + 1);
+        let Some((text, link)) = b.context else {
+            continue;
+        };
+        let (snippet, range) = context(
+            text,
+            link.position.start.offset..link.position.end.offset,
+            extra,
+        );
+        match group.matches.last_mut() {
+            // Two links on one line of a card are one line with both marked.
+            Some(last) if last.text == snippet && !last.ranges.contains(&range) => {
+                last.ranges.push(range);
+                last.ranges.sort_by_key(|r| r.start);
+            }
+            _ => group.matches.push(Match {
+                text: snippet,
+                ranges: vec![range],
+                offset: None,
+                mention: None,
+                target: None,
             }),
         }
     }
@@ -314,6 +383,7 @@ pub fn outgoing_links(cache: &MetadataCache, path: &str) -> Section {
             subtext,
             icon: Some(icon),
             matches: Vec::new(),
+            canvas: None,
         });
     }
     Section::of(LINKS, groups)
@@ -377,6 +447,7 @@ pub fn unlinked_incoming(
                 subtext: None,
                 icon: None,
                 matches: vec![m],
+                canvas: None,
             }),
         }
     }
@@ -417,6 +488,7 @@ pub fn unlinked_outgoing(text: &str, path: &str, names: Option<&Finder>, extra: 
             subtext: None,
             icon: None,
             matches,
+            canvas: None,
         }]
     };
     let mut section = Section::of(UNLINKED, groups);
@@ -500,7 +572,7 @@ pub fn filter(section: &Section, query: &str) -> Section {
         })
         .cloned()
         .collect();
-    let count = groups.iter().map(|g| g.count().max(1)).sum();
+    let count = counted(&groups);
     Section {
         label: section.label,
         groups,
@@ -705,6 +777,75 @@ mod tests {
         assert_eq!(section.count, 4);
     }
 
+    /// A canvas that links to the note, as the gate vault's does to Tech
+    /// Stack (`gate-day7.mjs`, step s42): a group named with its extension
+    /// after the notes, a line for each text card with both of its links
+    /// marked and none for the file card; the section counts the notes'
+    /// mentions alone and the status bar every link.
+    #[test]
+    fn a_canvas_is_listed_among_the_linked_mentions_and_counted_in_the_status_bar() {
+        let mut cache = MetadataCache::default();
+        let legacy = "Part of [[Tech Stack]].\n";
+        cache.insert_file("Legacy.md".into(), scoria_cache::index_markdown(legacy));
+        cache.add_path("Tech Stack.md");
+        let canvas = r##"{"nodes":[
+            {"id":"f","type":"file","file":"Tech Stack.md","x":0,"y":0,"width":400,"height":400},
+            {"id":"s","type":"text","text":"D5 Scoria card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]","x":0,"y":0,"width":250,"height":60},
+            {"id":"o","type":"text","text":"# Title\n\nD5 Obsidian Card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]","x":0,"y":0,"width":250,"height":60}],
+            "edges":[]}"##;
+        cache.insert_canvas(
+            "Maps/Data Pipeline Mindmap.canvas".into(),
+            scoria_cache::index_canvas(canvas),
+        );
+        cache.reresolve();
+        let mut texts = HashMap::new();
+        texts.insert("Legacy.md".to_string(), Arc::new(legacy.to_string()));
+        let section = linked_mentions(&cache, &texts, "Tech Stack.md", false);
+        assert_eq!(section.groups.len(), 2);
+        assert_eq!(section.count, 1, "the heading counts the note's mention");
+        assert_eq!(
+            section.backlinks(),
+            6,
+            "the status bar counts the canvas's five"
+        );
+        let group = &section.groups[1];
+        assert_eq!(group.label, "Data Pipeline Mindmap.canvas");
+        assert_eq!(
+            group.path.as_deref(),
+            Some("Maps/Data Pipeline Mindmap.canvas")
+        );
+        assert_eq!(group.canvas, Some(5));
+        let lines: Vec<(&str, usize)> = group
+            .matches
+            .iter()
+            .map(|m| (m.text.as_str(), m.ranges.len()))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                (
+                    "D5 Scoria card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]",
+                    2
+                ),
+                (
+                    "D5 Obsidian Card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]",
+                    2
+                ),
+            ]
+        );
+        assert_eq!(group.matches[0].ranges[0], 16..30);
+        // A filter keeps the canvas's links in the status bar's count only
+        // while it keeps the canvas.
+        assert_eq!(filter(&section, "mindmap").backlinks(), 5);
+        assert_eq!(filter(&section, "legacy").backlinks(), 1);
+        // A note no canvas reaches is counted as before.
+        cache.add_path("Other.md");
+        assert_eq!(
+            linked_mentions(&cache, &texts, "Other.md", false).backlinks(),
+            0
+        );
+    }
+
     #[test]
     fn links_rows_are_one_per_target_with_obsidians_labels() {
         let mut cache = MetadataCache::default();
@@ -752,6 +893,7 @@ mod tests {
             subtext: None,
             icon: None,
             matches: Vec::new(),
+            canvas: None,
         };
         let mut section = Section::of(LINKED, vec![group("b"), group("a10"), group("a2")]);
         let stat = |p: &str| match p {
@@ -791,6 +933,7 @@ mod tests {
                     subtext: None,
                     icon: None,
                     matches: vec![m("one"), m("two")],
+                    canvas: None,
                 },
                 Group {
                     path: Some("Pear.md".into()),
@@ -799,6 +942,7 @@ mod tests {
                     subtext: None,
                     icon: None,
                     matches: vec![m("an apple"), m("a fig")],
+                    canvas: None,
                 },
                 Group {
                     path: Some("Plum.md".into()),
@@ -807,6 +951,7 @@ mod tests {
                     subtext: None,
                     icon: None,
                     matches: vec![m("a fig")],
+                    canvas: None,
                 },
             ],
         );

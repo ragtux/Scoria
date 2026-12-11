@@ -13275,3 +13275,136 @@ order, every one empty. The toolbar's **New** makes them.
 - The Display toolbar item, the summary panel's *Add summary* and *Hide summary*, and dragging
   groups into a manual order.
 - Why Ctrl+Z did nothing by hand in Obsidian after the paste.
+
+## Observed on the Parity gate's day 7, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-11, read from the bytes each app left and
+from fourteen screenshots of Obsidian 1.15.1's Settings window: Scoria changed one row of each
+kind on the enabled plugins' tabs, the base color scheme, a snippet and a hotkey, and Obsidian
+read each one and put it back. And `tools/obsidian-probe/gate-day7.mjs` on 1.15.1 the same
+day, in a private headless sway on a copy of that vault, results in
+`tools/obsidian-probe/results/2026-12-11-gate-day7.json` (steps `s00` to `s50`; the vault's own
+text is left out of the file).
+
+### A selector list declares through every part
+
+The day's snippet, `.obsidian/snippets/gate-d7.css`, is one rule:
+
+```css
+.theme-dark, .theme-light {
+  --text-normal: #e03030;
+}
+```
+
+Obsidian turned the text red in both themes, as CSS has it: each part of a selector list is a
+selector of its own. Scoria read a list as its single most specific readable part, so the rule
+counted for the dark theme alone and the light theme's text stayed as it was. The scanner
+(`scoria::theme::css::classify`) now gives every part it can read, each with its own scope,
+theme and specificity, and a declaration is recorded once per part under one order, so the
+cascade takes the most specific part that matches the theme in use. A part it cannot read
+(`.nav-file-title`) is left out and takes nothing from the others.
+
+### `switcher.json` is read as it stands, and first written whole
+
+The Quick switcher's options, on 1.15.1 (step `s10`):
+
+- **No file:** the plugin holds `showExistingOnly: false`, `showAttachments: true`,
+  `showAllFileTypes: false`, and the first click on any of the tab's toggles writes all three,
+  in that order.
+- **A file:** it is taken as it stands, with no default filled in. A key the file lacks reads as
+  off. `{"showExistingOnly": false}` shows **Show attachments** off, and the next click writes
+  only the keys the file has and the one clicked (`{"showExistingOnly": false,
+  "showAttachments": true}`).
+
+Scoria wrote the one key changed into a vault that had no `switcher.json`, which Obsidian then
+read as Show attachments off: a setting changed that nobody touched. A missing file is now
+`SwitcherConfig::defaults()`, the three keys, so the first change writes them all, and a key a
+file lacks reads as off in the tab and in the switcher itself.
+
+**Show all file types** is listed on the tab only while Files and links' toggle of the same name
+(`showUnsupportedFiles`) is on (step `s11`); Scoria listed it always.
+
+The other plugin files did not behave this way on the day: `page-preview.json` holding
+`{"preview": false}` alone still showed the other nine toggles on, and `backlink.json`,
+`note-composer.json` and `file-recovery.json` came back from Obsidian byte for byte as Scoria's
+own forward-and-back run on a copy left them.
+
+### A canvas is a source of links
+
+`metadataCache.resolvedLinks` and `unresolvedLinks` have an entry for each `.canvas` (steps
+`s40` to `s42`):
+
+- A **file card** is one link to its file. With a subpath the link is `Tech Stack.md#Databases`;
+  to a file that is not there it is unresolved under the name without `.md` (`Gone D7`).
+- A **text card**'s wikilinks, embeds and Markdown links are links of the canvas, resolved or
+  not as a note's are. A tag in a card is not in the tag index.
+- A group's label, an edge's label and a link card's address are not links.
+
+What follows from it, for a note two canvases reach (`Tech Stack`, with a file card and two text
+cards of two links each in one canvas, and an embed and a file card in the probe's):
+
+- **The status bar** counts every link: `9 backlinks` is 1 + 1 from two notes, 5 and 2 from the
+  canvases.
+- **The Backlinks pane** lists each canvas under Linked mentions by its name with the extension
+  (`Data Pipeline Mindmap.canvas`), with a fold chevron and **no count**. Under it is one line
+  for each text card that links here, the card's text with the links marked; a file card adds
+  no line, so a canvas with only a file card is a title with nothing under it. The section's own
+  count leaves the canvases out (`Linked mentions 2`).
+- **The local graph** of the note has the canvas's node joined to it.
+- With the canvas itself active the status bar reads its own backlinks (`2 backlinks`, the notes
+  that embed it) and the Outgoing links pane lists none.
+
+Scoria indexed notes only, so `Infrastructure` read 3 backlinks against Obsidian's 4. A canvas
+now has a record of its own in `scoria-cache` (`index_canvas`, `MetadataCache::insert_canvas`),
+kept beside the notes' and never among them: it adds edges and nothing else. It is read when
+the vault opens and whenever the file changes, is renamed or goes. The pane's group carries the
+count of the canvas's links for the status bar (`Group::canvas`,
+`Section::backlinks`), the graph draws its edges, and the quick switcher offers the names its
+unresolved links ask for.
+
+### The Settings window in 1.15.1
+
+- The navigation lists the enabled core plugins' tabs **by name** (Backlinks, Canvas, Command
+  palette, Daily notes, File recovery, Note composer, Page preview, Quick switcher, Sync,
+  Templates), each with an icon, though `app.setting.pluginTabs` still holds them in the order
+  [[#Observed core-plugin options tabs, Obsidian 1.14.5 (installer build 1.13.7)]] gives.
+  Scoria's navigation now sorts them.
+- The Hotkeys tab's chips read **All, Assigned, Assigned by me, Unassigned**; Scoria had the
+  last two the other way round.
+- Above the navigation is a **Search settings...** box, and Options has a **Keychain** tab
+  between Hotkeys and Core plugins. Scoria has neither.
+- **Daily notes:** **Custom format** is shown whenever the tab opens, whatever the format, a
+  preset or none at all (step `s21`); picking a preset in **Date format** hides it and picking
+  Custom shows it, and opening the tab again shows it again. Scoria shows it only for a custom
+  format, as 1.14.5 did.
+- **Canvas:** the Zoom threshold row prints `100%` beside the slider at `zoomBreakpoint` 0 and
+  has a **Restore default** button (step `s30`). Scoria prints `0`.
+- **Page preview** has a **Filter...** box over its toggles, and **Command palette** an
+  **Add a command...** button with a **Delete** and a drag handle on each pinned row.
+- **Appearance:** *Themes* has a **Manage** button beside the dropdown.
+
+### What matched on day 7
+
+- Every row Scoria changed read as changed in Obsidian: the Light scheme, the snippet listed and
+  on, `Daily/D7`, `HH:mm`, **Embed new file**, **Confirm file merge** off, Snapshot interval
+  `10`, and the four toggles.
+- Each file Obsidian wrote putting them back is byte for byte what Scoria wrote for the same
+  change on a copy: `appearance.json`, `backlink.json`, `canvas.json`, `daily-notes.json`,
+  `file-recovery.json`, `note-composer.json`, `page-preview.json`, `templates.json` and
+  `switcher.json`, whose one key is the subject of the section above.
+- The font-size commands: two increases and a decrease moved the size by one in both apps and
+  wrote nothing to `appearance.json`.
+- Hotkeys both ways: Scoria's Alt + L on *Graph view: Open local graph* was listed and worked in
+  Obsidian, and Obsidian's Alt + O on *Outline: Show outline* is listed as assigned by me and
+  handled in Scoria. `hotkeys.json` kept the vault's own binding first and gained the two in
+  the order they were made.
+
+### Not settled: day 7
+
+- What the Zoom threshold's percentage is at any value but 0.
+- Whether an unresolved link in a canvas is offered by Obsidian's quick switcher as a note not
+  created yet; Scoria offers it.
+- Where a canvas sorts among the Backlinks pane's groups under each sort order. Scoria sorts it
+  with the notes, by its name.
+- A rename of a note that a canvas has a card of: what each app writes into the canvas was not
+  tried on the day.

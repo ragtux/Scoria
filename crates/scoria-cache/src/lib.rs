@@ -6,12 +6,14 @@
 //! edge case. `LinkResolver` holds the vault-wide indexes needed to turn link
 //! text into a file path with Obsidian's rules.
 
+pub mod canvas;
 pub mod footnotes;
 pub mod links;
 pub mod properties;
 pub mod resolver;
 pub mod vault;
 
+pub use canvas::{index_canvas, CanvasCard, CanvasLinks};
 pub use footnotes::{footnote_rows, FootnoteRow};
 pub use links::{
     apply_edits, atx_heading_at, basename, link_path, rewrite_note, AtxHeading, HeadingRename,
@@ -21,8 +23,8 @@ pub use properties::note_properties;
 pub use resolver::LinkResolver;
 pub use scoria_markdown::{LineIndex, Loc, Pos, Span};
 pub use vault::{
-    all_properties, all_tags, frontmatter_aliases, frontmatter_tags, Backlink, MetadataCache,
-    PropertyEntry, TagEntry,
+    all_properties, all_tags, frontmatter_aliases, frontmatter_tags, Backlink, CanvasBacklink,
+    MetadataCache, PropertyEntry, TagEntry,
 };
 
 use scoria_markdown::{
