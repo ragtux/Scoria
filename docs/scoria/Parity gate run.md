@@ -558,9 +558,95 @@ writing two notes.
 
 No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-10d`.
 
+## Day 7, 2026-12-11 — Settings, Appearance, Hotkeys
+
+**Morning check.** Release build of HEAD `fbe920f` (day 6's fixes, `a75ff63`), harness 16/16, no
+file moved since `snapshot-2026-12-10d`.
+
+**The Scoria half** was a script driven over the control socket, on the desktop under X11,
+09:20, proven forward and back on a copy first: every step checks the row's state in Settings
+and the file's bytes and stops at the first that is not as expected. It left its changes in
+place. **The Obsidian half** was done by hand, 10:29–10:48, from a list of 16 items: read each
+row Scoria changed, then put it back, with fourteen screenshots kept outside the vault. So the
+settings end the day where they began, and each file Obsidian wrote is compared with what
+Scoria's own way back wrote on the copy.
+
+What Scoria did in its half:
+
+- **One row of each kind on the plugins' tabs.** Toggles: Quick switcher's *Show existing only*,
+  Backlinks' *Show backlinks at the bottom of notes*, Canvas's *Snap to grid* and Page preview's
+  *Reading view* on, Note composer's *Confirm file merge* off. Text: Daily notes' *New file
+  location* to `Daily/D7`, Templates' *Time format* to `HH:mm`, File recovery's *Snapshot
+  interval* to `10`. A dropdown: Note composer's *Text after extraction* to **Embed new file**.
+  Command palette's tab lists the vault's one pinned command and changes nothing (listed).
+- **Appearance.** *Base color scheme* from Adapt to system to **Light** (`"theme":
+  "moonstone"`); the day's snippet `gate-d7.css` written and turned on (`enabledCssSnippets`);
+  *Increase font size* twice and *Decrease font size* once took the Font size row 19, 20, 21, 20
+  and wrote nothing.
+- **Hotkeys.** The vault's own Alt + T on *Change theme...* read as assigned by me; Alt + L bound
+  to *Graph view: Open local graph*.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 7, Obsidian 1.15]].
+The kinds were agreed on 2026-12-11. The fixes were built to
+`tools/obsidian-probe/gate-day7.mjs`, run on Obsidian 1.15.1 on a copy of the vault the same
+day.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D56 | The snippet, a rule on `.theme-dark, .theme-light`: Obsidian turned the text red in both themes; Scoria read one part of the selector list, so nothing changed in the light theme | **fixed** ([[Specification#A selector list declares through every part]]; test `a_selector_list_declares_through_every_part`); read back: red text on the copy under Light |
+| D57 | `switcher.json`: Scoria wrote the one key changed into a vault that had none, and Obsidian reads a file as it stands, so *Show attachments* showed off there, a setting nobody touched | **fixed**: a missing file is Obsidian's three keys and the first change writes them all; a key a file lacks reads as off ([[Specification#`switcher.json` is read as it stands, and first written whole]]; tests in `scoria::switcher`, `scoria::settings`, `scoria-formats`); read back on a fresh copy (three keys) and on the vault, where the fixed Scoria turned *Show attachments* on again at 11:08 with the bytes Obsidian writes for that click |
+| D58 | A canvas that links to a note: Obsidian counts its file cards and its text cards' links among the note's backlinks (status bar `4 backlinks` on `Infrastructure`), lists the canvas in the Backlinks pane and joins it in the graph; Scoria indexed notes only and read 3. Seen in a screenshot's status bar, outside the day's list | **fixed** ([[Specification#A canvas is a source of links]]; tests `a_canvas_is_a_source_of_links`, `a_canvas_is_listed_among_the_linked_mentions_and_counted_in_the_status_bar`); read back on a copy: 4 on `Infrastructure`, 7 on `Tech Stack`, the canvas listed with its two lines and no count under *Linked mentions 2* |
+| D59 | Quick switcher's tab: Obsidian lists *Show all file types* only while Files and links' own toggle is on; Scoria listed it always | **fixed** (test `the_switcher_lists_all_file_types_only_when_the_vault_shows_them`); read back: two rows on the vault |
+| D60 | Daily notes: Obsidian shows *Custom format* whenever the tab opens, a preset included, until a preset is picked; Scoria only for a custom format | accepted |
+| D61 | Canvas: the Zoom threshold row prints `100%` and has a Restore default; Scoria prints `0` | accepted |
+| D62 | The navigation lists the plugins' tabs by name, and the Hotkeys chips read All, Assigned, Assigned by me, Unassigned; Scoria had the 1.14.5 tab order and the last two chips swapped | **fixed** (test `the_plugin_tabs_are_listed_by_name_and_the_chips_in_obsidians_order`) |
+| D63 | Obsidian's Settings has a *Search settings* box, a *Keychain* tab, a *Manage* button on Themes and a *Filter* box on Page preview | accepted |
+| — | Command palette: Obsidian's tab adds, deletes and reorders pins | listed |
+
+**Matched.** Every row Scoria changed read as changed in Obsidian, and the nine files Obsidian
+wrote putting them back are byte for byte what Scoria's own way back wrote on the copy (what
+the one-key `switcher.json` among them means to Obsidian is D57); the font size
+by its commands, 19 to 20 in both with nothing written; Alt + L in Obsidian (the local graph
+opened beside the note) and Obsidian's Alt + O on *Outline: Show outline* in Scoria.
+
+**Not read.** The Sync tab (out of scope), the tabs of Options beyond Appearance and Hotkeys,
+and what is listed in [[Specification#Not settled: day 7]].
+
+**Bytes.** Every change since `snapshot-2026-12-10d` has an author:
+
+- **Scoria, 2026-12-11:** `.obsidian/snippets/gate-d7.css`, new (the script's fixture);
+  `backlink.json`, `file-recovery.json`, `note-composer.json`, `page-preview.json` and
+  `switcher.json`, new; `hotkeys.json`, `graph:open-local`; at 11:08, `showAttachments: true`
+  in `switcher.json`. Its changes to `appearance.json`, `canvas.json`, `daily-notes.json` and
+  `templates.json` were put back by Obsidian.
+- **Obsidian, 2026-12-11:** every row put back, which leaves `"theme": "system"` and
+  `"enabledCssSnippets": []` in `appearance.json` where there was no key, and `canvas.json`,
+  `daily-notes.json` and `templates.json` byte for byte as they were; `hotkeys.json`,
+  `outline:open`; `app.json` and `core-plugins.json` rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-11`.
+
 ## The verdict
 
-Not run yet.
+**Passed, 2026-12-11.**
+
+- **Every enabled core plugin has had its day.** The 19 of the table above, on days 1 to 6, and
+  the app around them on day 7. `sync` stayed out of scope.
+- **No difference is left blocking.** The seven days found 63 differences, D1 to D63. Each is
+  fixed with a test, listed, accepted into the site's `differences.md`, or closed as matched;
+  the kinds were agreed day by day. The last day's five fixes (D56 to D59, D62) were read back
+  in the app.
+- **The byte diff from the first snapshot to the last has an author for every line.**
+  `gate.sh check --from-first` on 2026-12-11 compares the vault with `snapshot-2026-10-18`.
+  What it lists is the sum of the days: each day's check attributed everything since the
+  baseline before it, in [[Writer gate run]]'s log up to `snapshot-2026-11-09g` and in the log
+  below from there, and every morning check found no file moved since the last baseline. No
+  line of it is outside a day.
+
+What the verdict does not cover is what the gate never claimed ([[#What the gate claims, and
+what it does not]]), and what each day left unread: the *Not read* line of each day above and the *Not settled* lists
+in [[Specification]]'s gate sections.
 
 ## The log
 
@@ -573,3 +659,4 @@ Not run yet.
 | 4 | 2026-12-10 | socket, on the desktop | by hand | D38–D43: 4 fixed (D38–D40, D43), 2 accepted (D41, D42); previous and next daily note read by a probe; day 3's two unread items read; see [[#Day 4, 2026-12-10 — Daily notes, Templates, Note composer]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10` | passed |
 | 5 | 2026-12-10 | socket, on the desktop under X11 | by hand | D44–D50: all 7 fixed (D49 and D50 found by the probe); the five Canvas settings read by Scoria; see [[#Day 5, 2026-12-10 — Canvas]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10c`, after your removal of the two pasted cards | passed |
 | 6 | 2026-12-10 | a script over the socket, on the desktop under X11 | by hand | D51–D55: 4 fixed (D51–D54), 1 accepted (D55); each base opened in the other app; see [[#Day 6, 2026-12-10 — Bases]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10d` | passed |
+| 7 | 2026-12-11 | a script over the socket, on the desktop under X11 | by hand | D56–D63: 5 fixed (D56–D59, D62), 3 accepted (D60, D61, D63), 1 listed; hotkeys read both ways; see [[#Day 7, 2026-12-11 — Settings, Appearance, Hotkeys]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-11`; `--from-first` is the sum of the days | passed, and the gate with it |
