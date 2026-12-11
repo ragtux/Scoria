@@ -1,0 +1,19 @@
+package scoria:plugin@0.1.0;
+interface vault {
+  read: func(path: string) -> result<string, string>;
+  modify: func(path: string, text: string) -> result<_, string>;
+}
+interface workspace {
+  notice: func(message: string);
+}
+interface types {
+  record command { id: string, name: string, has-check: bool }
+}
+world plugin {
+  use types.{command};
+  import vault;
+  import workspace;
+  export commands: func() -> list<command>;
+  export check: func(id: string, active-path: option<string>) -> bool;
+  export run: func(id: string, active-path: option<string>) -> result<_, string>;
+}

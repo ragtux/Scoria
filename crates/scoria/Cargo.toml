@@ -16,7 +16,12 @@ build = "build.rs"
 name = "scoria"
 path = "src/main.rs"
 
+[features]
+default = ["plugins"]
+plugins = ["dep:scoria-plugin"]
+
 [dependencies]
+scoria-plugin = { path = "../scoria-plugin", optional = true }
 scoria-vault.workspace = true
 scoria-git.workspace = true
 scoria-markdown.workspace = true

@@ -1,4 +1,6 @@
 /target
+/crates/scoria-plugin/tests/guest/target
+/examples/community-plugin/target
 **/*.rs.bk
 *.pdb
 .DS_Store

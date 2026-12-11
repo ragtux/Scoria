@@ -501,9 +501,9 @@ pub const RUNNABLE: &[&str] = &[
 /// registry that has `hotkeys.json` applied.
 pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
     let ctx = Some("Workspace");
-    let bindings: Vec<KeyBinding> = RUNNABLE
+    let bindings: Vec<KeyBinding> = registry
         .iter()
-        .filter_map(|id| registry.get(id))
+        .filter(|c| RUNNABLE.contains(&c.id.as_str()) || registry.is_community(&c.id))
         .flat_map(|c| {
             c.hotkeys.iter().filter_map(|h| {
                 let keys = keystroke(h)?;
@@ -559,6 +559,7 @@ pub struct VaultState {
     appearance: RwLock<AppearanceConfig>,
     core_plugins: RwLock<Option<CorePlugins>>,
     community_plugins: RwLock<Vec<String>>,
+    native_plugins: RwLock<Vec<String>>,
     switcher: RwLock<SwitcherConfig>,
     /// The Templates plugin's settings, for the two date commands and the
     /// template chooser.
@@ -671,6 +672,12 @@ impl VaultState {
         let community_plugins = vault.community_plugins();
         note("community-plugins.json", community_plugins.as_ref().err());
         let community_plugins = community_plugins.unwrap_or_default();
+        let native_plugins = vault.read_config::<Vec<String>>("scoria-community-plugins.json");
+        note(
+            "scoria-community-plugins.json",
+            native_plugins.as_ref().err(),
+        );
+        let native_plugins = native_plugins.unwrap_or_default().unwrap_or_default();
         let plugin_manifests = vault.plugin_manifests();
         let palette = vault.command_palette_config();
         note("command-palette.json", palette.as_ref().err());
@@ -751,6 +758,7 @@ impl VaultState {
             appearance: RwLock::new(appearance),
             core_plugins: RwLock::new(core_plugins),
             community_plugins: RwLock::new(community_plugins),
+            native_plugins: RwLock::new(native_plugins),
             switcher: RwLock::new(switcher),
             templates: RwLock::new(templates),
             daily_notes: RwLock::new(daily_notes),
@@ -854,6 +862,12 @@ impl VaultState {
 
     pub fn core_plugins(&self) -> RwLockReadGuard<'_, Option<CorePlugins>> {
         self.core_plugins.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn native_plugins(&self) -> RwLockReadGuard<'_, Vec<String>> {
+        self.native_plugins
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn community_plugins(&self) -> RwLockReadGuard<'_, Vec<String>> {
@@ -1007,6 +1021,15 @@ impl VaultState {
                 self.write_config("core-plugins.json", config)?;
                 *self.core_plugins.write().unwrap_or_else(|e| e.into_inner()) =
                     Some(config.clone());
+            }
+            SettingChange::NativePlugins(config) => {
+                self.vault()
+                    .replace_config("scoria-community-plugins.json", config)
+                    .map_err(|e| e.to_string())?;
+                *self
+                    .native_plugins
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner()) = config.clone();
             }
             SettingChange::CommunityPlugins(config) => {
                 self.write_config("community-plugins.json", config)?;
@@ -3620,6 +3643,8 @@ const CLOSED_TABS_KEPT: usize = 20;
 const LAST_OPEN_FILES_KEPT: usize = 10;
 
 pub struct Workspace {
+    #[cfg(feature = "plugins")]
+    native_plugins: RefCell<scoria_plugin::Runtime>,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4716,6 +4741,8 @@ impl Workspace {
             true
         });
         let mut ws = Workspace {
+            #[cfg(feature = "plugins")]
+            native_plugins: RefCell::new(scoria_plugin::Runtime::default()),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -4949,6 +4976,9 @@ impl Workspace {
         self.last_open_files.clear();
         self._watcher = None;
         self.state = None;
+        #[cfg(feature = "plugins")]
+        self.native_plugins
+            .replace(scoria_plugin::Runtime::default());
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
     }
@@ -5083,6 +5113,60 @@ impl Workspace {
     /// Rebuilds the command registry and every key bound from it: the
     /// commands of a core plugin that is off are not in it, and
     /// `hotkeys.json` is applied over what is left.
+    #[cfg(feature = "plugins")]
+    fn load_native_plugins(&mut self, state: &VaultState, cx: &mut Context<Self>) {
+        let builtins = CommandRegistry::with_known_ids();
+        let (runtime, errors) =
+            scoria_plugin::Runtime::load(&state.vault(), &state.native_plugins(), |id| {
+                RUNNABLE.contains(&id) || builtins.reserves_command(id)
+            });
+        self.native_plugins.replace(runtime);
+        for error in errors {
+            self.report(format!("Community plugin: {error}"), cx);
+        }
+    }
+
+    #[cfg(feature = "plugins")]
+    fn run_native_plugin(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        // Use the actual editor buffer, including unsaved edits. Only an
+        // editing leaf may accept a replacement; normal undo/autosave applies.
+        let active = self
+            .current
+            .as_ref()
+            .filter(|path| path.ends_with(".md"))
+            .and_then(|path| {
+                let editor = self.editor.read(cx);
+                (editor.name.as_ref() == path.as_str())
+                    .then(|| (path.clone(), editor.text().to_string()))
+            });
+        let editable = self.mode.is_editing() && active.is_some();
+        let result = self
+            .native_plugins
+            .borrow_mut()
+            .run(id, active.clone(), editable);
+        match result {
+            Ok(outcome) => {
+                if let (Some(replacement), Some((_, previous))) = (outcome.replacement, active) {
+                    if editable && replacement != previous {
+                        self.editor.update(cx, |editor, cx| {
+                            editor.replace_range(0..previous.len(), &replacement, window, cx);
+                        });
+                    }
+                }
+                for notice in outcome.notices {
+                    self.report(notice, cx);
+                }
+                if !self.running_from_slash {
+                    self.recent_commands.retain(|r| r != id);
+                    self.recent_commands.insert(0, id.to_string());
+                    self.recent_commands.truncate(20);
+                }
+            }
+            Err(error) => self.report(format!("Community plugin: {error}"), cx),
+        }
+        cx.notify();
+    }
+
     fn rebuild_commands(
         &mut self,
         state: &VaultState,
@@ -5091,6 +5175,16 @@ impl Workspace {
     ) {
         let mut registry = CommandRegistry::with_known_ids();
         registry.retain_enabled(|plugin| state.core_plugin_enabled(plugin));
+        #[cfg(feature = "plugins")]
+        for command in self.native_plugins.borrow().commands() {
+            registry.register_community(scoria_commands::Command {
+                id: command.id.clone(),
+                name: command.name.clone(),
+                hotkeys: Vec::new(),
+                default_hotkeys: Vec::new(),
+                custom: false,
+            });
+        }
         match overrides {
             Some(overrides) => registry.apply_overrides(overrides),
             None => {
@@ -5138,6 +5232,11 @@ impl Workspace {
                 self.rebuild_commands(&state, Some(overrides), cx);
             }
             SettingChange::CorePlugins(_) => self.rebuild_commands(&state, None, cx),
+            SettingChange::NativePlugins(_) => {
+                #[cfg(feature = "plugins")]
+                self.load_native_plugins(&state, cx);
+                self.rebuild_commands(&state, None, cx);
+            }
             // The base theme, the accent, the CSS theme and the snippets
             // all live here: the registry is rebuilt at once rather than
             // when the write comes back through the watcher.
@@ -5174,6 +5273,11 @@ impl Workspace {
         }
         let state = Arc::new(state);
         self.state = Some(state.clone());
+        #[cfg(feature = "plugins")]
+        {
+            self.load_native_plugins(&state, cx);
+            self.rebuild_commands(&state, None, cx);
+        }
         self.embed_views.set_state(Some(state.clone()));
         // The vault window comes back at the zoom it was left at.
         let level = zoom::load_level(&state.root);
@@ -6379,6 +6483,11 @@ impl Workspace {
     /// Runs a command by its Obsidian id; unknown or not-yet-implemented
     /// ids are reported in the status bar.
     pub fn run_command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(feature = "plugins")]
+        if self.native_plugins.borrow().contains_command(id) {
+            self.run_native_plugin(id, window, cx);
+            return;
+        }
         // A command whose core plugin is off is not in the registry, so it
         // is in no palette and on no key. Asked for by id -- over the
         // control socket, or by a binding made before the toggle -- it
@@ -7350,6 +7459,13 @@ impl Workspace {
     }
 
     pub fn can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
+        #[cfg(feature = "plugins")]
+        if let Ok(mut host) = self.native_plugins.try_borrow_mut() {
+            if host.contains_command(id) {
+                let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
+                return host.can_run(id, active);
+            }
+        }
         if !RUNNABLE.contains(&id) {
             return false;
         }

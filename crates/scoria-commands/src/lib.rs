@@ -8,7 +8,7 @@
 //! `editor:table-<action>`) are expanded at registration.
 
 use scoria_formats::config::{Hotkey, Hotkeys};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Every known command id, one per line, `#` comments allowed.
 pub const COMMAND_IDS: &str = include_str!("../data/commands.txt");
@@ -121,6 +121,7 @@ impl Command {
 pub struct CommandRegistry {
     commands: Vec<Command>,
     index: HashMap<String, usize>,
+    community: HashSet<String>,
 }
 
 impl CommandRegistry {
@@ -201,6 +202,34 @@ impl CommandRegistry {
                 self.commands.push(command);
             }
         }
+    }
+
+    /// Community commands are tracked explicitly, not inferred from the ID
+    /// prefix or from unknown entries in a vault's hotkeys.json.
+    pub fn register_community(&mut self, command: Command) -> bool {
+        if self.index.contains_key(&command.id) {
+            return false;
+        }
+        self.community.insert(command.id.clone());
+        self.register(command);
+        true
+    }
+
+    pub fn is_community(&self, id: &str) -> bool {
+        self.community.contains(id) && self.index.contains_key(id)
+    }
+
+    /// Reserve known built-in IDs and their namespaces, even for disabled
+    /// core plugins. Unknown hotkey entries are not built-in commands.
+    pub fn reserves_command(&self, id: &str) -> bool {
+        if self.get(id).is_some() || plugin_of(id).is_some() {
+            return true;
+        }
+        let Some((prefix, _)) = id.split_once(':') else {
+            return false;
+        };
+        self.iter()
+            .any(|c| c.id.split_once(':').is_some_and(|(p, _)| p == prefix))
     }
 
     pub fn get(&self, id: &str) -> Option<&Command> {
@@ -503,6 +532,25 @@ pub fn plugin_of(id: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod plugin_tests {
     use super::*;
+
+    #[test]
+    fn community_ids_cannot_override_registered_commands() {
+        let mut registry = CommandRegistry::with_known_ids();
+        assert!(registry.reserves_command("editor:plugin-command"));
+        assert!(registry.reserves_command("graph:plugin-command"));
+        assert!(!registry.reserves_command("example-plugin:count-words"));
+        let command = Command {
+            id: "example-plugin:count-words".into(),
+            name: "Example: Count words".into(),
+            hotkeys: Vec::new(),
+            default_hotkeys: Vec::new(),
+            custom: false,
+        };
+        assert!(registry.register_community(command.clone()));
+        assert!(registry.is_community(&command.id));
+        assert!(!registry.register_community(command));
+        assert!(!registry.is_community("editor:save-file"));
+    }
 
     #[test]
     fn a_command_belongs_to_the_plugin_its_prefix_names() {

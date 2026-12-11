@@ -25,6 +25,7 @@ crates/scoria-markdown  OFM primitives
 crates/scoria-cache     CachedMetadata, LinkResolver
 crates/scoria-formats   FileKind, config types, canvas, base
 crates/scoria-commands  command registry, default hotkeys
+crates/scoria-plugin    the plugin host: WIT components on wasmtime, manifests and capabilities, budgets (no gpui); tests/guest.wasm is built from tests/guest by `just plugin-guest`
 crates/scoria-cli       the command line: flags and help, the file argument, the one-window-per-vault handover (no gpui)
 crates/scoria-search    search query grammar and matcher, fuzzy search, Excluded files
 crates/scoria-text      editor text model: buffer, selections, undo, edit plans, the Vim key bindings (no gpui)
@@ -50,6 +51,7 @@ docs/scoria             Obsidian vault: spec and design notes (dogfooded by Scor
 docs/scoria-demo        Obsidian vault: the geology field guide the README recordings are made on
 tools/demo-vault        the typst source of the PDF that vault embeds
 tools/prism-port        writes scoria-highlight's generated grammars and its Prism corpus from Prism 1.29 (node); change it and re-run, never hand-edit the output
+examples/community-plugin  a plugin to start from: a Rust guest of the WIT world (OUTSIDE the cargo workspace)
 tools/plugin-spike      phase 5's runtime spike: WIT components on wasmtime against extism, measured (OUTSIDE the cargo workspace)
 tools/writer-gate       the Writer gate's baselines and diffs: `just gate-check`, `gate-baseline`, `gate-status` (the sheet and log are docs/scoria/Writer gate run.md)
 docs/img                brand art; docs/img/marks holds Anya's marks, and marks/clast-orange.svg is the logo every other copy is cut from

@@ -13408,3 +13408,38 @@ unresolved links ask for.
   with the notes, by its name.
 - A rename of a note that a canvas has a card of: what each app writes into the canvas was not
   tried on the day.
+
+## Scoria plugins (experimental)
+
+Not an Obsidian format: these are names of Scoria's own. Decided 2026-12-11: a Scoria plugin
+shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own. The design is
+[[Plugin SDK]]; what follows is what the app reads and writes today.
+
+- **The plugin.** A folder `plugins/<id>/` under the vault's configuration folder, holding
+  `manifest.json` (Obsidian's manifest, plus a `scoria` object) and `scoria.wasm`, a WebAssembly
+  component of the world `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`). The id is
+  ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
+- **The `scoria` object.** `apiVersion` (1), and the capabilities `readActiveNote` and
+  `writeActiveNote`, each false when absent. A key the host does not know makes the plugin fail to
+  load, so a capability is never granted by being ignored.
+- **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
+  ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
+  Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
+  `main.js` the folder may not have, and Obsidian's own list is not taken as leave to run a
+  component.
+- **Commands.** A plugin's command `<command>` is registered as `<id>:<command>`, as Obsidian
+  namespaces a community plugin's. Every built-in id and every built-in namespace is reserved, the
+  ones of a core plugin that is off included; a plugin claiming one is not loaded.
+- **What a command may do.** Read the active note's text as the editor holds it, replace it (only
+  in an editing view; the replacement is an edit like any other, with undo and autosave), and post
+  notices. No other path, no file system, no network, no clock: the component is linked against
+  the world's three interfaces and nothing else.
+- **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
+  command and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  the plugin is started again so its other commands stay available. A component is at most 8 MiB,
+  a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
+
+Not on record, and still to be probed ([[Plugin SDK#Open questions]]): what Obsidian does with a
+plugin folder that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and
+where it keeps Restricted mode, which Scoria does not read yet. The first two bear on how the
+shared folder behaves beside Obsidian, not on whether it is shared.

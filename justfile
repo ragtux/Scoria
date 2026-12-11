@@ -90,6 +90,10 @@ marks:
     nix-shell -p inkscape --run tools/marks/cut.py
     nix-shell -p 'python3.withPackages (ps: [ ps.shapely ])' --run tools/marks/small.py
 
+# Rebuild crates/scoria-plugin/tests/guest.wasm, the component the plugin host's tests load
+plugin-guest:
+    nix-shell -p lld wasm-tools --run crates/scoria-plugin/tests/guest/build.sh
+
 # Wrap a release build in Scoria.app, the only place macOS looks for an icon (run on a Mac)
 macos-app:
     cargo build --release -p scoria
