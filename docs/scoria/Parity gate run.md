@@ -266,7 +266,7 @@ What Scoria showed in its half, on `Data Architecture` unless another note is na
 
 What Obsidian showed is in [[Specification#Observed on the Parity gate's day 2, Obsidian 1.15]].
 The kinds were agreed on 2026-12-07: you chose to have D17 and D20 built rather than accepted.
-Nine faults were Scoria's and are fixed in the working tree (not committed yet).
+Nine faults were Scoria's and are fixed (`309b096`).
 
 | # | Difference | Kind |
 | --- | --- | --- |
@@ -308,6 +308,66 @@ written alike. Tags on adds 3 nodes in both now; Attachments adds the 14 images.
 No byte moved that nobody touched. `app.json` and `core-plugins.json` are byte-identical to the
 snapshot. The day's snapshot is `snapshot-2026-12-07`.
 
+## Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery
+
+**Morning check.** Release build of HEAD `e802ec8` (day 2's fixes, committed as `309b096`, and
+its record), 817 app tests, harness 16/16, no file moved since `snapshot-2026-12-07`.
+
+**The Scoria half** was driven over the control socket in a headless sway, 17:22–17:28, after a
+rehearsal on a copy; its follow-up checks ran on copies of the vault with the fixed build.
+**The Obsidian half** was done by hand, 18:15–18:47, from a list of 21 items, with screenshots
+kept outside the vault. Each app made a note of its own, `Gate D3 Scoria` and `Gate D3 Obsidian`,
+so the two could be compared byte for byte.
+
+What Scoria showed in its half, on `Gate D3 Scoria`:
+
+- **Properties.** One of each type added, with `tags` and `aliases`; a second list item; Number
+  changed to Text (`d3number: "42"`); `d3text` renamed in place; `d3check` removed. `types.json`
+  gained `d3list`, `d3number`, `d3check`, `d3date` and `d3datetime`.
+- **All properties.** `aliases` 2, then the keys of the note at 1 by name, then the keys no note
+  has at 0. **File properties** in reading view listed the seven rows, editable.
+- **The status bar.** 69 words and 411 characters for the whole file, properties included, the
+  same with a line selected, and no properties item.
+- **File recovery.** Snapshots at 5:22 PM (0 B) and 5:28 PM (476 B), Copy and Restore, Show
+  changes; the Settings tab's four rows.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 3, Obsidian 1.15]].
+The kinds were agreed on 2026-12-07: you chose to have D29 to D32 built rather than accepted.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D26 | (day 2) The status bar counted the whole file split at spaces and named no properties: 477 words and 3304 characters on `Data Architecture` against Obsidian's 431 and 3,241 and "2 properties" | **fixed**, built to `tools/obsidian-probe/word-count.mjs` ([[Specification#The status bar's counts]]; tests in `scoria_text::count` and `the_status_bar_names_properties_and_writes_counts_as_obsidian_does`). The hand run then read the same numbers in both apps on seven notes and a selection (`Gate D3 Scoria` 56 words, 294 characters, 7 properties; a line selected 6 and 40) |
+| D27 | Enter after a property's name returned to the note; Obsidian goes on to the value, for a new row and for a rename | **fixed** (test `enter_goes_on_to_the_value_from_a_rows_name`) |
+| D28 | Outgoing links: 19 unlinked mentions on `d1_obsidian_quick_switcher_notes` against Obsidian's 22, because "Tech Stack" was a mention of `Tech Stack` alone | **fixed**, read by `tools/obsidian-probe/outgoing-rows.mjs` ([[Specification#Unlinked mentions: a name inside a longer name]]; test `a_name_inside_a_longer_name_is_a_mention_of_its_own`); read back: 22 |
+| D29 | The type icon opened the six types, in another order; Obsidian's menu is Property type (Automatic and six, by name), Cut, Copy, Paste, Remove | **fixed**, built to `tools/obsidian-probe/property-menu.mjs` ([[Specification#The type icon's menu]]; test `the_menu_copies_an_entry_and_pastes_it_at_the_end`). What is left is accepted: the menu opens under the row, and Paste takes only Scoria's own copy. Paste was not read back in the app, the headless session having no clipboard |
+| D30 | A Checkbox property with no value read "Empty" and opened a text field; Obsidian draws a box with a dash that one click checks | **fixed**; read back: one click wrote `d3check: true` |
+| D31 | A time typed to the minute was written `2026-12-07T15:30`; Obsidian writes `2026-12-07T15:30:00` | **fixed** (test `parse_as_reads_what_a_field_commits`); read back |
+| D32 | The block drew T, # and a tick for the types where Obsidian draws its icons | **fixed**: the block uses the icons the All properties pane had |
+| D33 | Found building D29: a key taken out of `types.json` stayed in the file, because the write merged into what was there. Rename everywhere and Delete property had the same fault | **fixed** (test `a_type_taken_out_of_types_json_leaves_the_file`); read back: Automatic took `d3number` out |
+| D34 | After Enter in a value Obsidian leaves the row focused; Scoria returns to the note | accepted |
+| D35 | Obsidian lists the values other notes give a key under a text value; Scoria does not | accepted |
+| D36 | Obsidian edits a date through a calendar and shows it in the system's format; Scoria takes ISO text | accepted |
+| D37 | Show changes folds the unchanged lines in Obsidian; Scoria shows the whole snapshot with the changed lines marked | accepted |
+| — | The block's keys, values and Add property are not edited in reading view | listed (*Editing properties in reading view*) |
+| — | (day 2) Obsidian's Outgoing links pane | **read**: `Legacy Projects` and `PLMCRZY` agree with Scoria, and the third note's count is D28 |
+
+**Matched.** The bytes of a property of each type, a second list item, a rename in place, a
+removal, and Number to Text; `types.json`, which Obsidian rewrote byte-identical to Scoria's; the
+All properties pane's order and counts; File properties editable in reading view; the snapshot
+rows' date and size, Copy and Restore; the Settings rows of File recovery.
+
+**Not read.** The All properties sort menu, and whether Ctrl+A selects a property's name
+([[Specification#Not settled: day 3]]).
+
+**Bytes.** Every change since `snapshot-2026-12-07` has an author:
+
+- **Scoria, 2026-12-07:** `Gate D3 Scoria.md`; the five `d3` keys in `types.json`.
+- **Obsidian, 2026-12-07:** `Gate D3 Obsidian.md`; `types.json` (18:30), `app.json`,
+  `appearance.json` and `core-plugins.json` (18:15, its launch) rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-07b`.
+
 ## The verdict
 
 Not run yet.
@@ -319,3 +379,4 @@ Not run yet.
 | 0 | — | — | — | — | baseline carried on from `snapshot-2026-11-09g` | — |
 | 1 | 2026-11-27/28 | socket, headless sway | by hand | D1–D16: 4 fixed (D2, D6, D13, D14), 1 listed, 10 accepted, D4 matched (settled on day 2); see [[#Day 1, 2026-11-27 and 28 — Files, Quick switcher, Command palette, Bookmarks, Search]] | all gestures of the day (Scoria, Obsidian, you); none unattributed; baseline `snapshot-2026-11-28` | passed |
 | 2 | 2026-12-07 | socket, headless sway | by hand | D17–D26: 9 fixed (D17–D25), D26 carried to day 3, D4 of day 1 closed as matched; Obsidian's Outgoing links pane not read, carried to day 3; see [[#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]] | all gestures of the day (Scoria, Obsidian, you) and Obsidian's `showRibbon` from before it; none unattributed; baseline `snapshot-2026-12-07` | passed, bar Outgoing links |
+| 3 | 2026-12-07 | socket, headless sway | by hand | D26–D37: 8 fixed (D26–D33), 4 accepted (D34–D37), 1 listed; day 2's Outgoing links read; see [[#Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-07b` | passed |
