@@ -8,9 +8,48 @@ description: The honest list — everything Obsidian does that Scoria does not d
 Three kinds of difference, kept apart because they mean different things: **not yet**,
 **deliberately different**, and **not ever**.
 
-If you are deciding whether Scoria can be your daily editor, this is the page to read. It is
-written against 0.7.0; the [release notes](/releases/) say what each version moved out of the
-first list.
+If you are deciding whether Scoria can be your daily editor, this is the page to read.
+It describes the development branch, which has changed since 0.7.0. If you use the download,
+read [Since 0.7.0](#since-070) first. The [release notes](/releases/) say what each release
+added. The comparison of core plugins with Obsidian is still in progress, so this list may
+grow.
+
+## Since 0.7.0
+
+These came after 0.7.0, so **they are not in the download yet**. The lists below describe
+Scoria with them included.
+
+- **Search** reads the text cards of canvases.
+- **Audio player:** the volume slider, playback speed, Space to play and pause, and a separate
+  player for each embed.
+- **Tabs and graph:** **Link with tab**, **Open linked view**, and the local graph as a linked
+  tab or a pane in the right sidebar.
+- **Bases:** undo and redo for edits to table cells.
+- **Canvas:** the Canvas plugin's settings take effect. 0.7.0 saves them but does not act on
+  them.
+- **Text size** is kept after you quit. In 0.7.0 a size set by the font-size commands lasts
+  until then.
+- **Backlinks at the bottom of a note:** the sort menu and filter.
+- **Files:** **New folder** creates *Untitled* and lets you rename it in the list, where 0.7.0
+  asks for a name first. The list also updates when an empty folder is renamed, moved or
+  deleted.
+- **Quick switcher:** `Shift + Enter` creates a note, or opens the one that already has that
+  name.
+- **Template pickers** list files in Obsidian's order and match a full path, `.md` included.
+- **Add alias** works in reading view.
+- **Copy path** opens Obsidian's submenu of three on more file menus, including Search results.
+- **Status bar:** words and characters are counted as Obsidian counts them, without the
+  properties, with a selection counted on its own, and a note's properties are named.
+- **Properties:** the type icon opens Obsidian's menu (**Property type**, **Cut**, **Copy**,
+  **Paste**, **Remove**), `Enter` after a property's name goes on to its value, an empty
+  checkbox is a box, and a time typed to the minute is written with its seconds.
+- **Outgoing links:** a note's name inside a longer note's name is an unlinked mention too.
+- **Backlinks:** a canvas that links to a note, through a file card or a link in a text card, is
+  counted in the status bar and listed in the Backlinks pane, and the graph joins the two.
+- **CSS snippets:** a rule written for both themes at once (`.theme-dark, .theme-light`) applies
+  in both. 0.7.0 applies it in the dark theme only.
+- **Quick switcher settings:** the first change writes all three options, as Obsidian's does.
+  0.7.0 writes only the one changed, which Obsidian then reads as **Show attachments** off.
 
 ## Not yet
 
@@ -64,6 +103,9 @@ Things Obsidian does that Scoria intends to do and does not.
 | **Footnotes view** | The pane lists the note's footnotes and jumps to a definition; a footnote cannot be edited in the pane |
 | **The File properties pane** | Edited, closed and reopened as in Obsidian. Its tab's right-click menu has **Close** alone, where Obsidian's also offers Pin, Link with tab, Move to new window and the splits; the other side tabs have no menu, so only File properties and Footnotes can be closed. The key column keeps the note's width, which leaves the values a narrow column in the sidebar |
 | **New note and the Files view** | **New note** asks for the name in a Rename box, where Obsidian creates `Untitled` and puts the caret in its inline title. After a file is created, renamed, moved or deleted, the status bar keeps "*path* changed" until the next message; Obsidian shows nothing there. The view header's path draws its folder part a little higher than the note's name |
+| **Properties in the note** | The type icon's menu opens under the row, with **Property type**'s list inside it, where Obsidian floats a menu and a submenu beside the icon. **Paste** takes a property that **Cut** or **Copy** put on the clipboard in Scoria, not one copied in Obsidian. A date is typed as text (`2026-12-07`, `2026-12-07T15:30`), where Obsidian has a calendar and shows the date in the system's format. A text value does not suggest values other notes have. After `Enter` in a value the caret returns to the note, where Obsidian leaves the row focused. A field being typed in has a caret and no selection |
+| **File recovery's Show changes** | Marks the lines that differ and shows the whole snapshot, where Obsidian folds the unchanged lines away ("8 lines folded") |
+| **Word count** | Counted by Obsidian's rule, with one known difference: a letter added to Unicode after version 8 is part of a word in Scoria and is not counted by Obsidian |
 | **Quick switcher** | Lists notes, other files and aliases, but not bookmarks, which Obsidian lists among them with a bookmark icon. Enter opens and Shift + Enter creates, but there is no Ctrl + Enter (new tab) or Ctrl + Alt + Enter (to the right), and no line under the list naming the keys. A row's folder is on its right where Obsidian writes it before the name, an alias row reads "alias of *note*" where Obsidian shows the alias over the note's name, and a query that matches nothing says "No matching files. Enter to create." where Obsidian lists the query as a row to create |
 | **Command palette** | Pinned commands from `command-palette.json` come first, as in Obsidian, but **Settings → Command palette** only lists them: a pin cannot be added, removed or reordered in Scoria yet. With a note open, **Canvas: Convert to file…** and **Canvas: Jump to group** are listed, which Obsidian lists only on a canvas |
 | **Search counts** | The same files and the same lines match, but the count differs: Obsidian counts every highlighted word, so a `line:(react next)` line with both words counts two, where Scoria counts the lines (one). A `path:` search that lists files reads "0 results" |
@@ -76,6 +118,7 @@ Things Obsidian does that Scoria intends to do and does not.
 |---|---|
 | **System trash on Windows and macOS** | Implemented on Linux (freedesktop trash with a `.trashinfo` record); elsewhere it falls back to the vault's `.trash/` |
 | **Settings Scoria does not act on yet** | The rows write what Obsidian writes, bar Override config folder (Spellcheck languages, which Obsidian keeps outside the vault, goes to `scoria.json`), and the option tabs of plugins Scoria does not have, which show their values only. Rows for behavior Scoria lacks are written for Obsidian and marked "not in Scoria yet": Language, Native menus, and the plugin options above. **Custom app icon** takes effect on X11 only. See [Settings](/docs/settings/) |
+| **The Settings window** | No **Search settings** box and no **Keychain** tab. **Daily notes** shows **Custom format** only while the format is a custom one, where Obsidian shows it whenever the tab opens, a preset included. The Canvas tab's **Zoom threshold** slider prints its number (`0`) where Obsidian prints a percentage (`100%`), and has no **Restore default** |
 | **URI links from a browser on macOS** | A URI given on the command line works on all three platforms; a `scoria://` or `obsidian://` link clicked in a browser does not reach Scoria on macOS yet |
 
 ### Commands
@@ -108,7 +151,8 @@ other byte alone. This is a difference in Scoria's favor and it is not going to 
 **The command palette lists only runnable commands.** This matches how Obsidian hides a
 command whose check callback fails, but the effect is more visible here because more commands
 are unimplemented. The [Hotkeys tab](/docs/hotkeys/) still lists every command Obsidian names
-on desktop — 227 of the 244 ids — so your bindings are visible.
+on desktop — 227 of the 244 ids — so your bindings are visible. The
+commands of a core plugin that is turned off are left out.
 
 **The default font is Inter, on every platform.** Obsidian's default stack starts with the
 system's interface font (`ui-sans-serif`, `-apple-system`, `system-ui`, `Segoe UI`) and falls

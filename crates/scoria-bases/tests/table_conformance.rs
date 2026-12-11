@@ -601,14 +601,13 @@ fn group_by_splits_the_rows_and_its_direction_orders_the_groups() {
 }
 
 #[test]
-fn the_no_value_group_is_its_own_group_and_comes_first() {
-    // s24-names-and-copy copied the rendered table as TSV:
-    // `"status\tPrice per unit\n\t\n\t\ntodo\t0.02\ntodo\t0.06"` — two rows
-    // with no status above two `todo` rows, under
-    // `groupBy: {property: status, direction: ASC}` and in spite of a
-    // `sort` on `status` that was `DESC`. So a row with no value for the
-    // grouped property lands in a group of its own, and that group is first
-    // in an ascending one.
+fn the_no_value_group_is_its_own_group_and_comes_last() {
+    // A row with no value for the grouped property lands in a group of its
+    // own. 1.14.5's `s24-names-and-copy` copied the rendered table as TSV
+    // with the two rows without a status above the two `todo` rows, which
+    // read as "first under ASC"; 1.15.1 (2026-12-10 gate day 6, `s30`,
+    // every property type, both directions) draws that group **last**, and
+    // that is what the engine follows.
     let rows = vec![
         probe_vault()[7].clone(), // Pumice, status done
         file("Empty.md", &["rock"], vec![("type", text("rock"))]),
@@ -616,16 +615,27 @@ fn the_no_value_group_is_its_own_group_and_comes_first() {
     ];
     let yaml = "views:\n  - type: table\n    name: V\n    groupBy:\n      property: status\n      direction: ASC\n    order:\n      - file.name\n";
 
-    let table = table::build(&base(yaml), 0, &env(rows));
+    let table = table::build(&base(yaml), 0, &env(rows.clone()));
     assert_eq!(
         table
             .groups
             .iter()
             .map(|g| g.key.clone())
             .collect::<Vec<_>>(),
-        vec![None, Some("done".to_string()), Some("todo".to_string())]
+        vec![Some("done".to_string()), Some("todo".to_string()), None]
     );
-    assert_eq!(names(&table), vec!["Empty", "Pumice", "Scoria"]);
+    assert_eq!(names(&table), vec!["Pumice", "Scoria", "Empty"]);
+
+    let desc = yaml.replace("direction: ASC", "direction: DESC");
+    let table = table::build(&base(&desc), 0, &env(rows));
+    assert_eq!(
+        table
+            .groups
+            .iter()
+            .map(|g| g.key.clone())
+            .collect::<Vec<_>>(),
+        vec![Some("todo".to_string()), Some("done".to_string()), None]
+    );
 }
 
 // ---------------------------------------------------------------------------

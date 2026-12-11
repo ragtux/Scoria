@@ -198,6 +198,8 @@ icons!(
     "bookmark-filled",
     "grip-horizontal",
     "wand-2",
+    // The property menu's "Automatic" row (2026-12-07).
+    "loader",
     "x-square",
     // The editor menu's Format, Paragraph and Insert rows and their
     // submenus (2026-11-16). Obsidian's `code-2`, `check-square`,

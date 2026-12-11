@@ -186,6 +186,14 @@ pub enum Page {
     Property(String),
     /// The properties panel's **Edit *name*** page for a formula, by name.
     Formula(String),
+    /// The properties panel's **Edit property** page for the formula *Add
+    /// formula* just made: the key it has now, and the name it was made
+    /// under, which stays the name field's placeholder. On this page the
+    /// first field names the key itself; a formula opened from its gear is
+    /// [`Page::Formula`], whose field is a display name
+    /// (`2026-12-10-gate-day6.json`, `s10-formula-page` and
+    /// `s11-formula-cases`, "the new formula reopened from its gear").
+    NewFormula { name: String, default: String },
     /// The Summarize page's **Add summary**: the name and formula being
     /// typed, and the name already written to the base's own `summaries`,
     /// if one is (nothing is written until the formula parses).
@@ -246,6 +254,10 @@ pub enum Field {
     Separator,
     /// An Edit page's "Display name".
     DisplayName,
+    /// The Add formula page's name, which is the formula's key. Unlike the
+    /// other fields it writes nothing as it is typed: only Enter or leaving
+    /// the field does ([`BasesView::settle_formula_name`]).
+    FormulaName,
     /// A formula page's statement, and the Add summary page's formula.
     Formula,
     /// The Add summary page's "Summary name".
@@ -270,6 +282,7 @@ impl Field {
             Field::ViewName => "name",
             Field::Separator => "separator",
             Field::DisplayName => "displayName",
+            Field::FormulaName => "formulaName",
             Field::Formula => "formula",
             Field::Rule(..) => "rule",
             Field::RuleValue(..) => "value",
@@ -398,6 +411,9 @@ impl ToolbarState {
             Page::Configure(ix) => json!({ "configure": ix }),
             Page::Property(id) => json!({ "property": id }),
             Page::Formula(name) => json!({ "formula": name }),
+            Page::NewFormula { name, default } => {
+                json!({ "newFormula": { "name": name, "default": default } })
+            }
             Page::NewSummary {
                 name,
                 formula,
@@ -823,6 +839,7 @@ impl BasesView {
             self.close_panel(window, cx);
             return;
         }
+        self.settle_formula_name(cx);
         self.forget_panel_anchors();
         self.toolbar.panel = panel;
         self.toolbar.page = Page::List;
@@ -855,6 +872,7 @@ impl BasesView {
     /// Opens a panel from somewhere other than its button -- the kanban's
     /// *Edit groups...* opens the Group panel -- under the button's box.
     pub(super) fn show_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
+        self.settle_formula_name(cx);
         self.forget_panel_anchors();
         self.toolbar.panel = panel;
         self.toolbar.page = Page::List;
@@ -871,6 +889,7 @@ impl BasesView {
     }
 
     pub(super) fn close_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settle_formula_name(cx);
         self.forget_panel_anchors();
         self.toolbar.panel = Panel::None;
         self.toolbar.page = Page::List;
@@ -1303,6 +1322,10 @@ impl BasesView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The shared field moving on is the name field losing focus.
+        if which != Field::FormulaName {
+            self.settle_formula_name(cx);
+        }
         self.ensure_field(window, cx);
         self.toolbar.editing = Some(which.clone());
         self.toolbar.field_value = text.clone();
@@ -1310,9 +1333,14 @@ impl BasesView {
         if let Some(input) = self.toolbar.field.clone() {
             // Observed: the properties panel's and the Summarize page's
             // search reads "Find or create...", the views panel's "Search...".
-            let placeholder = match (&which, self.toolbar.panel) {
-                (Field::Search, Panel::Properties | Panel::Summary) => "Find or create...",
-                _ => placeholder_of(&which),
+            let placeholder: SharedString = match (&which, self.toolbar.panel, &self.toolbar.page) {
+                (Field::Search, Panel::Properties | Panel::Summary, _) => {
+                    "Find or create...".into()
+                }
+                // Observed (`s10-formula-page`): the name field's
+                // placeholder is the name the formula was made under.
+                (Field::FormulaName, _, Page::NewFormula { default, .. }) => default.clone().into(),
+                _ => placeholder_of(&which).into(),
             };
             input.update(cx, |input, cx| {
                 input.set_placeholder(placeholder);
@@ -1407,6 +1435,10 @@ impl BasesView {
             Field::ViewName => self.commit_view_name(text, cx),
             Field::Separator => self.commit_separator(text, cx),
             Field::DisplayName => self.commit_display_name(text, cx),
+            // Observed (`s10-formula-page`, `named`): typing a name changes
+            // neither the file nor the column's header; the field is
+            // committed when it is left.
+            Field::FormulaName => cx.notify(),
             Field::Formula => {
                 self.toolbar.completions_closed = false;
                 self.toolbar.selected = None;
@@ -1464,6 +1496,14 @@ impl BasesView {
                 cx.notify();
             }
             Field::TableSearch => {}
+            // Observed (`s10-formula-page`, `afterEnter`): Enter commits the
+            // name and blurs the field, the page staying open.
+            Field::FormulaName => {
+                self.commit_formula_name(text, cx);
+                self.toolbar.editing = None;
+                self.focus_view(window, cx);
+                cx.notify();
+            }
             _ => {
                 self.commit_field(text, window, cx);
                 self.toolbar.editing = None;
@@ -1832,6 +1872,7 @@ impl BasesView {
 
     /// The back button of a page: the list again.
     fn page_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settle_formula_name(cx);
         self.forget_panel_anchors();
         self.toolbar.page = Page::List;
         self.toolbar.combo = None;
@@ -2716,10 +2757,12 @@ impl BasesView {
 
     /// The kind of any property id the panels name.
     pub(super) fn kind_of(&self, base: &Base, view: &View, id: &str) -> PropertyKind {
-        let qualified = layout::qualify(id);
-        if qualified == "file" {
+        // The file itself, before the id is qualified: `qualify` would read
+        // a bare `file` as the note property `note.file`.
+        if id == "file" {
             return PropertyKind::File;
         }
+        let qualified = layout::qualify(id);
         self.properties_of(base, view)
             .into_iter()
             .find(|p| super::writes::same_property(&p.id, &qualified))
@@ -2933,6 +2976,32 @@ mod tests {
         };
         assert_eq!(p.icon(), "clock");
         assert_eq!(p.panel_icon(), "info");
+    }
+
+    /// The control socket tells the Add formula page, whose field names the
+    /// key, from the gear's, whose field is a display name.
+    #[test]
+    fn the_state_tells_a_new_formulas_page_from_an_existing_ones() {
+        let mut toolbar = ToolbarState {
+            panel: Panel::Properties,
+            page: Page::NewFormula {
+                name: "double".into(),
+                default: "Untitled".into(),
+            },
+            editing: Some(Field::FormulaName),
+            ..ToolbarState::default()
+        };
+        let state = toolbar.state_json();
+        assert_eq!(
+            state["page"],
+            json!({ "newFormula": { "name": "double", "default": "Untitled" } })
+        );
+        assert_eq!(state["field"], "formulaName");
+        toolbar.page = Page::Formula("double".into());
+        toolbar.editing = Some(Field::DisplayName);
+        let state = toolbar.state_json();
+        assert_eq!(state["page"], json!({ "formula": "double" }));
+        assert_eq!(state["field"], "displayName");
     }
 
     #[test]

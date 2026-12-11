@@ -9,15 +9,19 @@ description: The Settings window in Scoria — which tabs it shows, where every 
 `.obsidian` folder, so what you see is your real configuration rather than a set of Scoria
 defaults.
 
-**Settings writes.** Every control Obsidian itself offers as one — the toggles, the seven
-dropdowns, the two sliders and the two folder fields — writes its key when you change it.
-A write merges into the file's own JSON, so only the key you changed moves and keys Scoria
-does not know about are left where they are.
+**Changing a setting saves it.** Most controls write their key when you change them: the
+toggles, dropdowns, sliders and text fields, and also the accent color, the three font
+families, the installed themes and the CSS snippets. A write merges into the file's own JSON,
+so only the key you changed moves and keys Scoria does not know about are left where they are.
 
-A few rows are deliberately read-only, because the control Obsidian offers is one Scoria
-does not have yet: the three font families, accent
-color, the theme list, and the vault name, vault folder, config folder and language rows,
-which are not settings of the vault at all. Change those in Obsidian or in the JSON.
+A few choices belong to this computer rather than the vault, and are kept in Scoria's own
+folder: the window frame style, the custom app icon, the spellcheck languages and, after
+0.7.0, the font size.
+
+A few rows are read-only: the vault name, vault folder, config folder and language, the
+pinned commands on the Command palette tab, and the Web viewer's homepage and saved page folder. Scoria does not
+download or update community themes; put one in `.obsidian/themes/` and it appears in the
+Themes list.
 
 ## The tabs
 
@@ -31,14 +35,15 @@ which are not settings of the vault at all. Change those in Obsidian or in the J
 | [Hotkeys](/docs/hotkeys/) | `hotkeys.json`, over the command registry |
 | Core plugins | `core-plugins.json` |
 | Community plugins | `community-plugins.json` and each plugin's `manifest.json` |
-| Quick switcher | `switcher.json` |
-| Command palette | `command-palette.json` |
 
-The last two are plugin tabs, and appear the way Obsidian shows a core plugin's own options
-tab.
+Below these, each enabled core plugin that has options gets a tab: Quick switcher, Backlinks,
+Canvas, Page preview, Daily notes, Templates, Note composer, Command palette, Unique note
+creator and File recovery. Sync and Web viewer have tabs too, but Scoria has neither plugin,
+so their settings change nothing in it.
 
 Each row is drawn as Obsidian draws it: a name, a description, and a control showing the
-current state. The layout and the wording follow Obsidian 1.14.4.
+current state. The **General** tab names Obsidian 1.14.4; Scoria has since been checked
+against 1.15.
 
 ## Which settings actually do something
 
@@ -61,9 +66,11 @@ are the ones that change how Scoria behaves:
 | Show tab title bar | `showViewHeader` (`appearance.json`) | Whether each tab draws its header (back, forward, title, mode switch) |
 | Deleted files | `trashOption` | System trash, `.trash/`, or outright |
 | Confirm file deletion | `promptDelete` | Whether deleting asks |
-| Detect all file extensions | `showUnsupportedFiles` | Whether unknown kinds appear in Files |
-| Base theme, accent color | `theme`, `accentColor` | The window's colors |
-| Fonts and font size | `interfaceFontFamily`, `textFontFamily`, `monospaceFontFamily`, `baseFontSize` | Typography |
+| Show all file types | `showUnsupportedFiles` | Whether unknown kinds appear in Files |
+| Base color scheme, accent color | `theme`, `accentColor` | The window's colors |
+| Themes, CSS snippets | `cssTheme`, `enabledCssSnippets` | The custom properties they set, such as colors; their other rules are ignored |
+| Fonts | `interfaceFontFamily`, `textFontFamily`, `monospaceFontFamily` | Typography |
+| Font size | `baseFontSize` | The text size. After 0.7.0 it is only the starting size, and the one you set is kept in [Scoria's own folder](/docs/app/window/) |
 
 So are auto-pairing of brackets and of Markdown (`autoPairBrackets`, `autoPairMarkdown`),
 which take effect on the next keystroke without reopening the note.
@@ -86,8 +93,9 @@ A few settings are **shown but not yet acted on**. They are read from your confi
 truthfully, and changing one still writes the key for Obsidian to honor; the behavior behind
 them is not implemented here. Each such row says so on its own line — "not in Scoria yet", or
 "on restart" for the window frame style and, on Linux, the custom app icon — so you can tell
-which is which without leaving the window. Inline title, fold heading, fold indent, Use
-Wikilinks (`useMarkdownLinks`) and the community theme (`cssTheme`) are acted on.
+which is which without leaving the window. Inline title, fold heading and fold indent are
+acted on. The **Core plugins** rows say "not in Scoria yet" although most of them do
+something; see [below](#core-and-community-plugins).
 
 A tab opened from a link goes right after the one you are in, as in Obsidian. With **Always
 focus new tabs** off it opens behind it and the keyboard stays where it was; the quick
@@ -97,10 +105,17 @@ switcher's and **New tab**'s tabs always come to the front, which is what Obsidi
 
 The **Template file location** rows of Daily notes, Note composer and Unique note creator are
 file pickers, as in Obsidian: a click lists the vault's notes (every file, for the Unique note
-creator) under a **Search...** box, in Obsidian's order — a note made, moved or renamed since
-the vault opened first in its folder; type to filter, then `Enter` or a click picks, and the path
+creator) under a **Search...** box, in Obsidian's order after 0.7.0 — a note made, moved or renamed
+since the vault opened first in its folder; type to filter, then `Enter` or a click picks, and the path
 is stored with its extension. The × clears it, and a path naming no file is marked with a
-question-mark icon.
+question-mark icon. After 0.7.0 you can also type a full path with its `.md`, such as
+`folder/note.md`.
+
+The **Canvas** tab's settings are acted on after 0.7.0, and a change reaches an open canvas at
+once: where a new canvas goes, what the mouse wheel and `Ctrl` + drag do, when card names show,
+snapping to the grid and to other cards, and the zoom at which card content is hidden. *Add
+web page* does nothing as a `Ctrl` + drag choice, because Scoria cannot make web page cards.
+In 0.7.0 these settings are not acted on.
 
 File recovery's **View** opens the snapshots with no file chosen, over the main window, since
 Scoria's Settings is a window of its own. **Clear** asks first, as Obsidian does, and then
@@ -110,10 +125,11 @@ deletes every snapshot Scoria keeps for the vault ("Local history cleared."). On
 ## Core and community plugins
 
 The **Core plugins** tab shows which of Obsidian's core plugins your vault has enabled,
-reading both the modern map shape and the legacy array shape of `core-plugins.json`. Scoria
-implements the core plugins as part of the application rather than as separate modules, so
-the tab is informational: switching one off in Obsidian does not currently remove the
-corresponding pane from Scoria.
+reading both the modern map shape and the legacy array shape of `core-plugins.json`. Turning
+one off removes its commands, with their hotkeys, its ribbon button, its tab in Settings and
+its tab in the sidebar: Files, Search, Bookmarks and the right-hand panes. Page preview, File
+recovery, Slash commands and the backlinks at the bottom of notes stop too. All but Slash
+commands are still marked "not in Scoria yet" in this tab; that label is out of date.
 
 The **Community plugins** tab lists your installed plugins, read from
 `community-plugins.json` and each plugin's manifest — name, version, author, description.

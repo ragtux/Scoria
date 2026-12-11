@@ -1958,3 +1958,77 @@ fn control_points_reach_half_the_span_within_obsidians_bounds() {
     assert!(close(near.c1.x, 1147.0 + EDGE_REACH.0));
     assert!(close(near.c2.x, 1193.0 - EDGE_REACH.0));
 }
+
+/// The 2026-12-10 `gate-day5` probe's `s01`: with the view centred on
+/// (400, 200), a 200 by 100 card pasted at (300, 150), a 220 by 60 one at
+/// (290, 170), and two cards spanning (0, 0) to (500, 140) moved by
+/// (150, 130) with the edge between them.
+#[test]
+fn a_paste_is_centred_on_the_point_whatever_was_copied() {
+    let board = || {
+        Scene::new(
+            Canvas::from_json(
+                r##"{"nodes":[
+                {"id":"a","type":"text","text":"Card A","x":0,"y":0,"width":200,"height":100,"color":"1"},
+                {"id":"b","type":"text","text":"Card B","x":300,"y":40,"width":200,"height":100},
+                {"id":"s","type":"text","text":"small","x":800,"y":0,"width":220,"height":60}
+            ],"edges":[{"id":"e1","fromNode":"a","fromSide":"right","toNode":"b","toSide":"left"}]}"##,
+            )
+            .unwrap(),
+        )
+    };
+    let centre = Point::new(400.0, 200.0);
+    let place = |ids: &[&str]| {
+        let mut scene = board();
+        scene.selection = Selection {
+            nodes: ids.iter().map(|s| s.to_string()).collect(),
+            edges: vec![],
+        };
+        let clip = scene.copy_selection();
+        scene.begin();
+        let pasted = scene.paste_centred(&clip, centre);
+        scene.commit();
+        let at: Vec<(f64, f64)> = pasted
+            .iter()
+            .map(|id| {
+                let n = scene.node(id).unwrap();
+                (n.x, n.y)
+            })
+            .collect();
+        // Appended, and selected.
+        assert_eq!(scene.selection.nodes, pasted);
+        assert_eq!(
+            ids_of(&scene)[3..],
+            pasted.iter().map(String::as_str).collect::<Vec<_>>()[..]
+        );
+        (at, scene.canvas.edges.len())
+    };
+    assert_eq!(place(&["a"]), (vec![(300.0, 150.0)], 1));
+    assert_eq!(place(&["s"]), (vec![(290.0, 170.0)], 1));
+    assert_eq!(
+        place(&["a", "b"]),
+        (vec![(150.0, 130.0), (450.0, 170.0)], 2)
+    );
+}
+
+fn ids_of(scene: &Scene) -> Vec<&str> {
+    scene.canvas.nodes.iter().map(|n| n.id.as_str()).collect()
+}
+
+/// The probe's `s02`: a file card from a picker is written first.
+#[test]
+fn a_card_sent_to_the_back_is_first_in_the_array() {
+    let mut scene = chain();
+    let before = scene.canvas.nodes.len();
+    scene.begin();
+    let id = scene.add_file_card(Point::new(650.0, 350.0), "Other.md", None);
+    scene.send_to_back(&id);
+    scene.commit();
+    assert_eq!(scene.canvas.nodes.len(), before + 1);
+    assert_eq!(scene.canvas.nodes[0].id, id);
+    assert_eq!(
+        (scene.canvas.nodes[0].x, scene.canvas.nodes[0].y),
+        (650.0, 350.0)
+    );
+    assert_eq!(scene.selection.nodes, vec![id]);
+}

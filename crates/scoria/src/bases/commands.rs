@@ -326,7 +326,11 @@ mod tests {
         let table = Table {
             columns: vec![column("status", "status"), column("ppu", "Price per unit")],
             rows: rows.clone(),
-            groups: vec![Group { key: None, rows }],
+            groups: vec![Group {
+                key: None,
+                value: scoria_bases::Value::Null,
+                rows,
+            }],
             all_groups: Vec::new(),
             limited: false,
             unknown_kind: None,

@@ -6,17 +6,18 @@ description: Scoria's graph of your vault — what the nodes and edges are, the 
 # The graph view
 
 `Ctrl + G` (`graph:open`) opens the graph; `Ctrl + G` again returns to the note you were
-reading. `graph:open-local` ("Open local graph") opens a local graph of the open file in a new
-pane to its right.
+reading. After 0.7.0, `graph:open-local` ("Open local graph") opens a local graph of the open
+file in a new pane to its right; in 0.7.0 the local graph takes the note's place.
 
 ## What is in it
 
 | Node | When |
 |---|---|
 | A note | Always |
+| A canvas | Always, named with its extension |
 | An attachment | With `showAttachments` on |
 | An unresolved target | With `hideUnresolved` off — a `[[Name]]` nobody has created |
-| A tag | With `showTags` on |
+| A tag | With `showTags` on — a nested tag is named by its last part, `a` for `#gate/d2/a` |
 | An orphan | With `showOrphans` on — a note with no links either way |
 
 Edges are links, in either direction, including links in frontmatter.
@@ -54,6 +55,10 @@ step in the order they were created, an unresolved link arriving with the note a
 that made it. Scoria's steps are a fixed 0.39 s; Obsidian's vary between about 0.2 and 0.6 s.
 
 ## The local graph
+
+> **Note** The separate pane, the link to the note's tab and the saved settings described here
+> came after 0.7.0. In 0.7.0, `graph:open-local` shows the local graph in the main area in
+> place of the note, centred on the note you open, and keeps its settings until you quit.
 
 `graph:open-local` splits the main area: a new pane to the right of the note holds a tab
 **Graph of** *the note's name* (the graph's fork icon), and that tab is linked to the note's.

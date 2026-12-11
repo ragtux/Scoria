@@ -89,6 +89,10 @@ pub struct Cards {
     entries: HashMap<String, Entry>,
     /// Counts `render` calls; entries remember the tick they were last seen.
     tick: u64,
+    /// The link of a card's rendered text the pointer is on, which the view
+    /// follows on a click when the card was already selected.
+    hovered_link: Rc<std::cell::RefCell<Option<LinkTarget>>>,
+    hover_current: Rc<std::cell::Cell<Option<(usize, usize)>>>,
 }
 
 /// What a node's content was built from. A node whose key is unchanged
@@ -230,6 +234,11 @@ impl Cards {
     }
 
     /// What a clicked link does. Unset, links are drawn but inert.
+    /// The link the pointer is on, in whichever card.
+    pub fn hovered_link(&self) -> Option<LinkTarget> {
+        self.hovered_link.borrow().clone()
+    }
+
     pub fn set_on_link(&mut self, handler: CardLinkHandler) {
         self.on_link = Some(handler);
     }
@@ -612,8 +621,17 @@ impl Cards {
             // The canvas has its own right-click menu over a card; a link
             // inside one raises no second menu.
             on_menu: None,
-            // Page preview has no Canvas source of its own here yet.
-            hover: None,
+            // Page preview has no Canvas source of its own here yet; the
+            // hover is kept for the click that follows a link.
+            hover: Some(crate::reading::view::HoverHost {
+                on_hover: {
+                    let cell = self.hovered_link.clone();
+                    Rc::new(move |hover, _, _| {
+                        *cell.borrow_mut() = hover.map(|h| h.target);
+                    })
+                },
+                current: self.hover_current.clone(),
+            }),
         };
         let renderer = Renderer::new(
             &scaled,

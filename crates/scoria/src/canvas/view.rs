@@ -97,8 +97,6 @@ const PALETTE_GAP: f32 = 6.0;
 /// Space a group made around a selection leaves around its members, in
 /// canvas units. OBSERVE.
 const GROUP_PADDING: f64 = 40.0;
-/// Where a duplicate lands relative to its original, in canvas units.
-const DUPLICATE_OFFSET: f64 = scoria_canvas::GRID;
 /// How close to a group's frame a press counts as the frame: a group's
 /// body is background, only its border and label take the pointer.
 const GROUP_EDGE_HIT: f64 = 8.0;
@@ -121,7 +119,6 @@ actions!(
         Copy,
         Cut,
         Paste,
-        Duplicate,
         GroupSelection,
         NudgeLeft,
         NudgeRight,
@@ -156,7 +153,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-c", Copy, ctx),
         KeyBinding::new("ctrl-x", Cut, ctx),
         KeyBinding::new("ctrl-v", Paste, ctx),
-        KeyBinding::new("ctrl-d", Duplicate, ctx),
         KeyBinding::new("ctrl-g", GroupSelection, ctx),
         KeyBinding::new("left", NudgeLeft, ctx),
         KeyBinding::new("right", NudgeRight, ctx),
@@ -180,6 +176,8 @@ pub enum CanvasEvent {
     /// A link inside a card was clicked; the workspace follows it the way
     /// it follows one in the reading view.
     OpenLink(crate::reading::LinkTarget),
+    /// The same with Ctrl (Cmd) held: the link opens in a new tab.
+    OpenLinkInNewTab(crate::reading::LinkTarget),
     /// The view moved or zoomed: the tab records this `viewState` for
     /// `workspace.json`.
     Viewport(Value),
@@ -298,6 +296,22 @@ pub struct CanvasView {
     /// The rectangle a Ctrl+drag drew, while its creation menu or a file
     /// picker it opened is up: what is made fills it.
     pending_rect: Option<Rect>,
+    /// Where the background menu was opened, in canvas units: the corner of
+    /// the card its "Add card" makes, and through `pending_point` of the
+    /// file card its pickers make.
+    menu_point: Option<CPoint>,
+    pending_point: Option<CPoint>,
+    /// A connector dropped on empty background while its menu is up: the
+    /// card it came from, the side, and where it was dropped. Through
+    /// `pending_connect_pick` it waits for the note picker.
+    pending_connect: Option<(String, Side, CPoint)>,
+    pending_connect_pick: Option<(String, Side, CPoint)>,
+    /// The press now down landed on a card that was already the one
+    /// selected: only then is a link in it followed (a click on any other
+    /// card selects it and nothing more).
+    link_armed: bool,
+    /// That press's link has been followed, by whichever path saw it first.
+    link_fired: bool,
 }
 
 /// A text card being typed into: a Live Preview editor laid out in the
@@ -328,6 +342,8 @@ enum ContextTarget {
     Background,
     /// The rectangle a Ctrl+drag drew, with "Show menu" picked.
     Creation,
+    /// A connector dropped on empty background: what to make at its end.
+    Connection,
 }
 
 impl EventEmitter<CanvasEvent> for CanvasView {}
@@ -343,8 +359,10 @@ impl CanvasView {
         let mut cards = Cards::new();
         // A card's link is the workspace's to follow; the view only relays it.
         let weak = cx.weak_entity();
-        cards.set_on_link(std::rc::Rc::new(move |_, target, _, cx| {
-            weak.update(cx, |_, cx| cx.emit(CanvasEvent::OpenLink(target)))
+        cards.set_on_link(std::rc::Rc::new(move |_, target, window, cx| {
+            let modifiers = window.modifiers();
+            let new_tab = modifiers.control || modifiers.platform;
+            weak.update(cx, |this, cx| this.follow_card_link(target, new_tab, cx))
                 .ok();
         }));
         // A task checkbox inside a text card flips the marker in the node's
@@ -382,6 +400,12 @@ impl CanvasView {
             card_editor: None,
             guides: Vec::new(),
             pending_rect: None,
+            menu_point: None,
+            pending_point: None,
+            pending_connect: None,
+            pending_connect_pick: None,
+            link_armed: false,
+            link_fired: false,
         }
     }
 
@@ -436,6 +460,25 @@ impl CanvasView {
             // card to make yet, so the rectangle goes unused.
             ModDrag::Webpage => cx.notify(),
         }
+    }
+
+    /// Follows a link of a card's rendered text, if the click that reached
+    /// it was on the card already selected, and once for that click.
+    fn follow_card_link(
+        &mut self,
+        target: crate::reading::LinkTarget,
+        new_tab: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.link_armed || self.link_fired {
+            return;
+        }
+        self.link_fired = true;
+        cx.emit(if new_tab {
+            CanvasEvent::OpenLinkInNewTab(target)
+        } else {
+            CanvasEvent::OpenLink(target)
+        });
     }
 
     /// A text card filling `rect`, at least the smallest card, open for
@@ -716,6 +759,7 @@ impl CanvasView {
 
     fn clear_selection(&mut self, _: &ClearSelection, _: &mut Window, cx: &mut Context<Self>) {
         // An open context menu goes first, one layer per press.
+        self.pending_connect = None;
         if self.context_menu.take().is_some() {
             cx.notify();
             return;
@@ -749,8 +793,8 @@ impl CanvasView {
         self.delete_selection(&DeleteSelection, window, cx);
     }
 
-    /// JSON Canvas text pastes as cards offset from their originals; any
-    /// other text becomes one new card at the middle of the view.
+    /// JSON Canvas text pastes as cards around the middle of the view; any
+    /// other text becomes one new card there.
     fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
             return;
@@ -758,16 +802,18 @@ impl CanvasView {
         let clip = Canvas::from_json(&text)
             .ok()
             .filter(|c| !c.nodes.is_empty());
+        let center = self.viewport.to_canvas(
+            CPoint::new(self.size().0 / 2.0, self.size().1 / 2.0),
+            self.size(),
+        );
         self.scene.begin();
         match clip {
+            // Cards land around the middle of the view, wherever the
+            // pointer is and whether the keys or the menu pasted.
             Some(clip) => {
-                self.scene.paste(&clip, None);
+                self.scene.paste_centred(&clip, center);
             }
             None => {
-                let center = self.viewport.to_canvas(
-                    CPoint::new(self.size().0 / 2.0, self.size().1 / 2.0),
-                    self.size(),
-                );
                 let at = scoria_canvas::snap_point(CPoint::new(
                     center.x - scoria_canvas::DEFAULT_CARD.0 / 2.0,
                     center.y - scoria_canvas::DEFAULT_CARD.1 / 2.0,
@@ -775,17 +821,6 @@ impl CanvasView {
                 self.scene.add_text_card(at, text.trim_end());
             }
         }
-        self.scene.commit();
-        self.edited(cx);
-    }
-
-    fn duplicate(&mut self, _: &Duplicate, _: &mut Window, cx: &mut Context<Self>) {
-        if self.scene.selection.nodes.is_empty() {
-            return;
-        }
-        self.scene.begin();
-        self.scene
-            .duplicate_selection(CPoint::new(DUPLICATE_OFFSET, DUPLICATE_OFFSET));
         self.scene.commit();
         self.edited(cx);
     }
@@ -855,31 +890,51 @@ impl CanvasView {
         self.edited(cx);
     }
 
-    /// Adds a card embedding a vault file at the middle of the view, from
-    /// the pickers -- or filling the rectangle a Ctrl+drag drew, when the
-    /// picker was opened from one.
+    /// Adds a card embedding a vault file, from the pickers: filling the
+    /// rectangle a Ctrl+drag drew, with its corner where the background menu
+    /// was opened, or at the middle of the view. It is written first in the
+    /// array, under the other cards, as Obsidian writes it.
     pub fn add_file_card_at_center(&mut self, path: &str, cx: &mut Context<Self>) {
-        if let Some(rect) = self.pending_rect.take() {
-            self.scene.begin();
-            let id = self
-                .scene
-                .add_file_card(CPoint::new(rect.x, rect.y), path, None);
-            self.scene.set_node_rect(&id, at_least_min(rect));
+        let rect = self.pending_rect.take();
+        let point = self.pending_point.take();
+        self.scene.begin();
+        if let Some((from, side, at)) = self.pending_connect_pick.take() {
+            // The end of a connector dropped on empty background.
+            let top_left = connected_corner(side, at, scoria_canvas::DEFAULT_FILE_CARD);
+            let id = self.scene.add_file_card(top_left, path, None);
+            self.scene.send_to_back(&id);
+            self.scene.add_edge(&from, side, &id, opposite(side));
+            self.scene.selection = Selection::only_node(&id);
             self.scene.commit();
             self.edited(cx);
             return;
         }
-        let (w, h) = scoria_canvas::DEFAULT_FILE_CARD;
-        let c = self.viewport.to_canvas(
-            CPoint::new(self.size().0 / 2.0, self.size().1 / 2.0),
-            self.size(),
-        );
-        self.scene.begin();
-        self.scene.add_file_card(
-            CPoint::new((c.x - w / 2.0).round(), (c.y - h / 2.0).round()),
-            path,
-            None,
-        );
+        let id = match (rect, point) {
+            (Some(rect), _) => {
+                let id = self
+                    .scene
+                    .add_file_card(CPoint::new(rect.x, rect.y), path, None);
+                self.scene.set_node_rect(&id, at_least_min(rect));
+                id
+            }
+            (None, Some(at)) => {
+                self.scene
+                    .add_file_card(CPoint::new(at.x.round(), at.y.round()), path, None)
+            }
+            (None, None) => {
+                let (w, h) = scoria_canvas::DEFAULT_FILE_CARD;
+                let c = self.viewport.to_canvas(
+                    CPoint::new(self.size().0 / 2.0, self.size().1 / 2.0),
+                    self.size(),
+                );
+                self.scene.add_file_card(
+                    CPoint::new((c.x - w / 2.0).round(), (c.y - h / 2.0).round()),
+                    path,
+                    None,
+                )
+            }
+        };
+        self.scene.send_to_back(&id);
         self.scene.commit();
         self.edited(cx);
     }
@@ -996,17 +1051,48 @@ impl CanvasView {
             "undo" => self.undo(&Undo, window, cx),
             // From the creation menu a Ctrl+drag opened, what is made fills
             // its rectangle; the pickers keep it for the pick.
-            "add-card" => match self.pending_rect.take() {
-                Some(rect) => self.add_card_in(rect, cx),
-                None => self.add_card_at_center(cx),
+            "add-card" if self.pending_connect.is_some() => {
+                if let Some((from, side, at)) = self.pending_connect.take() {
+                    let top_left = connected_corner(side, at, scoria_canvas::DEFAULT_CARD);
+                    self.scene.begin();
+                    let id = self.scene.add_text_card(top_left, "");
+                    self.scene.add_edge(&from, side, &id, opposite(side));
+                    // The new card, not its edge, is what is worked on next.
+                    self.scene.selection = Selection::only_node(&id);
+                    self.scene.commit();
+                    self.editing = Some(id);
+                    self.edited(cx);
+                }
+            }
+            "add-card" => match (self.pending_rect.take(), self.menu_point.take()) {
+                (Some(rect), _) => self.add_card_in(rect, cx),
+                // The background menu's card has its corner where the menu
+                // was opened.
+                (None, Some(at)) => {
+                    self.scene.begin();
+                    let id = self
+                        .scene
+                        .add_text_card(CPoint::new(at.x.round(), at.y.round()), "");
+                    self.scene.commit();
+                    self.editing = Some(id);
+                    self.edited(cx);
+                }
+                (None, None) => self.add_card_at_center(cx),
             },
             "create-group" => {
                 if let Some(rect) = self.pending_rect.take() {
                     self.add_group_in(rect, cx);
                 }
             }
-            "add-note" => cx.emit(CanvasEvent::PickFile(FilePick::Note)),
-            "add-media" => cx.emit(CanvasEvent::PickFile(FilePick::Media)),
+            "add-note" => {
+                self.pending_connect_pick = self.pending_connect.take();
+                self.pending_point = self.menu_point.take();
+                cx.emit(CanvasEvent::PickFile(FilePick::Note))
+            }
+            "add-media" => {
+                self.pending_point = self.menu_point.take();
+                cx.emit(CanvasEvent::PickFile(FilePick::Media))
+            }
             "follow" => {
                 let target = self
                     .scene
@@ -1069,6 +1155,14 @@ impl CanvasView {
         Some((id.clone(), handle, rect))
     }
 
+    /// How far from a connector dot's middle a press still takes it, in
+    /// screen pixels. The dot shrinks with the square root of the zoom when
+    /// the view is zoomed out (20 px across at scale 1, 10 at 0.23), so on a
+    /// small card it leaves the card itself to be clicked.
+    fn connector_hit(&self) -> f64 {
+        CONNECTOR_HIT * self.scale().min(1.0).sqrt()
+    }
+
     /// The connector dot under an element point on the hovered card.
     fn connector_at(&self, local: CPoint) -> Option<(String, Side)> {
         let id = self.hovered.as_ref()?;
@@ -1079,7 +1173,7 @@ impl CanvasView {
         let rect = self.screen_rect(&Rect::of(node));
         [Side::Top, Side::Right, Side::Bottom, Side::Left]
             .into_iter()
-            .find(|side| anchor(&rect, *side).distance(local) <= CONNECTOR_HIT)
+            .find(|side| anchor(&rect, *side).distance(local) <= self.connector_hit())
             .map(|side| (id.clone(), side))
     }
 
@@ -1135,6 +1229,7 @@ impl CanvasView {
             return;
         }
         self.context_menu = None;
+        self.pending_connect = None;
         if event.button == MouseButton::Right {
             // What is under the pointer joins the selection (a card outside
             // it replaces it), and the menu for that kind of thing opens.
@@ -1160,6 +1255,7 @@ impl CanvasView {
             } else {
                 ContextTarget::Background
             };
+            self.menu_point = matches!(target, ContextTarget::Background).then_some(at);
             self.context_menu = Some((event.position, target));
             cx.notify();
             return;
@@ -1167,6 +1263,8 @@ impl CanvasView {
         if event.button != MouseButton::Left {
             return;
         }
+        self.link_armed = false;
+        self.link_fired = false;
         let shift = event.modifiers.shift;
         // A group's label pill selects (and drags) the group.
         let on_label = self
@@ -1227,6 +1325,9 @@ impl CanvasView {
                 cx.notify();
                 return;
             }
+            self.link_armed = self.editing.is_none()
+                && self.scene.selection.nodes.len() == 1
+                && self.scene.selection.has_node(&id);
             if !self.scene.selection.has_node(&id) {
                 self.scene.selection = scoria_canvas::Selection::only_node(&id);
             }
@@ -1463,6 +1564,12 @@ impl CanvasView {
                 }
                 // A click: `begin` took a snapshot that nothing changed.
                 self.scene.commit();
+                // On the card that was already selected, a click on a link
+                // follows it: in this tab, or a new one with Ctrl held.
+                if let Some(target) = self.cards.hovered_link() {
+                    let new_tab = event.modifiers.control || event.modifiers.platform;
+                    self.follow_card_link(target, new_tab, cx);
+                }
             }
             Drag::Resize { .. } => {
                 self.scene.commit();
@@ -1470,41 +1577,34 @@ impl CanvasView {
                 return;
             }
             Drag::Connect { from, side, .. } => {
+                // Released on the dot it was pressed on, or back on its own
+                // card: a click, which selects the card and makes nothing.
+                let home = self.scene.node(&from).map(Rect::of);
+                let on_dot = home.is_some_and(|r| {
+                    anchor(&self.screen_rect(&r), side).distance(self.local(event.position))
+                        <= self.connector_hit()
+                });
+                if on_dot || home.is_some_and(|r| r.contains(at)) {
+                    self.scene.selection = Selection::only_node(&from);
+                    cx.notify();
+                    return;
+                }
                 let target = hit_node(&self.scene.canvas, at)
                     .map(|ix| &self.scene.canvas.nodes[ix])
                     .filter(|n| n.id != from && n.kind != NodeType::Group)
                     .map(|n| (n.id.clone(), facing_side(&Rect::of(n), at)));
-                self.scene.begin();
-                let mut created = None;
-                let (to, to_side) = match target {
-                    Some(found) => found,
-                    None => {
-                        // Dropped on empty space: Obsidian makes a new card
-                        // there, its near side on the drop point, and
-                        // connects it. OBSERVE: whether the card opens for
-                        // editing at once.
-                        let to_side = opposite(side);
-                        let (w, h) = scoria_canvas::DEFAULT_CARD;
-                        let top_left = match to_side {
-                            Side::Left => CPoint::new(at.x, at.y - h / 2.0),
-                            Side::Right => CPoint::new(at.x - w, at.y - h / 2.0),
-                            Side::Top => CPoint::new(at.x - w / 2.0, at.y),
-                            Side::Bottom => CPoint::new(at.x - w / 2.0, at.y - h),
-                        };
-                        let id = self
-                            .scene
-                            .add_text_card(scoria_canvas::snap_point(top_left), "");
-                        self.editing = Some(id.clone());
-                        created = Some(id.clone());
-                        (id, to_side)
-                    }
+                let Some((to, to_side)) = target else {
+                    // Dropped on empty background: Obsidian raises a menu of
+                    // two rows there, and makes nothing if it is dismissed.
+                    self.pending_connect = Some((from, side, at));
+                    self.pending_connect_pick = None;
+                    self.menu_point = None;
+                    self.context_menu = Some((event.position, ContextTarget::Connection));
+                    cx.notify();
+                    return;
                 };
+                self.scene.begin();
                 self.scene.add_edge(&from, side, &to, to_side);
-                if let Some(card) = created {
-                    // The new card, not its edge, is what the user works
-                    // on next.
-                    self.scene.selection = scoria_canvas::Selection::only_node(&card);
-                }
                 self.scene.commit();
                 self.edited(cx);
                 return;
@@ -2272,8 +2372,12 @@ impl CanvasView {
                 .tooltip(menu::tooltip(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     // A pick from here goes to the middle of the view, not
-                    // into a rectangle an abandoned Ctrl+drag left behind.
+                    // into a rectangle an abandoned Ctrl+drag left behind
+                    // or to where a menu was last opened.
                     this.pending_rect = None;
+                    this.menu_point = None;
+                    this.pending_point = None;
+                    this.pending_connect_pick = None;
                     match ix {
                         0 => this.add_card_at_center(cx),
                         1 => cx.emit(CanvasEvent::PickFile(FilePick::Note)),
@@ -2584,6 +2688,16 @@ impl CanvasView {
             // Obsidian's list is Add card, Add note from vault, Add media
             // from vault, Add web page, Create group; Scoria has no web page
             // card to make.
+            ContextTarget::Connection => &[
+                ListItem {
+                    id: "add-card",
+                    label: "Add card",
+                },
+                ListItem {
+                    id: "add-note",
+                    label: "Add note from vault",
+                },
+            ],
             ContextTarget::Creation => &[
                 ListItem {
                     id: "add-card",
@@ -2787,7 +2901,6 @@ impl Render for CanvasView {
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::paste))
-            .on_action(cx.listener(Self::duplicate))
             .on_action(cx.listener(Self::group_selection))
             .on_action(cx.listener(Self::select_all))
             .on_action(cx.listener(Self::undo))
@@ -2923,6 +3036,20 @@ impl Render for CanvasView {
 }
 
 // ---- helpers ------------------------------------------------------------------
+
+/// The top left corner of a card of `size` made at the end of a connector
+/// that left a card's `side` and was dropped at `at`: the new card's facing
+/// side has its middle on the drop point, in whole units and on no grid.
+fn connected_corner(side: Side, at: CPoint, size: (f64, f64)) -> CPoint {
+    let (w, h) = size;
+    let (x, y) = match opposite(side) {
+        Side::Left => (at.x, at.y - h / 2.0),
+        Side::Right => (at.x - w, at.y - h / 2.0),
+        Side::Top => (at.x - w / 2.0, at.y),
+        Side::Bottom => (at.x - w / 2.0, at.y - h),
+    };
+    CPoint::new(x.round(), y.round())
+}
 
 /// The tooltips of the control stack, as Obsidian words them.
 fn control_label(id: &str) -> &'static str {
@@ -3061,6 +3188,27 @@ fn paint_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The 2026-12-10 `gate-day5` probe's `s06`: the card a connector's menu
+    /// makes has the middle of its facing side on the drop point.
+    #[test]
+    fn a_connected_card_faces_the_drop_point() {
+        let card = scoria_canvas::DEFAULT_CARD;
+        let corner = |side, x, y| {
+            let p = connected_corner(side, CPoint::new(x, y), card);
+            (p.x, p.y)
+        };
+        assert_eq!(corner(Side::Right, 460.0, 250.0), (460.0, 220.0));
+        assert_eq!(corner(Side::Top, 130.0, -210.0), (5.0, -270.0));
+        assert_eq!(corner(Side::Left, -333.0, 77.0), (-583.0, 47.0));
+        assert_eq!(corner(Side::Bottom, 120.0, 520.0), (-5.0, 520.0));
+        let note = connected_corner(
+            Side::Right,
+            CPoint::new(460.0, 250.0),
+            scoria_canvas::DEFAULT_FILE_CARD,
+        );
+        assert_eq!((note.x, note.y), (460.0, 50.0));
+    }
 
     #[test]
     fn a_card_task_flips_like_the_editor() {

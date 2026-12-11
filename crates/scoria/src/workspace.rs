@@ -75,6 +75,7 @@ use scoria_formats::{validate_renamed_file, FileKind};
 use scoria_markdown::Subpath;
 use scoria_search::ExcludeFilters;
 use scoria_templates as templates;
+use scoria_text::count::{grouped, Counts};
 use scoria_text::table::TableCommand;
 use scoria_text::{BlockInsert, LinePrefix, LinkSyntax};
 use scoria_vault::{FileChange, TrashOption, Vault, VaultError, VaultRegistry};
@@ -589,6 +590,14 @@ pub struct VaultState {
 /// One re-read note: its path and, for markdown, the new record and text.
 type Reindexed = (String, Option<(CachedMetadata, Arc<String>)>);
 
+/// The links of the canvas at `path`, read from disk. One that cannot be
+/// read links to nothing.
+fn canvas_links(root: &Path, path: &str) -> scoria_cache::CanvasLinks {
+    std::fs::read_to_string(root.join(path))
+        .map(|text| scoria_cache::index_canvas(&text))
+        .unwrap_or_default()
+}
+
 /// What a batch of filesystem events changed.
 #[derive(Debug, Default)]
 pub struct Changes {
@@ -661,7 +670,7 @@ impl VaultState {
         let palette = palette.unwrap_or_default();
         let switcher = vault.switcher_config();
         note("switcher.json", switcher.as_ref().err());
-        let switcher = switcher.unwrap_or_default();
+        let switcher = switcher.unwrap_or_else(|_| SwitcherConfig::defaults());
         let templates = vault.templates_config();
         note("templates.json", templates.as_ref().err());
         let templates = templates.unwrap_or_default();
@@ -712,7 +721,18 @@ impl VaultState {
                 (path, meta)
             })
             .collect();
-        let cache = MetadataCache::new(vault.link_resolver(), metas);
+        let mut cache = MetadataCache::new(vault.link_resolver(), metas);
+        // A canvas is a source of links too: its file cards and the links
+        // in its text cards (Parity gate day 7, D58).
+        let canvases: Vec<(String, scoria_cache::CanvasLinks)> = vault
+            .files()
+            .par_iter()
+            .filter(|f| f.kind == FileKind::Canvas)
+            .map(|f| (f.path.clone(), canvas_links(vault.root(), &f.path)))
+            .collect();
+        for (path, links) in canvases {
+            cache.insert_canvas(path, links);
+        }
         let recovery = file_recovery::open_store(vault.root(), &file_recovery);
         Ok(VaultState {
             root: vault.root().to_path_buf(),
@@ -1037,12 +1057,15 @@ impl VaultState {
         };
         types.seed_defaults();
         types.types.insert(to.to_string(), ty);
+        // Replaced, not merged: a merge keeps every key the file had, the
+        // one just taken out included. Unknown keys ride in `extra`.
         self.vault()
-            .write_config("types.json", &*types)
+            .replace_config("types.json", &*types)
             .map_err(|e| e.to_string())
     }
 
-    /// A property deleted everywhere leaves `types.json` too.
+    /// A property deleted everywhere leaves `types.json` too, and so does
+    /// one set back to "Automatic". The file is replaced, as in a rename.
     pub fn remove_property_type(&self, key: &str) -> Result<(), String> {
         let mut types = self.property_types.write().expect("property types lock");
         if types.types.shift_remove(key).is_none() {
@@ -1050,7 +1073,7 @@ impl VaultState {
         }
         types.seed_defaults();
         self.vault()
-            .write_config("types.json", &*types)
+            .replace_config("types.json", &*types)
             .map_err(|e| e.to_string())
     }
 
@@ -1127,6 +1150,9 @@ impl VaultState {
                         cache.insert_file(path.clone(), meta);
                         texts.insert(path.clone(), text);
                         changes.notes.push(path);
+                    }
+                    (_, None) if FileKind::from_path(&path) == FileKind::Canvas => {
+                        cache.insert_canvas(path.clone(), canvas_links(&self.root, &path));
                     }
                     (_, None) => cache.add_path(&path),
                 }
@@ -1361,6 +1387,8 @@ impl VaultState {
                 cache.insert_file(new.clone(), index_markdown(&text));
                 texts.insert(new.clone(), text);
                 changes.notes.push(new.clone());
+            } else if FileKind::from_path(new) == FileKind::Canvas {
+                cache.insert_canvas(new.clone(), canvas_links(&self.root, new));
             } else {
                 cache.add_path(new);
             }
@@ -1649,6 +1677,32 @@ enum RightTab {
 
 /// The Outline pane's headings for one note's metadata, whether that
 /// metadata came from the index or from the buffer being typed into.
+/// The span two texts differ over: where it starts in both, and where it
+/// ends in `old` and in `new`, on character boundaries. Replacing
+/// `old[start..old_end]` with `new[start..new_end]` turns one into the other.
+fn changed_span(old: &str, new: &str) -> (usize, usize, usize) {
+    let mut start = old
+        .bytes()
+        .zip(new.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !old.is_char_boundary(start) {
+        start -= 1;
+    }
+    let room = old.len().min(new.len()) - start;
+    let mut tail = old
+        .bytes()
+        .rev()
+        .zip(new.bytes().rev())
+        .take(room)
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !old.is_char_boundary(old.len() - tail) {
+        tail -= 1;
+    }
+    (start, old.len() - tail, new.len() - tail)
+}
+
 fn outline_headings(meta: &CachedMetadata) -> Vec<panes::Heading> {
     meta.headings
         .iter()
@@ -1731,6 +1785,16 @@ struct OutlinePaneState {
     /// The keyboard's row, by index into the outline; it goes with the
     /// note, as the folds do.
     focused: Option<usize>,
+    /// The row a dragged heading is held over, and where it would land.
+    drop: Option<(usize, panes::HeadingDrop)>,
+}
+
+/// A heading's row dragged in the Outline: its index and its text, for the
+/// ghost under the pointer.
+#[derive(Debug, Clone)]
+struct OutlineDrag {
+    ix: usize,
+    title: SharedString,
 }
 
 /// Mentions computed off the UI thread for one open note.
@@ -2448,6 +2512,8 @@ struct TabGroup {
     detached: Option<SharedString>,
     words: usize,
     chars: usize,
+    /// The open note's property count, for the status bar's item.
+    properties: usize,
     editor: Entity<Editor>,
     reading: Entity<ReadingView>,
     canvas: Entity<CanvasView>,
@@ -2487,6 +2553,7 @@ impl TabGroup {
             detached: None,
             words: 0,
             chars: 0,
+            properties: 0,
             editor,
             reading,
             canvas,
@@ -2993,6 +3060,11 @@ fn renamed_path(from: &str, value: &str, is_folder: bool) -> Result<String, Stri
 /// [[Specification#The empty tab]]) -- and the graph has its own toggle.
 fn header_shows_mode_switch(current: &Option<String>, mode: ViewMode) -> bool {
     current.is_some() && mode != ViewMode::Graph
+}
+
+/// How many properties a note's text has: the keys of its block.
+fn property_count(text: &str) -> usize {
+    scoria_cache::note_properties(text).map_or(0, |block| block.entries.len())
 }
 
 /// What the status bar reads while an empty tab is active, item by item.
@@ -3863,6 +3935,8 @@ pub struct Workspace {
     notices: Notices,
     words: usize,
     chars: usize,
+    /// The open note's property count, for the status bar's item.
+    properties: usize,
     _watcher: Option<watch::Watcher>,
     /// Pending autosave, two seconds after the last edit.
     save_task: Option<Task<()>>,
@@ -3967,6 +4041,10 @@ fn view_subscriptions(
             |this, canvas, event: &CanvasEvent, cx| match event {
                 CanvasEvent::Edited => this.schedule_save(cx),
                 CanvasEvent::OpenLink(target) => this.follow_link(target.clone(), cx),
+                CanvasEvent::OpenLinkInNewTab(target) => {
+                    this.link_in_new_tab = true;
+                    this.follow_link(target.clone(), cx);
+                }
                 CanvasEvent::Viewport(view_state) => {
                     this.record_canvas_view_state(&canvas, view_state.clone(), cx)
                 }
@@ -4034,6 +4112,7 @@ fn view_subscriptions(
                 EditorEvent::PropertyTypeAssigned { key, ty } => {
                     this.assign_property_type(key.clone(), *ty, cx)
                 }
+                EditorEvent::PropertyTypeCleared { key } => this.clear_property_type(key, cx),
                 EditorEvent::ContextMenu {
                     position,
                     selection,
@@ -4770,6 +4849,7 @@ impl Workspace {
             notices: Notices::default(),
             words: 0,
             chars: 0,
+            properties: 0,
             _watcher: None,
             save_task: None,
             started: false,
@@ -4863,6 +4943,27 @@ impl Workspace {
 
     /// Records a property type in the vault's `types.json` and redraws the
     /// views from the new table.
+    /// The property menu's "Automatic": the key leaves `types.json`, and
+    /// the views take the table without it.
+    fn clear_property_type(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        match state.remove_property_type(key) {
+            Ok(()) => {
+                let types = state.property_types().clone();
+                self.reading
+                    .update(cx, |r, _| r.set_property_types(types.clone()));
+                self.editor.update(cx, |e, _| e.set_property_types(types));
+                self.refresh_property_rows(&state);
+                cx.notify();
+            }
+            Err(err) => {
+                self.report(format!("types.json could not be written: {err}"), cx);
+            }
+        }
+    }
+
     fn assign_property_type(
         &mut self,
         key: String,
@@ -5132,12 +5233,15 @@ impl Workspace {
         };
         let today = now();
         if let Some(forward) = step {
-            // From the note in hand when it is a daily note, else from today.
-            let from = self
+            // Only from a daily note: on any other the command does nothing
+            // and says nothing.
+            let Some(from) = self
                 .current
                 .as_deref()
                 .and_then(|path| state.vault().daily_note_day(&format, &folder, path, &today))
-                .unwrap_or(today);
+            else {
+                return;
+            };
             let next = state
                 .vault()
                 .step_daily_note(&format, &folder, &from, forward);
@@ -5149,9 +5253,9 @@ impl Workspace {
                 }
                 None => self.report(
                     if forward {
-                        "No next daily note"
+                        "There's no daily note after this one."
                     } else {
-                        "No previous daily note"
+                        "There's no daily note before this one."
                     },
                     cx,
                 ),
@@ -5345,21 +5449,11 @@ impl Workspace {
             }
         };
         let text = scoria_text::FileText::parse(&raw).text;
-        let title = basename(path).to_string();
-        let templates = state.templates();
-        let context = templates::Context {
-            at: now(),
-            date_format: non_empty(templates.date_format.as_deref())
-                .unwrap_or(templates::DEFAULT_DATE_FORMAT),
-            time_format: non_empty(templates.time_format.as_deref())
-                .unwrap_or(templates::DEFAULT_TIME_FORMAT),
-            title: &title,
-        };
-        templates::expand(&text, &context)
+        expand_daily_template(&text, basename(path), now())
     }
 
-    /// Obsidian's template chooser: the template folder's notes by
-    /// basename, sorted, with its own placeholder. An unset or empty
+    /// Obsidian's template chooser: the template folder's notes by their
+    /// path under it, sorted ignoring case, with its own placeholder. An unset or empty
     /// folder still opens the list, which then says why it is empty.
     fn open_template_chooser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.mode.is_editing() {
@@ -5380,22 +5474,22 @@ impl Workspace {
         } else {
             format!("No templates in {folder}")
         };
-        let mut rows: Vec<ChooserRow> = Vec::new();
-        if !folder.is_empty() {
-            let prefix = format!("{folder}/");
+        let rows: Vec<ChooserRow> = {
             let vault = state.vault();
-            for file in vault.files() {
-                if file.kind != FileKind::Markdown || !file.path.starts_with(&prefix) {
-                    continue;
-                }
-                rows.push(ChooserRow {
-                    label: basename(&file.path).to_string(),
-                    value: file.path.clone(),
+            let notes = vault
+                .files()
+                .iter()
+                .filter(|f| f.kind == FileKind::Markdown)
+                .map(|f| f.path.as_str());
+            template_rows(&folder, notes)
+                .into_iter()
+                .map(|(label, value)| ChooserRow {
+                    label,
+                    value,
                     flair: None,
-                });
-            }
-        }
-        rows.sort_by(|a, b| a.label.cmp(&b.label));
+                })
+                .collect()
+        };
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Template;
         self.modal = Modal::Chooser;
@@ -7991,8 +8085,7 @@ impl Workspace {
             },
             FileKind::Markdown => match std::fs::read_to_string(state.vault().absolute(path)) {
                 Ok(text) => {
-                    self.words = text.split_whitespace().count();
-                    self.chars = text.chars().count();
+                    self.count_note(&text);
                     // A leaf renders the view it is showing: in an editing
                     // mode the reading model waits until something reads it
                     // -- the switch to reading view, a fold sync, the state
@@ -8204,6 +8297,7 @@ impl Workspace {
             .update(cx, |e, cx| e.set_text("", String::new(), cx));
         self.words = 0;
         self.chars = 0;
+        self.properties = 0;
     }
 
     /// Lets go of the open note: nothing may write the buffer back, and no
@@ -8248,6 +8342,14 @@ impl Workspace {
     /// backlinks and outgoing links of a note that is gone stay on screen
     /// and stay clickable.
     fn clear_panes(&mut self, cx: &mut Context<Self>) {
+        // A linked local graph's tab has no note of its own, and the panes
+        // stay on the note the graph is of.
+        if self.current.is_none() && self.panes_file().is_some() {
+            if let Some(state) = self.state.clone() {
+                self.refresh_panes(&state, cx);
+                return;
+            }
+        }
         self.outline.clear();
         self.outline_state.collapsed.clear();
         self.outline_state.file = None;
@@ -8269,9 +8371,19 @@ impl Workspace {
         }
     }
 
+    /// The note the right panes and the status bar describe: the open one,
+    /// or under a linked local graph's tab the note that graph is of.
+    fn panes_file(&self) -> Option<String> {
+        if self.current.is_some() {
+            return self.current.clone();
+        }
+        let tab = self.tabs.get(self.active_tab)?;
+        local_graph_tab::followed_note(tab, &self.link_sources())
+    }
+
     fn refresh_panes(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
         self.linked_views.forget_mentions(&mut self.doc_mentions);
-        let Some(path) = self.current.clone() else {
+        let Some(path) = self.panes_file() else {
             self.clear_panes(cx);
             return;
         };
@@ -8482,6 +8594,86 @@ impl Workspace {
             self.report(format!("Could not write {source}: {err}"), cx);
             return;
         }
+        self.files_changed(vec![absolute], cx);
+    }
+
+    /// A heading's row dropped on another in the Outline: its section moves
+    /// in the note, in the buffer when the note is in it (one undoable edit
+    /// over the lines that change) and on disk otherwise. The folds, kept
+    /// by index, move with their headings.
+    fn move_outline_heading(
+        &mut self,
+        from: usize,
+        to: usize,
+        zone: panes::HeadingDrop,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(path), Some(state)) = (self.current.clone(), self.state.clone()) else {
+            return;
+        };
+        let in_buffer = self.editor.read(cx).name.as_ref() == path.as_str();
+        let text: String = if in_buffer {
+            self.editor.read(cx).text().to_string()
+        } else {
+            match state.texts().get(&path) {
+                Some(text) => text.to_string(),
+                None => return,
+            }
+        };
+        // The rows must be this text's, or their offsets point elsewhere.
+        let headings = outline_headings(&index_markdown(&text));
+        if headings != self.outline {
+            self.report("The outline is behind the note; nothing moved", cx);
+            return;
+        }
+        let (Some(moved), Some(order)) = (
+            panes::move_heading(&text, &headings, from, to, zone),
+            panes::moved_order(&headings, from, to, zone),
+        ) else {
+            return;
+        };
+        let folds = &self.outline_state.collapsed;
+        let carried: HashSet<usize> = order
+            .iter()
+            .enumerate()
+            .filter(|(_, old)| folds.contains(old))
+            .map(|(new, _)| new)
+            .collect();
+        if in_buffer {
+            let (start, old_end, new_end) = changed_span(&text, &moved);
+            self.editor.update(cx, |e, cx| {
+                e.set_selection_range(start, old_end, window, cx);
+                e.insert_at_cursors(&moved[start..new_end], window, cx);
+            });
+            self.outline_state.collapsed = carried;
+            self.outline = outline_headings(&index_markdown(&moved));
+            cx.notify();
+            return;
+        }
+        let absolute = match state.vault().write_path(&path) {
+            Ok(absolute) => absolute,
+            Err(err) => {
+                self.report(format!("{path} not changed: {err}"), cx);
+                return;
+            }
+        };
+        match std::fs::read_to_string(&absolute) {
+            Ok(on_disk) if on_disk == text => {}
+            Ok(_) => {
+                self.report(format!("{path} changed on disk; nothing moved"), cx);
+                return;
+            }
+            Err(err) => {
+                self.report(format!("Could not read {path}: {err}"), cx);
+                return;
+            }
+        }
+        if let Err(err) = scoria_vault::write_no_follow(&absolute, moved.as_bytes()) {
+            self.report(format!("Could not write {path}: {err}"), cx);
+            return;
+        }
+        self.outline_state.collapsed = carried;
         self.files_changed(vec![absolute], cx);
     }
 
@@ -9485,8 +9677,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let text = self.editor.read(cx).text().to_string();
-        self.words = text.split_whitespace().count();
-        self.chars = text.chars().count();
+        self.count_note(&text);
         let model = reading::build_with(path, &text, state, state.build_options());
         self.reading
             .update(cx, |r, cx| r.set_note(Some(path.to_string()), model, cx));
@@ -12966,6 +13157,7 @@ impl Workspace {
         group.detached = self.detached.clone();
         group.words = self.words;
         group.chars = self.chars;
+        group.properties = self.properties;
     }
 
     /// Makes group `ix` the live one. Nothing is reloaded — its views still
@@ -12984,6 +13176,7 @@ impl Workspace {
         self.detached = group.detached.clone();
         self.words = group.words;
         self.chars = group.chars;
+        self.properties = group.properties;
         self.editor = group.editor.clone();
         self.reading = group.reading.clone();
         self.canvas = group.canvas.clone();
@@ -17180,12 +17373,22 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The words, characters and properties of a note's text, as the
+    /// status bar reads them while no editor holds it.
+    fn count_note(&mut self, text: &str) {
+        let counts = scoria_text::count::count_note(text);
+        self.words = counts.words;
+        self.chars = counts.chars;
+        self.properties = property_count(text);
+    }
+
     /// The status bar's items, left to right, for what a leaf holds.
     ///
     /// Obsidian's default status bar is right-aligned only and holds the
-    /// Backlinks item and the Word count item, in that order. Both belong
+    /// Backlinks item, the Properties item and the Word count item, in that
+    /// order ([[Specification#The status bar's counts]]). They belong
     /// to the open Markdown view, so a canvas tab and a base tab show
-    /// neither. An **empty** tab is not a blank status bar, though: with
+    /// none. The Properties item is there only for a note that has some. An **empty** tab is not a blank status bar, though: with
     /// one active Obsidian's reads `0 properties`, `0 words`,
     /// `0 characters` (see [[Specification#The empty tab]]), so the items
     /// stay and read as zero. The caret position is Scoria's own and sits
@@ -17195,8 +17398,8 @@ impl Workspace {
         current: Option<&str>,
         caret: &str,
         backlinks: usize,
-        words: usize,
-        chars: usize,
+        properties: usize,
+        counts: Counts,
     ) -> Vec<String> {
         let Some(path) = current else {
             return EMPTY_TAB_STATUS
@@ -17207,15 +17410,44 @@ impl Workspace {
         if matches!(FileKind::from_path(path), FileKind::Canvas | FileKind::Base) {
             return Vec::new();
         }
+        let properties = match properties {
+            0 => String::new(),
+            1 => "1 property  ·  ".to_string(),
+            n => format!("{} properties  ·  ", grouped(n)),
+        };
+        let Counts { words, chars } = counts;
         vec![format!(
-            "{caret}{backlinks} backlink{}  ·  {words} words, {chars} characters",
-            plural(backlinks)
+            "{caret}{} backlink{}  ·  {properties}{} word{}, {} character{}",
+            grouped(backlinks),
+            plural(backlinks),
+            grouped(words),
+            plural(words),
+            grouped(chars),
+            plural(chars),
         )]
     }
 
     /// The items [`Workspace::status_items`] gives the open leaf.
     pub fn status_bar_items(&self, cx: &App) -> Vec<String> {
-        let (caret, words, chars) = if self.mode.is_editing() {
+        let backlinks = self
+            .backlink_sections
+            .first()
+            .map(|section| section.backlinks())
+            .unwrap_or(0);
+        // A linked local graph's tab counts the note it is of.
+        if self.current.is_none() {
+            if let Some(path) = self.panes_file() {
+                let text = self
+                    .state
+                    .as_ref()
+                    .and_then(|s| s.texts().get(&path).cloned());
+                let (properties, counts) = text
+                    .map(|t| (property_count(&t), scoria_text::count::count_note(&t)))
+                    .unwrap_or_default();
+                return Self::status_items(Some(&path), "", backlinks, properties, counts);
+            }
+        }
+        let (caret, properties, counts) = if self.mode.is_editing() {
             let editor = self.editor.read(cx);
             let cursor = editor.cursor();
             let cursors = match editor.cursor_count() {
@@ -17238,18 +17470,34 @@ impl Workspace {
                     cursor.line + 1,
                     cursor.col + 1
                 ),
-                editor.stats.words,
-                editor.stats.chars,
+                editor.stats.properties,
+                // A selection is counted in the note's place, the primary
+                // one when there are several.
+                match editor.selected_text() {
+                    "" => Counts {
+                        words: editor.stats.words,
+                        chars: editor.stats.chars,
+                    },
+                    selected => scoria_text::count::count(selected),
+                },
             )
         } else {
-            (String::new(), self.words, self.chars)
+            (
+                String::new(),
+                self.properties,
+                Counts {
+                    words: self.words,
+                    chars: self.chars,
+                },
+            )
         };
-        let backlinks = self
-            .backlink_sections
-            .first()
-            .map(|section| section.count)
-            .unwrap_or(0);
-        Self::status_items(self.current.as_deref(), &caret, backlinks, words, chars)
+        Self::status_items(
+            self.current.as_deref(),
+            &caret,
+            backlinks,
+            properties,
+            counts,
+        )
     }
 
     /// The same items as one string, for the socket's state dump: the
@@ -17501,13 +17749,9 @@ impl Workspace {
                 ),
             );
         let query = self.backlink_filter.read(cx).text().to_string();
-        let filter = show_search.then(|| {
-            div()
-                .flex_shrink_0()
-                .px_2()
-                .pb_2()
-                .child(self.backlink_filter.clone())
-        });
+        // The same field as the Tags and Outline panes: a bare input here
+        // was laid out at its padding's width once a match card was open.
+        let filter = show_search.then(|| self.render_pane_filter(RightTab::Backlinks, theme, cx));
         let body = self.render_sections(RightTab::Backlinks, &query, theme, cx);
         div()
             .flex()
@@ -18306,8 +18550,9 @@ impl Workspace {
                         ))
                         .into_any_element()
                 };
+                // A canvas among the linked mentions carries no count.
                 let flair: Option<SharedString> =
-                    (!flat).then(|| group.matches.len().to_string().into());
+                    (!flat && group.canvas.is_none()).then(|| group.count().to_string().into());
                 let subtext: Option<SharedString> = group.subtext.clone().map(Into::into);
                 let unresolved = flat && !resolved;
                 // A Links row previews its link as the note would, subpath
@@ -19527,6 +19772,10 @@ impl Workspace {
     /// filter when shown, then the headings as a structural tree with the
     /// one holding the cursor marked, or "No headings found.".
     fn render_outline_pane(&mut self, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
+        // A drag that ended anywhere leaves no bar behind.
+        if !cx.has_active_drag() {
+            self.outline_state.drop = None;
+        }
         // The mark follows the cursor and the reading view; a mode or note
         // switch lands here before anything else can notice it.
         let current = self.current.clone().unwrap_or_default();
@@ -19626,6 +19875,16 @@ impl Workspace {
                 .pb(px(32.));
             for row in rows {
                 let offset = row.offset;
+                let (row_ix, parent, folded) = (row.ix, row.has_children, row.collapsed);
+                let drop_here = self
+                    .outline_state
+                    .drop
+                    .filter(|(over, _)| *over == row_ix)
+                    .map(|(_, zone)| zone);
+                let drag = OutlineDrag {
+                    ix: row_ix,
+                    title: row.text.clone().into(),
+                };
                 let fold = row.has_children.then(|| {
                     let ix = row.ix;
                     let on_fold: FoldAction =
@@ -19678,6 +19937,59 @@ impl Workspace {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.reveal_heading(offset, window, cx)
                     }))
+                    // A heading dragged onto another moves its section there
+                    // (Obsidian's Outline, probed 2026-12-07).
+                    .relative()
+                    .on_drag(drag, |drag, grab, _, cx| {
+                        cx.new(|_| crate::bookmarks::Ghost(drag.title.clone(), grab))
+                    })
+                    .on_drag_move(cx.listener(
+                        move |this, event: &DragMoveEvent<OutlineDrag>, _, cx| {
+                            if !event.bounds.contains(&event.event.position) {
+                                return;
+                            }
+                            let from = event.drag(cx).ix;
+                            let y = f32::from(event.event.position.y - event.bounds.top());
+                            let height = f32::from(event.bounds.size.height);
+                            let zone = panes::heading_drop_zone(y, height, parent, folded);
+                            // A place that moves nothing is not offered.
+                            let next = panes::moved_order(&this.outline, from, row_ix, zone)
+                                .filter(|order| order.iter().enumerate().any(|(at, ix)| at != *ix))
+                                .map(|_| (row_ix, zone));
+                            if this.outline_state.drop != next {
+                                this.outline_state.drop = next;
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    .on_drop(cx.listener(move |this, drag: &OutlineDrag, window, cx| {
+                        let zone = this
+                            .outline_state
+                            .drop
+                            .take()
+                            .filter(|(over, _)| *over == row_ix)
+                            .map(|(_, zone)| zone);
+                        if let Some(zone) = zone {
+                            this.move_outline_heading(drag.ix, row_ix, zone, window, cx);
+                        }
+                        cx.notify();
+                    }))
+                    .when_some(drop_here, |row, zone| {
+                        // `drop-indicator`: the accent bar on the edge the
+                        // section lands at.
+                        let bar = div()
+                            .absolute()
+                            .left(px(0.))
+                            .right(px(0.))
+                            .h(px(4.))
+                            .bg(theme.tokens.interactive_accent)
+                            .rounded(px(2.));
+                        row.child(if zone == panes::HeadingDrop::Before {
+                            bar.top(px(-3.))
+                        } else {
+                            bar.bottom(px(-3.))
+                        })
+                    })
                     .map(|row| crate::hover_preview::hover_row(row, preview)),
                 );
             }
@@ -20068,10 +20380,11 @@ fn section_rows_json(
                 "kind": "file",
                 "label": group.label,
                 "path": group.path,
+                "canvas": group.canvas,
                 "link": group.link,
                 "subtext": group.subtext,
                 "icon": group.icon,
-                "count": group.matches.len(),
+                "count": group.count(),
                 "collapsed": !group.matches.is_empty()
                     && group_folded(&section.group_key(group)),
             }));
@@ -21015,6 +21328,47 @@ fn leaf_view_type(path: &str) -> &'static str {
 /// and three buttons in that order with no Cancel. The probe read the
 /// second line as "This will affect 1 link in 1 file.", so Obsidian
 /// pluralises rather than writing "link(s)".
+/// A daily note's template, expanded for the note named `title`. Its
+/// `{{date}}` and `{{time}}` are the defaults whatever the Templates plugin's
+/// `dateFormat` and `timeFormat` say: those are Insert template's alone
+/// ([[Specification#A daily note's template takes the default formats]]).
+fn expand_daily_template(text: &str, title: &str, at: templates::Stamp) -> String {
+    templates::expand(
+        text,
+        &templates::Context {
+            at,
+            date_format: templates::DEFAULT_DATE_FORMAT,
+            time_format: templates::DEFAULT_TIME_FORMAT,
+            title,
+        },
+    )
+}
+
+/// Insert template's rows for the template folder `folder` (no slashes at
+/// either end) over the vault's `notes`: each note under it as `(label,
+/// path)`, the label its path under the folder without the extension
+/// (`Sub/Inner T`), in the label's order ignoring case
+/// ([[Specification#Insert template names a template by its path under the folder]]).
+fn template_rows<'a>(folder: &str, notes: impl Iterator<Item = &'a str>) -> Vec<(String, String)> {
+    if folder.is_empty() {
+        return Vec::new();
+    }
+    let prefix = format!("{folder}/");
+    let mut rows: Vec<(String, String)> = notes
+        .filter_map(|path| {
+            let under = path.strip_prefix(&prefix)?;
+            let label = under.strip_suffix(".md").unwrap_or(under);
+            Some((label.to_string(), path.to_string()))
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        a.0.to_lowercase()
+            .cmp(&b.0.to_lowercase())
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    rows
+}
+
 fn update_links_prompt(files: usize, links: usize) -> PromptSpec {
     PromptSpec {
         title: "Update links".into(),
@@ -22155,6 +22509,19 @@ mod tests {
         assert_eq!(section.count, 2);
     }
 
+    #[test]
+    fn the_changed_span_is_the_lines_a_move_touches() {
+        let old = "# A\na\n\n# B\nb\n\n# C\nc\n";
+        let new = "# A\na\n\n# C\nc\n\n# B\nb\n\n";
+        let (start, old_end, new_end) = changed_span(old, new);
+        let mut patched = old.to_string();
+        patched.replace_range(start..old_end, &new[start..new_end]);
+        assert_eq!(patched, new);
+        assert!(start >= "# A\na\n\n# ".len());
+        assert_eq!(changed_span("é", "è"), (0, 2, 2));
+        assert_eq!(changed_span("same", "same"), (4, 4, 4));
+    }
+
     /// The Linked mentions match for a property link is named by its
     /// property; a body link shows its line with the link itself marked,
     /// and the matches are grouped by the note they are in.
@@ -22181,11 +22548,11 @@ mod tests {
             shown,
             vec![
                 ("B.md", "related", vec![]),
-                ("B.md", "[[A]] and [[A#A|the a]] and `[[A]]`", vec!["[[A]]"]),
+                // Two links on one line: one row, both marked.
                 (
                     "B.md",
                     "[[A]] and [[A#A|the a]] and `[[A]]`",
-                    vec!["[[A#A|the a]]"]
+                    vec!["[[A]]", "[[A#A|the a]]"]
                 ),
                 ("Sub/S.md", "[A](../A.md) [[B]]", vec!["[A](../A.md)"]),
             ]
@@ -22876,15 +23243,46 @@ mod tests {
     #[test]
     fn an_empty_tabs_status_bar_reads_zero_rather_than_nothing() {
         assert_eq!(
-            Workspace::status_items(None, "", 0, 0, 0),
+            Workspace::status_items(None, "", 0, 0, Counts::default()),
             ["0 properties", "0 words", "0 characters"]
         );
-        assert!(Workspace::status_items(Some("Board.canvas"), "", 0, 0, 0).is_empty());
-        assert!(Workspace::status_items(Some("Table.base"), "", 0, 0, 0).is_empty());
+        let none = Counts::default();
+        assert!(Workspace::status_items(Some("Board.canvas"), "", 0, 0, none).is_empty());
+        assert!(Workspace::status_items(Some("Table.base"), "", 0, 0, none).is_empty());
+        let counts = Counts {
+            words: 12,
+            chars: 60,
+        };
         assert_eq!(
-            Workspace::status_items(Some("Note.md"), "Ln 1, Col 1  ·  ", 1, 12, 60),
+            Workspace::status_items(Some("Note.md"), "Ln 1, Col 1  ·  ", 1, 0, counts),
             ["Ln 1, Col 1  ·  1 backlink  ·  12 words, 60 characters"]
         );
+    }
+
+    /// Obsidian's bar names the properties of a note that has some, says
+    /// "1 word" and "1 character", and groups a long count in threes
+    /// (`431 words`, `3,241 characters` on the gate's `Data Architecture`).
+    #[test]
+    fn the_status_bar_names_properties_and_writes_counts_as_obsidian_does() {
+        let item = |properties, words, chars| {
+            Workspace::status_items(Some("Note.md"), "", 14, properties, Counts { words, chars })
+                .remove(0)
+        };
+        assert_eq!(
+            item(2, 431, 3241),
+            "14 backlinks  ·  2 properties  ·  431 words, 3,241 characters"
+        );
+        assert_eq!(
+            item(1, 1, 1),
+            "14 backlinks  ·  1 property  ·  1 word, 1 character"
+        );
+        assert_eq!(item(0, 0, 0), "14 backlinks  ·  0 words, 0 characters");
+        assert_eq!(
+            property_count("---\na:\n  b: 1\n  c: 2\nd: [1, 2]\n---\nbody\n"),
+            2
+        );
+        assert_eq!(property_count("---\n---\nbody\n"), 0);
+        assert_eq!(property_count("body\n"), 0);
     }
 
     /// The empty tab's header carries the two navigation buttons and no
@@ -22930,8 +23328,8 @@ mod tests {
                 MainView::Empty
             );
             assert_eq!(
-                Workspace::status_items(closed.path.as_deref(), "", 0, 0, 0),
-                Workspace::status_items(fresh.path.as_deref(), "", 0, 0, 0)
+                Workspace::status_items(closed.path.as_deref(), "", 0, 0, Counts::default()),
+                Workspace::status_items(fresh.path.as_deref(), "", 0, 0, Counts::default())
             );
             assert!(!header_shows_mode_switch(&closed.path, closed.mode));
         }
@@ -23525,8 +23923,10 @@ mod tests {
         );
     }
 
-    /// A config file the vault does not have yet is created, and only with
-    /// what changed.
+    /// A config file the vault does not have yet is created. The quick
+    /// switcher's is written whole, as Obsidian writes it at the first
+    /// change: a file with one key would read there as the others off
+    /// (Parity gate day 7, D57).
     #[test]
     fn a_setting_change_creates_a_missing_config_file() {
         let (dir, state) = vault();
@@ -23536,7 +23936,10 @@ mod tests {
             .apply_setting(&SettingChange::Switcher(switcher))
             .unwrap();
         let text = fs::read_to_string(dir.path().join(".obsidian/switcher.json")).unwrap();
-        assert_eq!(text, "{\n  \"showAttachments\": false\n}");
+        assert_eq!(
+            text,
+            "{\n  \"showExistingOnly\": false,\n  \"showAttachments\": false,\n  \"showAllFileTypes\": false\n}"
+        );
     }
 
     #[test]
@@ -23648,6 +24051,59 @@ mod tests {
                 .is_some(),
             "bases:new-file is not one of Obsidian's own command ids"
         );
+    }
+
+    /// The `gate-day4` probe's `s02`, with `dateFormat` `DD-MM-YYYY` and
+    /// `timeFormat` `HH:mm:ss` in `templates.json`: a daily note took
+    /// neither.
+    #[test]
+    fn a_daily_note_expands_its_template_with_the_default_formats() {
+        let at = scoria_templates::Stamp {
+            year: 2026,
+            month: 12,
+            day: 10,
+            hour: 21,
+            minute: 12,
+            second: 17,
+        };
+        assert_eq!(
+            expand_daily_template(
+                "d={{date}} t={{time}} title={{title}} d2={{date:YYYY}} t2={{time:HH}}\n",
+                "2026.12.10",
+                at
+            ),
+            "d=2026-12-10 t=21:12 title=2026.12.10 d2=2026 t2=21\n"
+        );
+    }
+
+    /// The probe's `s04`: the rows of a template folder with sub-folders.
+    #[test]
+    fn insert_template_lists_paths_under_the_folder_ignoring_case() {
+        let notes = [
+            "Plain.md",
+            "Templates/Zed.md",
+            "Templates/Daily T.md",
+            "Templates/Sub/Inner T.md",
+            "Templates/alpha top.md",
+            "Templates/Sub/Deep/Deep T.md",
+            "Templates/Aaa/B.md",
+            "Templates2/Other.md",
+        ];
+        let rows = template_rows("Templates", notes.into_iter());
+        let labels: Vec<&str> = rows.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(
+            labels,
+            [
+                "Aaa/B",
+                "alpha top",
+                "Daily T",
+                "Sub/Deep/Deep T",
+                "Sub/Inner T",
+                "Zed"
+            ]
+        );
+        assert_eq!(rows[4].1, "Templates/Sub/Inner T.md");
+        assert!(template_rows("", notes.into_iter()).is_empty());
     }
 
     /// Creating a daily note: the bytes on disk are the template expanded,

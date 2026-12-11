@@ -1,0 +1,1368 @@
+{
+ "startedAt": "2026-12-11T17:11:17.603Z",
+ "steps": {
+  "s00 context": {
+   "title": "Graph of Infrastructure - vault7 - Obsidian 1.15.1",
+   "settingsTitle": "Graph of Infrastructure - vault7 - Obsidian 1.15.1",
+   "popout": false,
+   "nav": [],
+   "settingTabs": [
+    "about",
+    "appearance",
+    "interface",
+    "editor",
+    "file",
+    "hotkeys",
+    "keychain",
+    "plugins",
+    "community-plugins"
+   ],
+   "pluginTabs": [
+    "switcher",
+    "sync",
+    "backlink",
+    "canvas",
+    "page-preview",
+    "daily-notes",
+    "templates",
+    "note-composer",
+    "command-palette",
+    "file-recovery"
+   ]
+  },
+  "s10 quick switcher": {
+   "asLeft": {
+    "file": "{\n  \"showExistingOnly\": false\n}",
+    "options": {
+     "showExistingOnly": false
+    },
+    "rows": [
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show existing only",
+      "desc": "Only show results from existing files. Links to files that are not yet created will be hidden.",
+      "shown": true,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show attachments",
+      "desc": "Show attachment files like images, videos, and PDFs.",
+      "shown": true,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show all file types",
+      "desc": "Show all files including ones that Obsidian can't open. The file will be opened with the default app for that file type.",
+      "shown": false,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     }
+    ]
+   },
+   "attachmentsOn": {
+    "file": "{\n  \"showExistingOnly\": false,\n  \"showAttachments\": true\n}",
+    "options": {
+     "showExistingOnly": false,
+     "showAttachments": true
+    },
+    "rows": [
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show existing only",
+      "desc": "Only show results from existing files. Links to files that are not yet created will be hidden.",
+      "shown": true,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show attachments",
+      "desc": "Show attachment files like images, videos, and PDFs.",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show all file types",
+      "desc": "Show all files including ones that Obsidian can't open. The file will be opened with the default app for that file type.",
+      "shown": false,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     }
+    ]
+   },
+   "attachmentsOff": {
+    "file": "{\n  \"showExistingOnly\": false,\n  \"showAttachments\": false\n}",
+    "options": {
+     "showExistingOnly": false,
+     "showAttachments": false
+    },
+    "rows": [
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show existing only",
+      "desc": "Only show results from existing files. Links to files that are not yet created will be hidden.",
+      "shown": true,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show attachments",
+      "desc": "Show attachment files like images, videos, and PDFs.",
+      "shown": true,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Show all file types",
+      "desc": "Show all files including ones that Obsidian can't open. The file will be opened with the default app for that file type.",
+      "shown": false,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     }
+    ]
+   },
+   "noFile": {
+    "showExistingOnly": false,
+    "showAttachments": true,
+    "showAllFileTypes": false
+   },
+   "noFileRows": [
+    {
+     "cls": "setting-item mod-toggle",
+     "name": "Show existing only",
+     "desc": "Only show results from existing files. Links to files that are not yet created will be hidden.",
+     "shown": true,
+     "toggle": false,
+     "buttons": [],
+     "control": ""
+    },
+    {
+     "cls": "setting-item mod-toggle",
+     "name": "Show attachments",
+     "desc": "Show attachment files like images, videos, and PDFs.",
+     "shown": true,
+     "toggle": true,
+     "buttons": [],
+     "control": ""
+    },
+    {
+     "cls": "setting-item mod-toggle",
+     "name": "Show all file types",
+     "desc": "Show all files including ones that Obsidian can't open. The file will be opened with the default app for that file type.",
+     "shown": false,
+     "toggle": false,
+     "buttons": [],
+     "control": ""
+    }
+   ],
+   "noFileFile": null,
+   "noFileFirstClick": {
+    "file": "{\n  \"showExistingOnly\": true,\n  \"showAttachments\": true,\n  \"showAllFileTypes\": false\n}",
+    "options": {
+     "showExistingOnly": true,
+     "showAttachments": true,
+     "showAllFileTypes": false
+    }
+   }
+  },
+  "s20 daily notes": {
+   "asLeft": {
+    "file": "{\n  \"format\": \"YYYY.MM.DD\",\n  \"folder\": \"Daily\",\n  \"template\": \"Templates/Day 4 Template.md\"\n}",
+    "rows": [
+     {
+      "cls": "setting-item",
+      "name": "Date format",
+      "desc": "Choose how daily note are named in your vault.",
+      "shown": true,
+      "select": {
+       "value": "YYYY.MM.DD",
+       "options": [
+        [
+         "YYYY-MM-DD",
+         "2026-12-11"
+        ],
+        [
+         "YYYY.MM.DD",
+         "2026.12.11"
+        ],
+        [
+         "YYYY/MM/DD",
+         "2026/12/11"
+        ],
+        [
+         "YYYY/MM/YYYY-MM-DD",
+         "2026/12/2026-12-11"
+        ],
+        [
+         "custom",
+         "Custom"
+        ]
+       ]
+      },
+      "buttons": [],
+      "control": "2026-12-112026.12.112026/12/112026/12/2026-12-11Custom2026.12.11"
+     },
+     {
+      "cls": "setting-item",
+      "name": "Custom format",
+      "desc": "For more syntax, refer to format referenceYour current syntax looks like this: 2026.12.11",
+      "shown": true,
+      "input": {
+       "type": "text",
+       "value": "YYYY.MM.DD",
+       "placeholder": "YYYY-MM-DD"
+      },
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item",
+      "name": "New file location",
+      "desc": "New daily notes will be placed here.",
+      "shown": true,
+      "input": {
+       "type": "text",
+       "value": "Daily",
+       "placeholder": "Example: folder 1/folder 2"
+      },
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item",
+      "name": "Template file location",
+      "desc": "Choose the file to use as a template.",
+      "shown": true,
+      "buttons": [],
+      "control": "Templates/Day 4 Template"
+     }
+    ]
+   },
+   "each": {
+    "YYYY-MM-DD": {
+     "file": "{\n  \"format\": \"YYYY-MM-DD\",\n  \"folder\": \"Daily\",\n  \"template\": \"Templates/Day 4 Template.md\"\n}",
+     "rows": [
+      {
+       "name": "Date format",
+       "shown": true,
+       "select": "YYYY-MM-DD"
+      },
+      {
+       "name": "Custom format",
+       "shown": false,
+       "input": "YYYY.MM.DD"
+      },
+      {
+       "name": "New file location",
+       "shown": true,
+       "input": "Daily"
+      },
+      {
+       "name": "Template file location",
+       "shown": true
+      }
+     ]
+    },
+    "YYYY.MM.DD": {
+     "file": "{\n  \"format\": \"YYYY.MM.DD\",\n  \"folder\": \"Daily\",\n  \"template\": \"Templates/Day 4 Template.md\"\n}",
+     "rows": [
+      {
+       "name": "Date format",
+       "shown": true,
+       "select": "YYYY.MM.DD"
+      },
+      {
+       "name": "Custom format",
+       "shown": false,
+       "input": "YYYY.MM.DD"
+      },
+      {
+       "name": "New file location",
+       "shown": true,
+       "input": "Daily"
+      },
+      {
+       "name": "Template file location",
+       "shown": true
+      }
+     ]
+    },
+    "YYYY/MM/DD": {
+     "file": "{\n  \"format\": \"YYYY/MM/DD\",\n  \"folder\": \"Daily\",\n  \"template\": \"Templates/Day 4 Template.md\"\n}",
+     "rows": [
+      {
+       "name": "Date format",
+       "shown": true,
+       "select": "YYYY/MM/DD"
+      },
+      {
+       "name": "Custom format",
+       "shown": false,
+       "input": "YYYY.MM.DD"
+      },
+      {
+       "name": "New file location",
+       "shown": true,
+       "input": "Daily"
+      },
+      {
+       "name": "Template file location",
+       "shown": true
+      }
+     ]
+    },
+    "YYYY/MM/YYYY-MM-DD": {
+     "file": "{\n  \"format\": \"YYYY/MM/YYYY-MM-DD\",\n  \"folder\": \"Daily\",\n  \"template\": \"Templates/Day 4 Template.md\"\n}",
+     "rows": [
+      {
+       "name": "Date format",
+       "shown": true,
+       "select": "YYYY/MM/YYYY-MM-DD"
+      },
+      {
+       "name": "Custom format",
+       "shown": false,
+       "input": "YYYY.MM.DD"
+      },
+      {
+       "name": "New file location",
+       "shown": true,
+       "input": "Daily"
+      },
+      {
+       "name": "Template file location",
+       "shown": true
+      }
+     ]
+    },
+    "custom": {
+     "file": "{\n  \"format\": \"YYYY/MM/YYYY-MM-DD\",\n  \"folder\": \"Daily\",\n  \"template\": \"Templates/Day 4 Template.md\"\n}",
+     "rows": [
+      {
+       "name": "Date format",
+       "shown": true,
+       "select": "custom"
+      },
+      {
+       "name": "Custom format",
+       "shown": true,
+       "input": "YYYY.MM.DD"
+      },
+      {
+       "name": "New file location",
+       "shown": true,
+       "input": "Daily"
+      },
+      {
+       "name": "Template file location",
+       "shown": true
+      }
+     ]
+    },
+    "YYYY.MM.DD (again)": {
+     "file": "{\n  \"format\": \"YYYY.MM.DD\",\n  \"folder\": \"Daily\",\n  \"template\": \"Templates/Day 4 Template.md\"\n}",
+     "rows": [
+      {
+       "name": "Date format",
+       "shown": true,
+       "select": "YYYY.MM.DD"
+      },
+      {
+       "name": "Custom format",
+       "shown": false,
+       "input": "YYYY.MM.DD"
+      },
+      {
+       "name": "New file location",
+       "shown": true,
+       "input": "Daily"
+      },
+      {
+       "name": "Template file location",
+       "shown": true
+      }
+     ]
+    }
+   }
+  },
+  "s30 canvas": {
+   "rows": [
+    {
+     "cls": "setting-item",
+     "name": "Default location for new canvas files",
+     "desc": "",
+     "shown": true,
+     "select": {
+      "value": "current",
+      "options": [
+       [
+        "root",
+        "Vault folder"
+       ],
+       [
+        "current",
+        "Same folder as current file"
+       ],
+       [
+        "folder",
+        "In the folder specified below"
+       ]
+      ]
+     },
+     "buttons": [],
+     "control": "Vault folderSame folder as current fileIn the folder specified belowSame folder as current file"
+    },
+    {
+     "cls": "setting-item",
+     "name": "Folder to create new canvas files in",
+     "desc": "Newly created canvas files will appear under this folder.",
+     "shown": false,
+     "input": {
+      "type": "text",
+      "value": "",
+      "placeholder": "Example: folder 1/folder 2"
+     },
+     "buttons": [],
+     "control": ""
+    },
+    {
+     "cls": "setting-item",
+     "name": "Default mouse wheel behavior",
+     "desc": "",
+     "shown": true,
+     "select": {
+      "value": "zoom",
+      "options": [
+       [
+        "pan",
+        "Pan"
+       ],
+       [
+        "zoom",
+        "Zoom"
+       ]
+      ]
+     },
+     "buttons": [],
+     "control": "PanZoomZoom"
+    },
+    {
+     "cls": "setting-item",
+     "name": "Default Ctrl + Drag behavior",
+     "desc": "",
+     "shown": true,
+     "select": {
+      "value": "card",
+      "options": [
+       [
+        "menu",
+        "Show menu"
+       ],
+       [
+        "card",
+        "Add card"
+       ],
+       [
+        "note",
+        "Add note from vault"
+       ],
+       [
+        "media",
+        "Add media from vault"
+       ],
+       [
+        "webpage",
+        "Add web page"
+       ],
+       [
+        "group",
+        "Create group"
+       ]
+      ]
+     },
+     "buttons": [],
+     "control": "Show menuAdd cardAdd note from vaultAdd media from vaultAdd web pageCreate groupAdd card"
+    },
+    {
+     "cls": "setting-item",
+     "name": "Show card names",
+     "desc": "",
+     "shown": true,
+     "select": {
+      "value": "never",
+      "options": [
+       [
+        "always",
+        "Always"
+       ],
+       [
+        "hover",
+        "On hover"
+       ],
+       [
+        "never",
+        "Never"
+       ]
+      ]
+     },
+     "buttons": [],
+     "control": "AlwaysOn hoverNeverNever"
+    },
+    {
+     "cls": "setting-item mod-toggle",
+     "name": "Snap to grid",
+     "desc": "Snap cards to the background grid when moving and resizing.",
+     "shown": true,
+     "toggle": false,
+     "buttons": [],
+     "control": ""
+    },
+    {
+     "cls": "setting-item mod-toggle",
+     "name": "Snap to objects",
+     "desc": "Snap cards to nearby objects when moving and resizing.",
+     "shown": true,
+     "toggle": true,
+     "buttons": [],
+     "control": ""
+    },
+    {
+     "cls": "setting-item",
+     "name": "Zoom threshold for hiding card content",
+     "desc": "Lower values will increase performance but hide card content sooner when zooming out.",
+     "shown": true,
+     "slider": {
+      "value": "0",
+      "min": "-0.7",
+      "max": "2.3999999999999995",
+      "step": "0.01"
+     },
+     "buttons": [],
+     "control": "100%"
+    }
+   ],
+   "threshold": {
+    "html": "<div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-info\"><div class=\"setting-item-name\">Zoom threshold for hiding card content</div><div class=\"setting-item-description\">Lower values will increase performance but hide card content sooner when zooming out.</div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Restore default\" aria-disabled=\"true\"><svg class=\"svg-icon lucide-rotate-ccw\"/></div><span class=\"slider-value\">100%</span><input class=\"slider\" type=\"range\" data-ignore-swipe=\"true\" min=\"-0.7\" max=\"2.3999999999999995\" step=\"0.01\" style=\"--slider-fill-ratio: 0.22580645161290325;\"></div></div>",
+    "aria": [
+     "Restore default"
+    ]
+   },
+   "file": "{\n  \"snapToObjects\": true,\n  \"snapToGrid\": false,\n  \"defaultWheelBehavior\": \"zoom\",\n  \"defaultModDragBehavior\": \"card\",\n  \"cardLabelVisibility\": \"never\",\n  \"newFileLocation\": \"current\"\n}"
+  },
+  "s40 backlinks of Infrastructure": {
+   "resolved": [
+    [
+     "PLMCRZY.md",
+     1
+    ],
+    [
+     "Tech Stack.md",
+     1
+    ],
+    [
+     "Web Application.md",
+     1
+    ],
+    [
+     "Data Pipeline Mindmap.canvas",
+     1
+    ]
+   ],
+   "back": [
+    [
+     "PLMCRZY.md",
+     1
+    ],
+    [
+     "Tech Stack.md",
+     1
+    ],
+    [
+     "Web Application.md",
+     1
+    ],
+    [
+     "Data Pipeline Mindmap.canvas",
+     1
+    ]
+   ],
+   "statusBar": [
+    [
+     "status-bar-item plugin-backlink mod-clickable",
+     "4 backlinks"
+    ],
+    [
+     "status-bar-item plugin-properties mod-clickable",
+     "0 properties"
+    ],
+    [
+     "status-bar-item plugin-editor-status mod-clickable",
+     ""
+    ],
+    [
+     "status-bar-item plugin-word-count",
+     "299 words2,707 characters"
+    ],
+    [
+     "status-bar-item plugin-sync",
+     ""
+    ]
+   ]
+  },
+  "s50 hotkeys and page preview": {
+   "hotkeys": {
+    "search": "Filter...",
+    "chips": [],
+    "head": "<div class=\"setting-group mod-list mod-hotkeys\"><div class=\"setting-group-search\" tabindex=\"-1\"><div class=\"search-input-container mod-hotkey\"><input enterkeyhint=\"search\" type=\"search\" spellcheck=\"false\" placeholder=\"Filter...\"><div class=\"search-input-clear-button\"></div><div class=\"input-right-decorator clickable-icon\"><svg class=\"svg-icon lucide-keyboard\"/></div></div><div class=\"setting-group-search-control\"><div class=\"setting-group-filters\"><div class=\"setting-group-filter mod-error\" tabindex=\"0\" style=\"display: none;\"><span>Conflicts</span><span class=\"setting-group-filter-badge\">0</span></div><div class=\"setting-group-filter is-active\" tabindex=\"0\">All</div><div class=\"setting-group-filter\" tabindex=\"0\">Assigned</div><div class=\"setting-group-filter\" tabindex=\"0\">Assigned by me</div><div class=\"setting-group-filter\" tabindex=\"0\">Unassigned</div></div></div></div><div class=\"setting-items\"><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-info\"><div class=\"setting-item-name\">Add alias</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"setting-command-hotkeys\"><span class=\"setting-hotkey mod-empty\">Blank</span></div><span class=\"clickable-icon setting-add-hotkey-button\" aria-label=\"Customize this command\"><svg class=\"svg-icon lucide-plus-circle\"/></span></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-info\"><div class=\"setting-item-name\">Add cursor above</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"setting-command-hotkeys\"><span class=\"setting-hotkey mod-empty\">Blank</span></div><span class=\"clickable-icon setting-add-hotkey-button\" aria-label=\"Customize this command\"><svg class=\"svg-icon lucide-plus-circle\"/></span></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-info\"><div class=\"setting-item-name\">Add cursor below</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"setting-command-hotkeys\"><span class=\"setting-hotkey mod-empty\">Blank</span></div><span class=\"clickable-icon setting-add-hotkey-button\" aria-label=\"Customize this command\"><svg class=\"svg-icon lucide-plus-circle\"/></span></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-info\"><div class=\"setting-item-name\">Add embed</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"setting-command-hotke"
+   },
+   "pagePreview": {
+    "rows": [
+     {
+      "cls": "setting-item setting-item-heading",
+      "name": "Require Ctrl to trigger page preview on hover",
+      "shown": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Search, Backlinks, and Outgoing links",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Reading view",
+      "desc": "",
+      "shown": true,
+      "toggle": false,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Editing view",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Tab header",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Files",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Properties view",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Bookmarks",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Outline",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Bases",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     },
+     {
+      "cls": "setting-item mod-toggle",
+      "name": "Graph view",
+      "desc": "",
+      "shown": true,
+      "toggle": true,
+      "buttons": [],
+      "control": ""
+     }
+    ],
+    "filter": "Filter...",
+    "head": "<div class=\"setting-group mod-list mod-no-icon\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Require Ctrl to trigger page preview on hover</div><div class=\"setting-item-control\"></div></div><div class=\"setting-group-search\" tabindex=\"-1\"><div class=\"search-input-container\"><input enterkeyhint=\"search\" type=\"search\" spellcheck=\"false\" placeholder=\"Filter...\"><div class=\"search-input-clear-button\"></div></div></div><div class=\"setting-items\"><div class=\"setting-item mod-toggle\" tabindex=\"-1\"><div class=\"setting-item-icon\"></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Search, Backlinks, and Outgoing links</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label></div></div><div class=\"setting-item mod-toggle\" tabindex=\"-1\"><div class=\"setting-item-icon\"></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Reading view</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><label class=\"checkbox-container\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label></div></div><div class=\"setting-item mod-toggle\" tabindex=\"-1\"><div class=\"setting-item-icon\"></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Editing view</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><label class=\"checkbox-"
+   },
+   "commandPalette": "<div class=\"setting-group mod-list\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Pinned commands</div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Add a command...\"><svg class=\"svg-icon lucide-plus\"/></div></div></div><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg class=\"svg-icon question-mark-glyph\"/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Toggle right sidebar</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg class=\"svg-icon lucide-x\"/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg class=\"svg-icon lucide-menu\"/></div></div></div></div></div>"
+  },
+  "s11 quick switcher: when Show all file types is listed": {
+   "showUnsupportedFiles true": [
+    [
+     "Show existing only",
+     true,
+     true
+    ],
+    [
+     "Show attachments",
+     true,
+     true
+    ],
+    [
+     "Show all file types",
+     true,
+     false
+    ]
+   ],
+   "showUnsupportedFiles false": [
+    [
+     "Show existing only",
+     true,
+     true
+    ],
+    [
+     "Show attachments",
+     true,
+     true
+    ],
+    [
+     "Show all file types",
+     false,
+     false
+    ]
+   ]
+  },
+  "s21 daily notes: Custom format on opening the tab": {
+   "preset YYYY-MM-DD": {
+    "options": {
+     "format": "YYYY-MM-DD"
+    },
+    "rows": [
+     [
+      "Date format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ],
+    "reopened": [
+     [
+      "Date format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ]
+   },
+   "preset YYYY/MM/DD": {
+    "options": {
+     "format": "YYYY/MM/DD"
+    },
+    "rows": [
+     [
+      "Date format",
+      true,
+      "YYYY/MM/DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY/MM/DD"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ],
+    "reopened": [
+     [
+      "Date format",
+      true,
+      "YYYY/MM/DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY/MM/DD"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ]
+   },
+   "no format key": {
+    "options": {
+     "folder": "Daily"
+    },
+    "rows": [
+     [
+      "Date format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "New file location",
+      true,
+      "Daily"
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ],
+    "reopened": [
+     [
+      "Date format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "New file location",
+      true,
+      "Daily"
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ]
+   },
+   "a custom format": {
+    "options": {
+     "format": "YYYY-MM-DD dddd"
+    },
+    "rows": [
+     [
+      "Date format",
+      true,
+      "custom"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD dddd"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ],
+    "reopened": [
+     [
+      "Date format",
+      true,
+      "custom"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD dddd"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ]
+   },
+   "empty format": {
+    "options": {
+     "format": ""
+    },
+    "rows": [
+     [
+      "Date format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ],
+    "reopened": [
+     [
+      "Date format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "Custom format",
+      true,
+      "YYYY-MM-DD"
+     ],
+     [
+      "New file location",
+      true,
+      ""
+     ],
+     [
+      "Template file location",
+      true,
+      null
+     ]
+    ]
+   }
+  },
+  "s41 a canvas in the Backlinks pane and Outgoing links": {
+   "pane": {
+    "counts": [
+     "3",
+     "1",
+     "1",
+     "1",
+     "0"
+    ],
+    "files": [
+     {
+      "title": "Data Pipeline Mindmap.canvas",
+      "matches": 0
+     },
+     {
+      "title": "PLMCRZY",
+      "flair": "1",
+      "matches": 1
+     },
+     {
+      "title": "Tech Stack",
+      "flair": "1",
+      "matches": 1
+     },
+     {
+      "title": "Web Application",
+      "flair": "1",
+      "matches": 1
+     }
+    ]
+   },
+   "canvasLinks": {
+    "resolved": {
+     "PLMCRZY Mindmap.canvas": {},
+     "Data Pipeline Mindmap.canvas": {
+      "Tech Stack.md": 5,
+      "Infrastructure.md": 1
+     }
+    },
+    "unresolved": {
+     "PLMCRZY Mindmap.canvas": {},
+     "Data Pipeline Mindmap.canvas": {}
+    },
+    "cache": {
+     "PLMCRZY Mindmap.canvas": {},
+     "Data Pipeline Mindmap.canvas": {}
+    }
+   },
+   "canvasFiles": "left out: the vault's own canvases",
+   "onCanvas": {
+    "statusBar": [
+     [
+      "status-bar-item plugin-backlink mod-clickable",
+      "2 backlinks",
+      "flex"
+     ],
+     [
+      "status-bar-item plugin-properties mod-clickable",
+      "0 properties",
+      "none"
+     ],
+     [
+      "status-bar-item plugin-editor-status mod-clickable",
+      "",
+      "none"
+     ],
+     [
+      "status-bar-item plugin-word-count",
+      "0 words0 characters",
+      "none"
+     ],
+     [
+      "status-bar-item plugin-sync",
+      "",
+      "flex"
+     ]
+    ],
+    "outgoing": "Links\n0\nUnlinked mentions"
+   }
+  },
+  "s42 a canvas that links to a note five times, and an unresolved link in a card": {
+   "probeCanvas": {
+    "resolved": {
+     "Infrastructure.md": 1,
+     "Tech Stack.md": 2
+    },
+    "unresolved": {
+     "No Such Note D7": 1,
+     "Gone D7": 1
+    },
+    "tags": []
+   },
+   "Tech Stack.md": {
+    "back": [
+     [
+      "Legacy Projects.md",
+      1,
+      null
+     ],
+     [
+      "PLMCRZY.md",
+      1,
+      null
+     ],
+     [
+      "Data Pipeline Mindmap.canvas",
+      5,
+      [
+       {
+        "position": {
+         "start": {
+          "line": 0,
+          "col": 16,
+          "offset": 16
+         },
+         "end": {
+          "line": 0,
+          "col": 30,
+          "offset": 30
+         }
+        },
+        "link": "Tech Stack",
+        "original": "[[Tech Stack]]",
+        "displayText": "Tech Stack"
+       },
+       {
+        "position": {
+         "start": {
+          "line": 0,
+          "col": 35,
+          "offset": 35
+         },
+         "end": {
+          "line": 0,
+          "col": 69,
+          "offset": 69
+         }
+        },
+        "link": "Tech Stack#Databases",
+        "original": "[[Tech Stack#Databases|databases]]",
+        "displayText": "databases"
+       },
+       {
+        "position": {
+         "start": {
+          "line": 0,
+          "col": 18,
+          "offset": 18
+         },
+         "end": {
+          "line": 0,
+          "col": 32,
+          "offset": 32
+         }
+        },
+        "link": "Tech Stack",
+        "original": "[[Tech Stack]]",
+        "displayText": "Tech Stack"
+       },
+       {
+        "position": {
+         "start": {
+          "line": 0,
+          "col": 37,
+          "offset": 37
+         },
+         "end": {
+          "line": 0,
+          "col": 71,
+          "offset": 71
+         }
+        },
+        "link": "Tech Stack#Databases",
+        "original": "[[Tech Stack#Databases|databases]]",
+        "displayText": "databases"
+       },
+       {
+        "link": "Tech Stack.md",
+        "original": ""
+       }
+      ]
+     ],
+     [
+      "D7 probe.canvas",
+      2,
+      [
+       {
+        "position": {
+         "start": {
+          "line": 0,
+          "col": 24,
+          "offset": 24
+         },
+         "end": {
+          "line": 0,
+          "col": 39,
+          "offset": 39
+         }
+        },
+        "link": "Tech Stack",
+        "original": "![[Tech Stack]]",
+        "displayText": "Tech Stack"
+       },
+       {
+        "link": "Tech Stack.md#Databases",
+        "original": ""
+       }
+      ]
+     ]
+    ],
+    "sections": [
+     "Linked mentions2",
+     "Unlinked mentions4"
+    ],
+    "rows": [
+     {
+      "title": "D7 probe.canvas",
+      "matches": 1,
+      "collapsible": true,
+      "html": "<div class=\"tree-item search-result\"><div class=\"tree-item-self search-result-file-title is-clickable\" draggable=\"true\"><div class=\"tree-item-icon collapse-icon\" style=\"\"><svg class=\"svg-icon right-triangle\"/></div><div class=\"tree-item-inner\">D7 probe.canvas</div></div><div class=\"search-result-file-matches\" style=\"\"><div style=\"width: 1px; height: 0.1px; margin-bottom: 0px;\"></div><div class=\"search-result-file-match tappable\"><span>[[No Such Note D7]] and </span><span class=\"search-result-file-matched-text\">![[Tech Stack]]</span><span> and [md](Infrastructure.md) and #d7tag</span><div class=\"search-result-hover-button mod-top\" aria-label=\"Show more context\" data-tooltip-position=\"top\" style=\"display: none;\"><svg class=\"svg-icon lucide-chevron-up\"/></div><div class=\"search-result-hover-button mod-bottom\" aria-label=\"Show more context\" style=\"display: none;\"><svg class=\"svg-icon lucide-chevron-down\"/></div></div></div></div>"
+     },
+     {
+      "title": "Data Pipeline Mindmap.canvas",
+      "matches": 2,
+      "collapsible": true
+     },
+     {
+      "title": "PLMCRZY",
+      "flair": "1",
+      "matches": 1,
+      "collapsible": true
+     },
+     {
+      "title": "Legacy Projects",
+      "flair": "1",
+      "matches": 1,
+      "collapsible": true
+     },
+     {
+      "title": "d1_obsidian_quick_switcher_notes",
+      "flair": "3",
+      "matches": 3,
+      "collapsible": true
+     },
+     {
+      "title": "Web Application",
+      "flair": "1",
+      "matches": 1,
+      "collapsible": true
+     }
+    ],
+    "statusBar": "9 backlinks"
+   },
+   "Infrastructure.md": {
+    "back": [
+     [
+      "PLMCRZY.md",
+      1,
+      null
+     ],
+     [
+      "Tech Stack.md",
+      1,
+      null
+     ],
+     [
+      "Web Application.md",
+      1,
+      null
+     ],
+     [
+      "Data Pipeline Mindmap.canvas",
+      1,
+      [
+       {
+        "link": "Infrastructure.md",
+        "original": ""
+       }
+      ]
+     ],
+     [
+      "D7 probe.canvas",
+      1,
+      [
+       {
+        "position": {
+         "start": {
+          "line": 0,
+          "col": 44,
+          "offset": 44
+         },
+         "end": {
+          "line": 0,
+          "col": 67,
+          "offset": 67
+         }
+        },
+        "link": "Infrastructure.md",
+        "original": "[md](Infrastructure.md)",
+        "displayText": "md"
+       }
+      ]
+     ]
+    ],
+    "sections": [
+     "Linked mentions3",
+     "Unlinked mentions0"
+    ],
+    "rows": [
+     {
+      "title": "D7 probe.canvas",
+      "matches": 1,
+      "collapsible": true,
+      "html": "<div class=\"tree-item search-result\"><div class=\"tree-item-self search-result-file-title is-clickable\" draggable=\"true\"><div class=\"tree-item-icon collapse-icon\" style=\"\"><svg class=\"svg-icon right-triangle\"/></div><div class=\"tree-item-inner\">D7 probe.canvas</div></div><div class=\"search-result-file-matches\" style=\"\"><div style=\"width: 1px; height: 0.1px; margin-bottom: 0px;\"></div><div class=\"search-result-file-match tappable\"><span>[[No Such Note D7]] and ![[Tech Stack]] and </span><span class=\"search-result-file-matched-text\">[md](Infrastructure.md)</span><span> and #d7tag</span><div class=\"search-result-hover-button mod-top\" aria-label=\"Show more context\" data-tooltip-position=\"top\" style=\"display: none;\"><svg class=\"svg-icon lucide-chevron-up\"/></div><div class=\"search-result-hover-button mod-bottom\" aria-label=\"Show more context\" style=\"display: none;\"><svg class=\"svg-icon lucide-chevron-down\"/></div></div></div></div>"
+     },
+     {
+      "title": "Data Pipeline Mindmap.canvas",
+      "matches": 0,
+      "collapsible": true
+     },
+     {
+      "title": "PLMCRZY",
+      "flair": "1",
+      "matches": 1,
+      "collapsible": true
+     },
+     {
+      "title": "Tech Stack",
+      "flair": "1",
+      "matches": 1,
+      "collapsible": true
+     },
+     {
+      "title": "Web Application",
+      "flair": "1",
+      "matches": 1,
+      "collapsible": true
+     }
+    ],
+    "statusBar": "5 backlinks"
+   }
+  }
+ },
+ "finishedAt": "2026-12-11T17:12:17.463Z",
+ "note": "Run on a copy of the gate vault as day 7's two halves left it. The vault's own text is left out: match lines are given as counts."
+}

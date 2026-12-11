@@ -1,0 +1,871 @@
+{
+ "run": {
+  "startedAt": "2026-12-07T21:28:19.362Z",
+  "steps": {
+   "s00": {
+    "version": "1.15.1",
+    "newFileLocation": "root",
+    "focusNewTab": true
+   },
+   "s01": {
+    "headerButton": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": true
+       }
+      ],
+      "activeFile": "Plan.md",
+      "focus": "DIV.cm-content cm-lineWrapping",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": true
+       }
+      ],
+      "activeFile": "Untitled.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled.md"
+     ]
+    },
+    "folderMenu": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": true
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       }
+      ],
+      "activeFile": "Plan.md",
+      "focus": "DIV.cm-content cm-lineWrapping",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Sub/Untitled.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Untitled",
+        "active": true
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       }
+      ],
+      "activeFile": "Sub/Untitled.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Sub/Untitled.md"
+     ]
+    },
+    "file-explorer:new-file": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": true
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       }
+      ],
+      "activeFile": "Plan.md",
+      "focus": "DIV.cm-content cm-lineWrapping",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": true
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       }
+      ],
+      "activeFile": "Untitled 1.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled 1.md"
+     ]
+    },
+    "file-explorer:new-file-in-current-tab": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       }
+      ],
+      "activeFile": "Plan.md",
+      "focus": "DIV.cm-content cm-lineWrapping",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Untitled 2.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Untitled 2",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       }
+      ],
+      "activeFile": "Untitled 2.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled 2.md"
+     ]
+    },
+    "file-explorer:new-file-in-new-pane": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       }
+      ],
+      "activeFile": "Plan.md",
+      "focus": "DIV.cm-content cm-lineWrapping",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": "Untitled 3.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled 3.md"
+     ]
+    }
+   },
+   "s02": {
+    "headerButton": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "New tab",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": null,
+      "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "Untitled 4",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": "Untitled 4.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled 4.md"
+     ]
+    },
+    "folderMenu": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "New tab",
+        "active": true
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": null,
+      "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": true
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": "Sub/Untitled 1.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled 1.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Sub/Untitled 1.md"
+     ]
+    },
+    "file-explorer:new-file": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "New tab",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": null,
+      "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled 1.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "Untitled 5",
+        "active": true
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": "Untitled 5.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled 1.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled 5.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled 5.md"
+     ]
+    },
+    "file-explorer:new-file-in-current-tab": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "New tab",
+        "active": true
+       },
+       {
+        "title": "Untitled 5",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": null,
+      "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled 1.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled 5.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "Untitled 6",
+        "active": true
+       },
+       {
+        "title": "Untitled 5",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": "Untitled 6.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled 1.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled 5.md",
+       "Untitled 6.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled 6.md"
+     ]
+    },
+    "file-explorer:new-file-in-new-pane": {
+     "before": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "New tab",
+        "active": true
+       },
+       {
+        "title": "Untitled 6",
+        "active": false
+       },
+       {
+        "title": "Untitled 5",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": null,
+      "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled 1.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled 5.md",
+       "Untitled 6.md",
+       "Untitled.md"
+      ]
+     },
+     "after": {
+      "leaves": [
+       {
+        "type": "markdown",
+        "file": "Plan.md"
+       }
+      ],
+      "strip": [
+       {
+        "title": "Plan",
+        "active": false
+       },
+       {
+        "title": "New tab",
+        "active": true
+       },
+       {
+        "title": "Untitled 6",
+        "active": false
+       },
+       {
+        "title": "Untitled 5",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled 4",
+        "active": false
+       },
+       {
+        "title": "Untitled 1",
+        "active": false
+       },
+       {
+        "title": "Untitled",
+        "active": false
+       },
+       {
+        "title": "Untitled 7",
+        "active": true
+       },
+       {
+        "title": "Untitled 3",
+        "active": true
+       }
+      ],
+      "activeFile": "Untitled 7.md",
+      "focus": "DIV.inline-title",
+      "files": [
+       "Plan.md",
+       "Sub/Inner.md",
+       "Sub/Untitled 1.md",
+       "Sub/Untitled.md",
+       "Untitled 1.md",
+       "Untitled 2.md",
+       "Untitled 3.md",
+       "Untitled 4.md",
+       "Untitled 5.md",
+       "Untitled 6.md",
+       "Untitled 7.md",
+       "Untitled.md"
+      ]
+     },
+     "created": [
+      "Untitled 7.md"
+     ]
+    }
+   }
+  },
+  "finishedAt": "2026-12-07T21:28:37.637Z"
+ }
+}

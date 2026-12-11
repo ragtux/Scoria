@@ -24,22 +24,6 @@ pub const PROPERTIES_FOLD_ID: usize = usize::MAX;
 /// counter instead of colliding with a paragraph's runs.
 pub const PROPERTY_ID_BASE: usize = 1 << 40;
 
-/// The glyph that stands for a property type. Obsidian uses Lucide icons
-/// (`lucide-text`, `lucide-binary`, ...); Scoria is clean room, so these are
-/// the Unicode glyphs the rest of the app draws its affordances with.
-pub fn type_glyph(ty: PropertyType) -> &'static str {
-    match ty {
-        PropertyType::Text => "T",
-        PropertyType::MultiText => "☰",
-        PropertyType::Number => "#",
-        PropertyType::Checkbox => "✓",
-        PropertyType::Date => "▦",
-        PropertyType::DateTime => "◷",
-        PropertyType::Tags => "⌗",
-        PropertyType::Aliases => "⇄",
-    }
-}
-
 /// One row of the properties table.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {
@@ -568,6 +552,44 @@ pub fn remove_item(row: &Row, index: usize) -> Option<Change> {
         }
         .value(""),
     })
+}
+
+/// What the property menu's Copy puts on the clipboard: the entry as the
+/// note writes it and a newline, which is what Obsidian's text flavour holds
+/// (`due: 2026-12-07\n`, `list:\n  - a\n  - b\n`).
+pub fn copied_text(
+    text: &str,
+    block: &scoria_formats::properties::Properties,
+    key: &str,
+) -> Option<String> {
+    let entry = block.entries.iter().find(|e| e.key == key)?;
+    Some(format!("{}\n", &text[entry.span.clone()]))
+}
+
+/// The change the menu's Paste makes: the copied property set, which puts a
+/// new key after the last entry. Only a clipboard still holding what Copy or
+/// Cut put there is taken: Obsidian pastes its own clipboard format and
+/// does nothing with plain text, a line of YAML included.
+pub fn paste_change(copied: Option<&str>, clipboard: Option<&str>) -> Option<Change> {
+    let copied = copied?;
+    if clipboard != Some(copied) {
+        return None;
+    }
+    let note = format!("---\n{copied}---\n");
+    let entry = scoria_cache::note_properties(&note)?
+        .entries
+        .into_iter()
+        .next()?;
+    Some(Change::Set {
+        key: entry.key,
+        value: entry.value,
+    })
+}
+
+/// Whether the field is a row's name with a name in it, new or renamed:
+/// the field whose Enter goes on to the row's value, as Obsidian's does.
+pub fn names_a_row(field: &Field) -> bool {
+    field.part == Part::Key && !field.text.trim().is_empty()
 }
 
 /// The change a committed field makes, or `None` when it makes none.
@@ -1485,22 +1507,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn every_type_has_a_glyph() {
-        for ty in [
-            PropertyType::Text,
-            PropertyType::MultiText,
-            PropertyType::Number,
-            PropertyType::Checkbox,
-            PropertyType::Date,
-            PropertyType::DateTime,
-            PropertyType::Tags,
-            PropertyType::Aliases,
-        ] {
-            assert!(!type_glyph(ty).is_empty());
-        }
-    }
-
     // ------------------------------------------------- markdown:add-alias
     //
     // The bytes are the 2026-11-09 probe's (`panes-workspaces-headings.json`,
@@ -1721,6 +1727,58 @@ mod tests {
             write(&after_key, &change),
             "---\ntitle: Old title\ntags:\n  - one\nrelated: \"[[Target]]\"\nstatus: done\n---\nBody.\n"
         );
+    }
+
+    /// Enter moves on to the value from a row's name: Obsidian wrote
+    /// `demo:` and focused the new row's value, and after a rename the
+    /// value was focused too (Parity gate day 3). A value's Enter, and a
+    /// row left unnamed, end there.
+    #[test]
+    fn enter_goes_on_to_the_value_from_a_rows_name() {
+        let mut named = Field::new(Target::New, Part::Key, "");
+        named.insert("demo");
+        assert!(names_a_row(&named));
+        assert!(!names_a_row(&Field::new(Target::New, Part::Key, "  ")));
+        let rename = Field::new(Target::Existing("title".into()), Part::Key, "title");
+        assert!(names_a_row(&rename));
+        let value = Field::new(Target::Existing("title".into()), Part::Value, "Old");
+        assert!(!names_a_row(&value));
+    }
+
+    /// The menu's Copy, Cut and Paste as `tools/obsidian-probe/property-menu.mjs`
+    /// read them: Copy holds the entry and a newline, Paste appends it after
+    /// the last entry, and a clipboard that is not the copy pastes nothing.
+    #[test]
+    fn the_menu_copies_an_entry_and_pastes_it_at_the_end() {
+        let note =
+            "---\ntitle: Some title\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n";
+        let block = scoria_cache::note_properties(note).unwrap();
+        assert_eq!(
+            copied_text(note, &block, "due").unwrap(),
+            "due: 2026-12-07\n"
+        );
+        assert_eq!(
+            copied_text(note, &block, "list").unwrap(),
+            "list:\n  - a\n  - b\n"
+        );
+        assert_eq!(copied_text(note, &block, "none"), None);
+
+        // Cut `done`, then Paste.
+        let copied = copied_text(note, &block, "done").unwrap();
+        let cut = write(note, &Change::Remove { key: "done".into() });
+        assert_eq!(
+            cut,
+            "---\ntitle: Some title\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n"
+        );
+        let paste = paste_change(Some(&copied), Some(&copied)).unwrap();
+        assert_eq!(
+            write(&cut, &paste),
+            "---\ntitle: Some title\ndue: 2026-12-07\nlist:\n  - a\n  - b\ndone: true\n---\nbody\n"
+        );
+        assert_eq!(paste_change(Some(&copied), Some("just words")), None);
+        assert_eq!(paste_change(Some(&copied), Some("extra: 5\n")), None);
+        assert_eq!(paste_change(None, Some("done: true\n")), None);
+        assert_eq!(paste_change(Some(&copied), None), None);
     }
 
     /// `markdown:add-alias` from Source mode, with the pane's leaf open or

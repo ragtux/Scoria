@@ -1,0 +1,333 @@
+{
+ "run": {
+  "startedAt": "2026-12-08T04:48:43.024Z",
+  "steps": {
+   "s00": {
+    "version": "1.15.1",
+    "rows": [
+     "title:undefined",
+     "count:undefined",
+     "done:undefined",
+     "due:undefined",
+     "list:undefined"
+    ],
+    "disk": {
+     "note": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+     "types": "{\n  \"types\": {\n    \"count\": \"number\",\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\"\n  }\n}"
+    }
+   },
+   "s01": {
+    "menu": [
+     {
+      "title": "Property type",
+      "icon": "svg-icon lucide-info",
+      "cls": "tappable has-submenu",
+      "section": null,
+      "checked": false,
+      "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-info\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle></path></path></svg></div><div class=\"menu-item-title\">Property type</div><div class=\"menu-item-icon mod-submenu\"><svg class=\"svg-icon lucide-chevron-right\"></path></svg></div>"
+     },
+     {
+      "title": "Cut",
+      "icon": "svg-icon lucide-scissors",
+      "cls": "tappable",
+      "section": "clipboard",
+      "checked": false,
+      "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-scissors\"><circle cx=\"6\" cy=\"6\" r=\"3\"></circle></path></path><circle cx=\"6\" cy=\"18\" r=\"3\"></circle></path></svg></div><div class=\"menu-item-title\">Cut</div>"
+     },
+     {
+      "title": "Copy",
+      "icon": "svg-icon lucide-copy",
+      "cls": "tappable",
+      "section": "clipboard",
+      "checked": false,
+      "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-copy\"><rect x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"></rect></path></svg></div><div class=\"menu-item-title\">Copy</div>"
+     },
+     {
+      "title": "Paste",
+      "icon": "svg-icon lucide-clipboard-check",
+      "cls": "tappable",
+      "section": "clipboard",
+      "checked": false,
+      "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-clipboard-check\"><rect x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect></path></path></svg></div><div class=\"menu-item-title\">Paste</div>"
+     },
+     "---",
+     "---",
+     {
+      "title": "Remove",
+      "icon": "svg-icon lucide-trash-2",
+      "cls": "tappable is-warning",
+      "section": "danger",
+      "checked": false,
+      "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-trash-2\"></path></path></path></path></path></svg></div><div class=\"menu-item-title\">Remove</div>"
+     }
+    ],
+    "afterHover": [
+     [
+      {
+       "title": "Property type",
+       "icon": "svg-icon lucide-info",
+       "cls": "tappable has-submenu",
+       "section": null,
+       "checked": false,
+       "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-info\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle></path></path></svg></div><div class=\"menu-item-title\">Property type</div><div class=\"menu-item-icon mod-submenu\"><svg class=\"svg-icon lucide-chevron-right\"></path></svg></div>"
+      },
+      {
+       "title": "Cut",
+       "icon": "svg-icon lucide-scissors",
+       "cls": "tappable",
+       "section": "clipboard",
+       "checked": false,
+       "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-scissors\"><circle cx=\"6\" cy=\"6\" r=\"3\"></circle></path></path><circle cx=\"6\" cy=\"18\" r=\"3\"></circle></path></svg></div><div class=\"menu-item-title\">Cut</div>"
+      },
+      {
+       "title": "Copy",
+       "icon": "svg-icon lucide-copy",
+       "cls": "tappable",
+       "section": "clipboard",
+       "checked": false,
+       "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-copy\"><rect x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"></rect></path></svg></div><div class=\"menu-item-title\">Copy</div>"
+      },
+      {
+       "title": "Paste",
+       "icon": "svg-icon lucide-clipboard-check",
+       "cls": "tappable",
+       "section": "clipboard",
+       "checked": false,
+       "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-clipboard-check\"><rect x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect></path></path></svg></div><div class=\"menu-item-title\">Paste</div>"
+      },
+      "---",
+      "---",
+      {
+       "title": "Remove",
+       "icon": "svg-icon lucide-trash-2",
+       "cls": "tappable is-warning",
+       "section": "danger",
+       "checked": false,
+       "html": "<div class=\"menu-item-icon\"><svg class=\"svg-icon lucide-trash-2\"></path></path></path></path></path></svg></div><div class=\"menu-item-title\">Remove</div>"
+      }
+     ]
+    ]
+   },
+   "s02": {
+    "title": [
+     "[x] Automatic (Text)",
+     "[ ] Checkbox",
+     "[ ] Date",
+     "[ ] Date & time",
+     "[ ] List",
+     "[ ] Number",
+     "[ ] Text"
+    ],
+    "count": [
+     "[ ] Automatic",
+     "[ ] Checkbox",
+     "[ ] Date",
+     "[ ] Date & time",
+     "[ ] List",
+     "[x] Number",
+     "[ ] Text"
+    ],
+    "list": [
+     "[ ] Automatic",
+     "[ ] Checkbox",
+     "[ ] Date",
+     "[ ] Date & time",
+     "[x] List",
+     "[ ] Number",
+     "[ ] Text"
+    ]
+   },
+   "s03": {
+    "disk": {
+     "note": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+     "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\"\n  }\n}"
+    },
+    "row": {
+     "icon": "svg-icon lucide-binary",
+     "value": "",
+     "valueClass": "metadata-input metadata-input-number",
+     "warning": true,
+     "rowClass": "metadata-property"
+    },
+    "checked": [
+     "[x] Automatic (Number)",
+     "[ ] Checkbox",
+     "[ ] Date",
+     "[ ] Date & time",
+     "[ ] List",
+     "[ ] Number",
+     "[ ] Text"
+    ]
+   },
+   "s04": {
+    "text": {
+     "disk": {
+      "note": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+      "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"text\"\n  }\n}"
+     },
+     "row": {
+      "icon": "svg-icon lucide-text",
+      "value": "",
+      "valueClass": "metadata-input metadata-input-number",
+      "warning": true,
+      "rowClass": "metadata-property"
+     }
+    },
+    "number": {
+     "disk": {
+      "note": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+      "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+     },
+     "row": {
+      "icon": "svg-icon lucide-binary",
+      "value": "",
+      "valueClass": "metadata-input metadata-input-number",
+      "warning": true,
+      "rowClass": "metadata-property"
+     }
+    }
+   },
+   "s05": {
+    "disk": {
+     "note": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+     "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\",\n    \"title\": \"checkbox\"\n  }\n}"
+    },
+    "row": {
+     "icon": "svg-icon lucide-check-square",
+     "value": "Some title",
+     "valueClass": "metadata-input-longtext",
+     "warning": true,
+     "rowClass": "metadata-property"
+    },
+    "backToAutomatic": {
+     "disk": {
+      "note": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+      "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+     },
+     "row": {
+      "icon": "svg-icon lucide-text",
+      "value": "Some title",
+      "valueClass": "metadata-input-longtext",
+      "warning": true,
+      "rowClass": "metadata-property"
+     },
+     "checked": [
+      "[x] Automatic (Text)",
+      "[ ] Checkbox",
+      "[ ] Date",
+      "[ ] Date & time",
+      "[ ] List",
+      "[ ] Number",
+      "[ ] Text"
+     ]
+    }
+   },
+   "s05b": {
+    "listClipboard": {
+     "formats": [
+      "text/plain",
+      "obsidian/properties"
+     ],
+     "text": "list:\n  - a\n  - b\n",
+     "html": ""
+    },
+    "pasteOfAnExistingKey": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+    "rows": [
+     "title:undefined",
+     "count:undefined",
+     "done:undefined",
+     "due:undefined",
+     "list:undefined"
+    ]
+   },
+   "s06": {
+    "clipboard": {
+     "formats": [
+      "text/plain",
+      "obsidian/properties"
+     ],
+     "text": "due: 2026-12-07\n",
+     "html": ""
+    },
+    "disk": {
+     "note": "---\ntitle: Some title\ncount: 3\ndone: true\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+     "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+    }
+   },
+   "s07": {
+    "clipboard": {
+     "formats": [
+      "text/plain",
+      "obsidian/properties"
+     ],
+     "text": "done: true\n",
+     "html": ""
+    },
+    "disk": {
+     "note": "---\ntitle: Some title\ncount: 3\ndue: 2026-12-07\nlist:\n  - a\n  - b\n---\nbody\n",
+     "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+    },
+    "rows": [
+     "title:undefined",
+     "count:undefined",
+     "due:undefined",
+     "list:undefined"
+    ]
+   },
+   "s08": {
+    "disk": {
+     "note": "---\ntitle: Some title\ncount: 3\ndue: 2026-12-07\nlist:\n  - a\n  - b\ndone: true\n---\nbody\n",
+     "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+    },
+    "rows": [
+     "title:undefined",
+     "count:undefined",
+     "due:undefined",
+     "list:undefined",
+     "done:undefined"
+    ]
+   },
+   "s09": {
+    "plain": {
+     "disk": {
+      "note": "---\ntitle: Some title\ncount: 3\ndue: 2026-12-07\nlist:\n  - a\n  - b\ndone: true\n---\nbody\n",
+      "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+     },
+     "rows": [
+      "title:undefined",
+      "count:undefined",
+      "due:undefined",
+      "list:undefined",
+      "done:undefined"
+     ]
+    },
+    "yaml": {
+     "disk": {
+      "note": "---\ntitle: Some title\ncount: 3\ndue: 2026-12-07\nlist:\n  - a\n  - b\ndone: true\n---\nbody\n",
+      "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+     },
+     "rows": [
+      "title:undefined",
+      "count:undefined",
+      "due:undefined",
+      "list:undefined",
+      "done:undefined"
+     ]
+    }
+   },
+   "s10": {
+    "disk": {
+     "note": "---\ntitle: Some title\ncount: 3\ndue: 2026-12-07\ndone: true\n---\nbody\n",
+     "types": "{\n  \"types\": {\n    \"done\": \"checkbox\",\n    \"due\": \"date\",\n    \"list\": \"multitext\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"count\": \"number\"\n  }\n}"
+    },
+    "rows": [
+     "title:undefined",
+     "count:undefined",
+     "due:undefined",
+     "done:undefined"
+    ]
+   }
+  },
+  "finishedAt": "2026-12-08T04:49:24.199Z"
+ }
+}

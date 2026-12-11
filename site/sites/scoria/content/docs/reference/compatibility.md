@@ -71,15 +71,16 @@ tier currently being built, phase by phase:
 | 1. Spike | 50k-line editor, parser conformance corpus, 2 s vault index | **Done** |
 | 2. Reader | A daily user browses their real vault with no missing content | **Done** |
 | 3. Writer | The vault round-trips byte-identical after a week of mixed use in both apps | **Done**, 9 November 2026, in 0.5.0 |
-| 4. Parity | Core plugin parity | **In progress**: the canvas view and writer, Bases, the PDF viewer, math (KaTeX-compatible, not MathJax), the themes subset, `obsidian://` URIs, the command line, popout windows, Note composer, Unique note creator, Random note, Workspaces, the Footnotes view, backlinks in document and Slash commands are done; the Web viewer is not |
-| 5. Ecosystem | Native plugin SDK | Not started |
+| 4. Parity | Core plugin parity | **In progress**: the canvas view and writer, Bases, the PDF viewer, math (KaTeX-compatible, not MathJax), the themes subset, `obsidian://` URIs, the command line, popout windows, Note composer, Unique note creator, Random note, Workspaces, the Footnotes view, backlinks in document, Slash commands, page preview, Mermaid, spellcheck and the audio recorder and player are built; the Web viewer is not. The gate itself, a side-by-side comparison of a real vault's core plugins, has passed day 1 of 7 and has no verdict yet |
+| 5. Ecosystem | Native plugin SDK | Not started in the app. A design study and a test of two plugin runtimes are done, and WebAssembly components on wasmtime were chosen |
 
 Note the shape of those gates: each is a claim about a person using the program, not a
 checklist of features. The phase-2 gate was checked by opening every note of a real vault
 and reading it, which is how two fidelity bugs — equal-width table columns and wrapping code
 blocks — were found and fixed. The phase-3 gate was a week of mixed use on a real vault, half
-in Scoria and half in Obsidian, with the vault diffed every day: every byte that moved was a
-person's edit in one of the two apps.
+in Scoria and half in Obsidian, with the vault diffed every day. Every change was a person's
+edit in one of the two apps, apart from three kinds of rewrite by the apps that were read and
+understood. Nothing was rewritten that nobody touched.
 
 What is in and out today is [what differs from
 Obsidian](/docs/reference/differences/).

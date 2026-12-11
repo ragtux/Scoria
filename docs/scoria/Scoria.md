@@ -80,8 +80,10 @@ Neither near-black is `#000`, and the outline is the reason anything that sets t
 tile (the app icons, the site's favicon, the social card) uses paper (`#faf9f7`) and not the
 chrome's dark: at `#221f1f` the outline disappears into a dark plate and the clast reads as a torn blob.
 Over a background, with no tile, the mark is left bare and holds on both themes. Below 48 px the
-tiles switch to Anya's flat cut of the clast, `clast-flat-orange.svg`, whose one ink and seven
-holes survive where the facets do not.
+tiles switch to `clast-small-orange.svg`, which `tools/marks/small.py` derives from the logo: a
+heavier outline, three facets, the five largest vesicles, no chip or crack, and 12% taller. It
+keeps five vesicles because with four the clast reads as a face. The site's top bar and the
+home page's mark use it too.
 
 ## Rules for this vault
 

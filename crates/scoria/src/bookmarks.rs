@@ -280,7 +280,7 @@ pub struct BookmarkDrag {
 
 /// The ghost under the pointer: Obsidian's `drag-ghost`, the title in
 /// white on `--drag-ghost-background`, 300 px wide (`s14`).
-struct Ghost(SharedString, Point<Pixels>);
+pub(crate) struct Ghost(pub(crate) SharedString, pub(crate) Point<Pixels>);
 
 impl Render for Ghost {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
@@ -1282,14 +1282,6 @@ impl Render for BookmarksPane {
                 this.tree_key(crate::panes::NavKey::Right, cx)
             }))
             .on_action(cx.listener(|this, _: &TreeActivate, _, cx| this.tree_activate(cx)))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| {
-                    if this.renaming.is_none() {
-                        window.focus(&this.focus_handle, cx);
-                    }
-                }),
-            )
             .child(self.render_header(&theme, cx))
             .when(self.show_search, |d| {
                 d.child(tree::filter_field(
@@ -1306,6 +1298,21 @@ impl Render for BookmarksPane {
                     .min_h(px(0.))
                     .flex()
                     .flex_col()
+                    // A click in the list gives the pane the keyboard, not
+                    // the rename handle tracked here, unless a row is being
+                    // renamed; preventing the default keeps that handle from
+                    // taking it. This is on the list and not the pane: the
+                    // filter field takes focus on its own click, and a
+                    // listener above it would take that focus back.
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, window, cx| {
+                            if this.renaming.is_none() {
+                                window.focus(&this.focus_handle, cx);
+                                window.prevent_default();
+                            }
+                        }),
+                    )
                     .child(list),
             )
             .children(menu)

@@ -42,11 +42,19 @@ that file is still the bytes the mention was found in.
 
 Four buttons, Obsidian's: **Collapse results**, **Show more context** (the non-blank line
 either side of each match), **Change sort order** (the Files view's six orders, in a menu
-with a check) and **Show search filter**, an in-pane field that keeps groups whose name
-matches and other groups' matching lines. Each group folds on its own row. All of it lives
+with a check) and **Show search filter**, an in-pane field that keeps the groups whose name
+or any line matches, each with all its lines. Two links on one line are one row, counted twice. Each group folds on its own row. All of it lives
 in the leaf's own keys in `.obsidian/workspace.json` — `collapseAll`, `extraContext`,
 `sortOrder`, `showSearch`, `searchQuery`, `backlinkCollapsed`, `unlinkedCollapsed` — read at
 startup and written back in place.
+
+### Backlinks at the bottom of a note
+
+**Toggle backlinks in document** (`backlink:toggle-backlinks-in-document`) shows the same two
+sections below the note you are in; **Settings → Backlinks → Show backlinks at the bottom of
+notes** does it for every note. The block keeps its own folds, separate from the pane's.
+After 0.7.0 its **Change sort order** and **Show search filter** buttons work too, and what
+you choose there is also kept for that tab alone.
 
 ## Outgoing links
 
@@ -126,12 +134,19 @@ decides whether that row is also scrolled into view, **Expand all** / **Collapse
 **Show search filter**, which keeps the matching rows and their ancestors.
 A note with no headings says *No headings found.*
 
+Drag a heading's row onto another to move its section, sub-headings included: the top half of
+a row puts it in front of that heading, the bottom half under that heading's own text, and a
+row whose sub-headings are showing always takes it under its own text. Heading levels are not
+changed, and the move is one step of undo.
+
 Each pane's own state — its sort order, its folds, whether its filter box is showing and
 what is typed into it — lives in that leaf of `.obsidian/workspace.json` and is read at
 startup and written back in place. A vault Obsidian never laid out gets Obsidian's default
 docks written for it, so nothing is lost on quit.
 
 ## Linked views
+
+> **Note** Linked views came after 0.7.0. In 0.7.0 the commands below open the side panes.
 
 Backlinks, Outgoing links, File properties and Outline can also be opened in the main area,
 beside a note and about that note only. Right-click the tab of the note in front and choose
@@ -148,8 +163,8 @@ alone. A row clicked in it opens in the note's tab and brings that tab to the fr
 Outline heading puts the note's cursor on it. Each view keeps its own buttons' state — a
 linked Backlinks pane's collapse, context, sort order, search and folds are its own, not the
 dock's — and takes it along when the note moves on. Close the note's tab, or choose **Unlink
-tab** on the view's own tab, and the view is unlinked: its tab reads plainly, **Backlinks**, and from then on it follows whatever file is
-open. Linked File properties edits the note through the note's own tab; it takes the keyboard
+tab** on the view's own tab, and the view is unlinked: its tab reads plainly, **Backlinks**,
+and from then on it follows whatever file is open. Linked File properties edits the note through the note's own tab; it takes the keyboard
 when it opens.
 
 The commands `backlink:open-backlinks`, `outgoing-links:open-for-current` and
@@ -166,7 +181,7 @@ has a menu of its own: Rename, Property type and Delete property.
 
 ## Keeping up with the vault
 
-All five panes follow the vault. A note saved in another window, a file added by git, a
+All the panes follow the vault. A note saved in another window, a file added by git, a
 folder dropped in — the panes refresh within a moment, and so do the resolved and unresolved
 link counts, because a note appearing can make a link elsewhere resolve.
 
@@ -174,7 +189,9 @@ link counts, because a note appearing can make a link elsewhere resolve.
 
 - Dragging a row.
 - Per-match "Show more context" chevrons in the Outgoing links pane.
-- A local-graph side pane (the [graph](/docs/app/graph/) has a local mode of its own).
+- Dragging a tab into the sidebar. After 0.7.0 Scoria shows a [local
+  graph](/docs/app/graph/#the-local-graph) that Obsidian put there, but cannot put one there
+  itself.
 
 ## Next
 

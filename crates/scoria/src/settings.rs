@@ -67,7 +67,8 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 /// Core plugins that get their own options tab once enabled, in the order
-/// Obsidian lists them under the Core plugins heading of the navigation.
+/// Obsidian holds them (`app.setting.pluginTabs`). The navigation lists them
+/// by name instead: see [`nav_plugin_tabs`].
 const PLUGIN_TABS: &[(&str, &str)] = &[
     ("switcher", "Quick switcher"),
     ("sync", "Sync"),
@@ -82,6 +83,20 @@ const PLUGIN_TABS: &[(&str, &str)] = &[
     ("file-recovery", "File recovery"),
     ("webviewer", "Web viewer"),
 ];
+
+/// The option tabs under the navigation's Core plugins heading: those of
+/// [`PLUGIN_TABS`] that `enabled` keeps, by name. Obsidian 1.15.1 lists
+/// them alphabetically, Backlinks first and Templates last, whatever order
+/// it holds them in (Parity gate day 7, D62).
+fn nav_plugin_tabs(enabled: impl Fn(&str) -> bool) -> Vec<&'static str> {
+    let mut tabs: Vec<(&str, &str)> = PLUGIN_TABS
+        .iter()
+        .copied()
+        .filter(|(id, _)| enabled(id))
+        .collect();
+    tabs.sort_by_key(|(_, name)| *name);
+    tabs.into_iter().map(|(id, _)| id).collect()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -260,7 +275,9 @@ flags!(
     SwitcherFlag,
     SwitcherConfig,
     SHOW_EXISTING_ONLY, "showExistingOnly", show_existing_only, false, false;
-    SHOW_ATTACHMENTS, "showAttachments", show_attachments, true, false;
+    // Off when the file lacks the key, as Obsidian reads it; a vault with
+    // no file starts from `SwitcherConfig::defaults`, where it is on.
+    SHOW_ATTACHMENTS, "showAttachments", show_attachments, false, false;
     SHOW_ALL_FILE_TYPES, "showAllFileTypes", show_all_file_types, false, false;
 );
 
@@ -2433,11 +2450,13 @@ enum HotkeyFilter {
 }
 
 impl HotkeyFilter {
+    /// The chips in Obsidian 1.15.1's order: All, Assigned, Assigned by me,
+    /// Unassigned (Parity gate day 7, D62).
     const ALL: &'static [HotkeyFilter] = &[
         HotkeyFilter::All,
         HotkeyFilter::Assigned,
-        HotkeyFilter::Unassigned,
         HotkeyFilter::Custom,
+        HotkeyFilter::Unassigned,
     ];
 
     fn label(self) -> &'static str {
@@ -4091,7 +4110,7 @@ impl SettingsView {
             }
             "switcher" => {
                 let s = &state.switcher();
-                vec![
+                let mut items = vec![
                     switcher_toggle(
                         "Show existing only",
                         "Only show results from existing files. Links to files that are not yet created will be hidden.",
@@ -4104,13 +4123,20 @@ impl SettingsView {
                         s,
                         SHOW_ATTACHMENTS,
                     ),
-                    switcher_toggle(
+                ];
+                // Listed only while Files and links' own "Show all file
+                // types" is on: with it off the vault holds no such file
+                // for the switcher to offer, and Obsidian 1.15.1 hides the
+                // row (Parity gate day 7, D59).
+                if SHOW_UNSUPPORTED_FILES.is_on(&state.app()) {
+                    items.push(switcher_toggle(
                         "Show all file types",
                         "Show all files including ones that Obsidian can't open. The file will be opened with the default app for that file type.",
                         s,
                         SHOW_ALL_FILE_TYPES,
-                    ),
-                ]
+                    ));
+                }
+                items
             }
             "command-palette" => {
                 let registry = commands;
@@ -4470,15 +4496,11 @@ impl SettingsView {
             nav = nav.child(self.nav_item(*tab, theme, cx));
         }
         let plugin_tabs: Vec<&'static str> = match &self.state {
-            Some(state) => PLUGIN_TABS
-                .iter()
-                .filter(|(id, _)| {
-                    CORE_PLUGINS.iter().find(|p| p.id == *id).is_some_and(|p| {
-                        CorePlugins::is_enabled_or_default(state.core_plugins().as_ref(), p)
-                    })
+            Some(state) => nav_plugin_tabs(|id| {
+                CORE_PLUGINS.iter().find(|p| p.id == id).is_some_and(|p| {
+                    CorePlugins::is_enabled_or_default(state.core_plugins().as_ref(), p)
                 })
-                .map(|(id, _)| *id)
-                .collect(),
+            }),
             None => Vec::new(),
         };
         if !plugin_tabs.is_empty() {
@@ -8662,6 +8684,84 @@ mod tests {
         assert_eq!(appearance.show_ribbon, Some(false));
         let switcher = SHOW_EXISTING_ONLY.toggled(&SwitcherConfig::default());
         assert_eq!(switcher.show_existing_only, Some(true));
+        // With no `switcher.json` the first change writes all three keys,
+        // as Obsidian's does: a file with one key would read there as
+        // Show attachments off (Parity gate day 7, D57).
+        let first = SHOW_EXISTING_ONLY.toggled(&SwitcherConfig::defaults());
+        assert_eq!(
+            serde_json::to_string(&first).unwrap(),
+            r#"{"showExistingOnly":true,"showAttachments":true,"showAllFileTypes":false}"#
+        );
+        // And a key the file lacks shows as off.
+        let lacking: SwitcherConfig =
+            serde_json::from_str(r#"{"showExistingOnly":false}"#).unwrap();
+        assert!(!SHOW_ATTACHMENTS.is_on(&lacking));
+        assert!(SHOW_ATTACHMENTS.is_on(&SwitcherConfig::defaults()));
+    }
+
+    /// The navigation lists the enabled plugins' tabs by name, as the gate
+    /// vault's ten read in Obsidian 1.15.1, and the Hotkeys chips stand in
+    /// its order.
+    #[test]
+    fn the_plugin_tabs_are_listed_by_name_and_the_chips_in_obsidians_order() {
+        let gate = [
+            "switcher",
+            "sync",
+            "backlink",
+            "canvas",
+            "page-preview",
+            "daily-notes",
+            "templates",
+            "note-composer",
+            "command-palette",
+            "file-recovery",
+        ];
+        let names: Vec<&str> = nav_plugin_tabs(|id| gate.contains(&id))
+            .into_iter()
+            .map(|id| Tab::Plugin(id).name())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Backlinks",
+                "Canvas",
+                "Command palette",
+                "Daily notes",
+                "File recovery",
+                "Note composer",
+                "Page preview",
+                "Quick switcher",
+                "Sync",
+                "Templates"
+            ]
+        );
+        let chips: Vec<&str> = HotkeyFilter::ALL.iter().map(|f| f.label()).collect();
+        assert_eq!(chips, ["All", "Assigned", "Assigned by me", "Unassigned"]);
+    }
+
+    /// The Quick switcher tab lists "Show all file types" only while Files
+    /// and links' toggle of the same name is on, as Obsidian 1.15.1 does
+    /// (`tools/obsidian-probe/gate-day7.mjs`, step s11).
+    #[test]
+    fn the_switcher_lists_all_file_types_only_when_the_vault_shows_them() {
+        let (_dir, state) = vault();
+        let names = |state: &VaultState| {
+            SettingsView::plugin_items(state, &[], "switcher", None)
+                .iter()
+                .map(|i| i.name.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&state), ["Show existing only", "Show attachments"]);
+        let on = SHOW_UNSUPPORTED_FILES.toggled(&state.app());
+        state.apply_setting(&SettingChange::App(on)).unwrap();
+        assert_eq!(
+            names(&state),
+            [
+                "Show existing only",
+                "Show attachments",
+                "Show all file types"
+            ]
+        );
     }
 
     /// A vault with no `core-plugins.json` gets the whole default map, not
@@ -9239,10 +9339,11 @@ mod tests {
                 // The one core plugin row Scoria follows: the editor's `/`
                 // popup, read by `Workspace::apply_app_config`.
                 "Slash commands",
-                // The Quick switcher tab's three, read by `QuickSwitcher::set_state`.
+                // The Quick switcher tab's, read by `QuickSwitcher::set_state`;
+                // its third, "Show all file types", is listed only while
+                // the one above is on.
                 "Show existing only",
                 "Show attachments",
-                "Show all file types",
                 // The Backlinks tab's one, read by the backlinks block.
                 "Show backlinks at the bottom of notes",
                 // The Canvas tab's two, read by `CanvasView::options` on

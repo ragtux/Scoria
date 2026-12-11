@@ -225,8 +225,7 @@ impl BasesView {
                 let Some(group) = table.groups.get(g) else {
                     return div().into_any_element();
                 };
-                let (key, rows) = (group.key.clone(), group.rows.len());
-                group_header(ix, key.as_deref(), rows, &theme)
+                group_header(ix, &self.group_label(), &group.value, None, &theme).into_any_element()
             }
             Line::Row { ix: n, .. } => {
                 let Some(row) = row_of(table, line).cloned() else {
@@ -510,6 +509,7 @@ mod tests {
             rows.clone(),
             vec![Group {
                 key: None,
+                value: scoria_bases::Value::Null,
                 rows: rows.clone(),
             }],
         );
@@ -537,10 +537,12 @@ mod tests {
                 // The no-value group leads under an ascending `groupBy`.
                 Group {
                     key: None,
+                    value: scoria_bases::Value::Null,
                     rows: vec![a.clone()],
                 },
                 Group {
                     key: Some("todo".to_string()),
+                    value: scoria_bases::Value::Null,
                     rows: vec![b.clone(), c.clone()],
                 },
             ],
@@ -586,10 +588,12 @@ mod tests {
             vec![
                 Group {
                     key: Some("one".to_string()),
+                    value: scoria_bases::Value::Null,
                     rows: vec![a.clone()],
                 },
                 Group {
                     key: Some("two".to_string()),
+                    value: scoria_bases::Value::Null,
                     rows: vec![b.clone()],
                 },
             ],

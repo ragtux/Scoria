@@ -158,6 +158,16 @@ pub struct BasesView {
     /// The table's cell edits, for Ctrl+Z and Ctrl+Shift+Z: kept while the
     /// view shows this base, dropped when it shows another file or none.
     pub(super) cell_history: super::undo::CellHistory,
+    /// The folded groups of the table layout, by view name and then by
+    /// [`scoria_bases::Group::fold_key`].
+    ///
+    /// Obsidian keeps these out of the `.base` -- a fold wrote
+    /// `<app id>-bases-group-fold-G.base = {"Table":["String:blocked"]}` to
+    /// localStorage and left the file's bytes alone
+    /// (`2026-12-10-gate-day6.json`, `s31` `folds`/`fileKept`) -- so they are
+    /// kept here, in memory, for as long as the view shows this base: over a
+    /// reload and a switch of view, not over another file or a restart.
+    pub(super) folds: std::collections::HashMap<String, std::collections::HashSet<String>>,
 }
 
 impl BasesView {
@@ -185,12 +195,17 @@ impl BasesView {
             editing: super::edit::EditState::default(),
             editing_shown: Vec::new(),
             cell_history: super::undo::CellHistory::default(),
+            folds: std::collections::HashMap::new(),
         }
     }
 
     /// Shows `path` with the bytes just read from it. An empty file is a base
     /// with one default view, which is what `bases:new-file` writes.
     pub fn load(&mut self, path: &str, text: &str, state: Arc<VaultState>, cx: &mut Context<Self>) {
+        // Folds are per base file; reopening the same one keeps them.
+        if self.path.as_deref() != Some(path) {
+            self.folds.clear();
+        }
         self.path = Some(path.to_string());
         self.source = text.to_string();
         self.state = Some(state);
@@ -231,6 +246,7 @@ impl BasesView {
         self.state = None;
         self.dirty = false;
         self.cell_history.clear();
+        self.folds.clear();
         self.toolbar = super::toolbar::ToolbarState::default();
         self.editing = super::edit::EditState::default();
         self.rebuild();
@@ -414,6 +430,61 @@ impl BasesView {
         &self.layout
     }
 
+    /// The label a group heading carries before its value: the grouped
+    /// property's column header. Empty when the view does not group.
+    pub(super) fn group_label(&self) -> String {
+        self.base()
+            .zip(self.view())
+            .and_then(|(base, view)| scoria_bases::table::group_label(base, view))
+            .unwrap_or_default()
+    }
+
+    /// Whether the toolbar's search row holds a query, which narrows the rows
+    /// and takes the per-group summary rows away.
+    pub(super) fn search_active(&self) -> bool {
+        self.toolbar
+            .search
+            .as_deref()
+            .is_some_and(|needle| !needle.trim().is_empty())
+    }
+
+    /// Whether the showing view's table has `group` folded. Only the table
+    /// layout folds.
+    pub(super) fn is_folded(&self, group: &scoria_bases::Group) -> bool {
+        matches!(self.layout, Layout::Table(_) | Layout::Unknown(_))
+            && self
+                .view()
+                .and_then(|view| self.folds.get(&view.name))
+                .is_some_and(|folded| folded.contains(&group.fold_key()))
+    }
+
+    /// A click on group `g`'s heading: folds it, or opens it again.
+    ///
+    /// Observed (`s31`): a click anywhere on the heading -- the label, the
+    /// value, the chevron, the empty stretch to its right -- folds the
+    /// group; its rows go, its summary row stays, the result count does not
+    /// change and the `.base` is not written. So nothing here marks the view
+    /// dirty or emits an edit.
+    pub(super) fn toggle_fold(&mut self, g: usize, cx: &mut Context<Self>) {
+        let Some(key) = self
+            .table()
+            .and_then(|t| t.groups.get(g))
+            .map(|group| group.fold_key())
+        else {
+            return;
+        };
+        let Some(name) = self.view().map(|v| v.name.clone()) else {
+            return;
+        };
+        self.commit_cell_edit(cx);
+        let folded = self.folds.entry(name).or_default();
+        if !folded.remove(&key) {
+            folded.insert(key);
+        }
+        self.rebuild();
+        cx.notify();
+    }
+
     pub(super) fn vault(&self) -> Option<&Arc<VaultState>> {
         self.state.as_ref()
     }
@@ -549,11 +620,17 @@ impl BasesView {
                 })
             })
             .collect();
+        // Each group as its heading is drawn: the label, the value's text,
+        // the fold. A view that does not group has one unnamed group.
+        let label = self
+            .view()
+            .is_some_and(|v| v.group_by.is_some())
+            .then(|| self.group_label());
         let groups: Vec<Json> = self
             .table
             .iter()
             .flat_map(|t| t.groups.iter())
-            .map(|g| json!({ "key": g.key, "rows": g.rows.len() }))
+            .map(|g| super::cells::group_json(g, label.as_deref(), self.is_folded(g)))
             .collect();
         let views: Vec<Json> = self
             .base
@@ -575,6 +652,7 @@ impl BasesView {
             "rows_total": self.table.as_ref().map_or(0, |t| t.rows.len()),
             "limited": self.table.as_ref().is_some_and(|t| t.limited),
             "groups": groups,
+            "summaries": self.summaries_json(),
             "dirty": self.dirty,
             "embedded": self.embedded,
             "toolbar": self.toolbar.state_json(),

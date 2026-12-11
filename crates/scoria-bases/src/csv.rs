@@ -95,6 +95,7 @@ mod tests {
             columns: columns.iter().map(|c| column(c)).collect(),
             groups: vec![Group {
                 key: None,
+                value: crate::value::Value::Null,
                 rows: rows.clone(),
             }],
             rows,
@@ -133,10 +134,12 @@ mod tests {
         t.groups = vec![
             Group {
                 key: Some("todo".to_string()),
+                value: crate::value::Value::Null,
                 rows: vec![row(&["todo-1"])],
             },
             Group {
                 key: Some("done".to_string()),
+                value: crate::value::Value::Null,
                 rows: vec![row(&["done-1"])],
             },
         ];

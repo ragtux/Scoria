@@ -18,9 +18,13 @@ own.
 │  ← left     │          Source mode)          │ Properties   │
 │    dock     │                                │ Outline   →  │
 ├─────────────┴────────────────────────────────┴──────────────┤
-│ vault                              412 words, 2310 characters│
+│ vault                1 backlink · 412 words, 2310 characters│
 └─────────────────────────────────────────────────────────────┘
 ```
+
+A ribbon of icon buttons runs down the left edge, with one for each enabled plugin that has
+one: the quick switcher, the graph, today's daily note and so on. **Settings → Interface →
+Show ribbon** hides it.
 
 ## The left dock
 
@@ -32,8 +36,9 @@ Three tabs:
   blocks, searches and groups, read and written in Obsidian's bytes.
 
 `Ctrl + Shift + F` opens Search; `file-explorer:open` returns to Files and
-`bookmarks:open` to Bookmarks. `Ctrl + E` is not involved — toggling the dock itself is
-`app:toggle-left-sidebar`.
+`bookmarks:open` to Bookmarks. `app:toggle-left-sidebar` hides and shows the dock. At its
+foot is the vault's name: click it to switch vault, or choose **Manage vaults...** to create
+or open another. With no vault open it reads **No vault**.
 
 ## The note
 
@@ -60,10 +65,11 @@ on it again.
 Right-click a tab's header for its menu: **Close**, **Close others**, **Close tabs after**
 and **Close all** (the others only when the group has more than one tab, and Close tabs
 after only when there is a tab to its right), **Pin** or **Unpin**, **Link with tab...** or
-**Unlink tab**, and **Move to new window**. On the tab in front the menu goes on with **Split right**, **Split down** and
+**Unlink tab** (after 0.7.0), and **Move to new window**. On the tab in front the menu goes on
+with **Split right**, **Split down** and
 **Open in new window**, then the tab's file rows — Rename, Move, Bookmark, Copy path,
 Delete and the rest of the [file menu](/docs/app/files/#the-right-click-menu), plus **Add
-file property**, **Find...** and **Replace...** on a note, and **Open linked view**, whose
+file property**, **Find...** and **Replace...** on a note, and **Open linked view** (after 0.7.0), whose
 rows open a [linked view](/docs/app/panes/#linked-views) of the tab's file beside it. The
 right click does not bring the tab to the front. The view header's **More options** offers the same split and window
 rows.
@@ -74,6 +80,8 @@ a new tab, `Ctrl + W` unpins it rather than closing it, and Close others and Clo
 leave it open. **Toggle pin** in the command palette pins and unpins the tab in front.
 
 ### Linked tabs
+
+> **Note** Linking tabs came after 0.7.0.
 
 **Link with tab...** links a tab with another, as Obsidian does. Choose it and move the pointer:
 the tab group under it lights up in the accent, and a click there links your tab with the tab
@@ -153,18 +161,17 @@ about the whole vault:
 
 ## The status bar
 
-Along the bottom: the vault's status on the left, and the open note's word and character
-count on the right. While you are editing, the right-hand side also carries the cursor's
-line and column, the number of cursors when there is more than one, and the parser and
-shaping timings for the note you are in:
+In the bottom right corner: the latest status message, then the open note's backlinks, words
+and characters. While you are editing, the cursor's line and column come before the counts,
+with the number of cursors when there is more than one:
 
 ```
-Ln 212, Col 7  ·  parse 18.4 ms, 9120 spans  ·  shape 0.21 ms  ·  412 words, 2310 characters
+Ln 212, Col 7  ·  1 backlink  ·  412 words, 2310 characters
 ```
 
-Those timings are there on purpose rather than left in a debug build: the editor reparses
-the note in the background after each edit, and this is where you can see that it is keeping
-up. See [performance](/docs/reference/performance/).
+A canvas or a base shows no counts. Start Scoria with the environment variable
+`SCORIA_DEBUG_STATUS` set and the bar also shows how long the editor takes to parse and lay
+out the note. See [performance](/docs/reference/performance/).
 
 ## Navigating
 
@@ -182,18 +189,18 @@ Clicking a link to a note that does not exist creates it — the same as Obsidia
 same as pressing Enter in the quick switcher on a name nothing matches. See [managing
 notes](/docs/app/manage/).
 
-History is per window and linear: opening a note from the graph, from a link, from Files or
-from the switcher all push onto the same back stack.
+Each tab has its own back and forward history: a note opened in a tab from the graph, a link,
+Files or the switcher is added to that tab's.
 
 ## Keys
 
-Every shortcut in Scoria is an Obsidian command bound from its default hotkey, so your
-vault's `hotkeys.json` rebinds or unbinds all of them. The exceptions are `Ctrl + Q`, which
-quits, and the zoom keys below, which are Obsidian's View menu keys rather than hotkeys.
+Command shortcuts start from Obsidian's defaults, and your vault's `hotkeys.json` rebinds or
+unbinds them. `Ctrl + Q`, which quits, the zoom keys below, which are Obsidian's View menu
+keys, and the editing keys inside a view or a field are fixed. See [hotkeys](/docs/hotkeys/).
 
-The 210 commands Scoria can actually run are the ones the command palette offers; the rest
-are still listed in Settings' Hotkeys tab, so you can see your bindings for commands that
-do not do anything yet. The full list is in [commands and
+Scoria can run 210 commands, and the command palette offers the ones that apply where you
+are. Settings' Hotkeys tab also lists named commands that do not do anything yet, so you can
+see your bindings for them. The full list is in [commands and
 hotkeys](/docs/reference/commands/).
 
 ## Zoom and keeping a window on top
@@ -220,18 +227,21 @@ each tab's back and forward history; the zoom and the font size stay.
 
 ## The theme
 
-Colors come from your vault's `appearance.json` — the base theme (dark or light) and the
-accent color — and are read before the window opens, so the first frame is already right.
-A CSS theme (`cssTheme`) is not applied; that is a later phase.
+Choose the base color scheme (dark, light or the system's), the accent color, a theme and
+CSS snippets in **Settings → Appearance**. They come from your vault's `appearance.json` and
+its `themes/` and `snippets/` folders, so a vault opens with the choices you made in Obsidian.
+Scoria uses the custom properties a theme or snippet sets, such as its colors, and ignores its
+other CSS rules; see [what a theme can
+change](/docs/reference/compatibility/#tier-3-themes).
 
-Fonts come from `appearance.json` too: the interface font, the text font and the monospace
-font, with the font size.
+The interface, text and monospace fonts are chosen there too. After 0.7.0, the font size you
+set with the slider, the two font size commands or `Ctrl` + the mouse wheel is kept for the
+vault in Scoria's own folder, beside the zoom. `baseFontSize` in `appearance.json` is the
+starting size, read only until Scoria has kept one. In 0.7.0 the slider writes `baseFontSize`.
 
-> **Note** The default text and interface font is Liberation Sans rather than something more
-> modern, because the pinned GPUI cannot pick weights out of a variable font — with a
-> single-file variable font, nothing renders bold. Set `textFontFamily` and
-> `interfaceFontFamily` in `appearance.json` to any font with real static Bold faces and it
-> is honored.
+> **Note** The default text and interface font is Inter, which comes with Scoria. Scoria
+> cannot pick weights out of a variable font, so a font installed as a single variable file
+> has no bold. Choose one with separate Bold files.
 
 ## Next
 

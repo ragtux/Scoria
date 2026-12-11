@@ -18,6 +18,24 @@ Useful if you are filing a bug, reading the source, or deciding how much to trus
 | `scoria-formats` | On-disk formats: file kinds, `app.json` and friends, JSON Canvas 1.0, Bases YAML |
 | `scoria-commands` | The 244 command ids, names and default hotkeys |
 | `scoria-search` | The search query grammar, the matcher, and fuzzy search |
+| `scoria-cli` | The command line, the file argument and the one-window-per-vault handover |
+| `scoria-text` | The editor's text model: buffer, selections, undo, edit plans and Vim keys |
+| `scoria-suggest` | Autocompletion |
+| `scoria-composer` | The Note composer: merging and extracting notes |
+| `scoria-canvas` | The canvas model: geometry, selection, and edits with undo |
+| `scoria-bases` | The Bases expression language |
+| `scoria-pdf` | PDF rendering, outlines and text |
+| `scoria-math` | TeX math, typeset with KaTeX's syntax |
+| `scoria-highlight` | Code highlighting, ported from Prism |
+| `scoria-mermaid` | Mermaid diagram layout |
+| `scoria-export` | Export to PDF, and a canvas as an image |
+| `scoria-audio` | The audio recorder and player, and video file headers |
+| `scoria-paste` | What a paste or a drop writes |
+| `scoria-spell` | Spellcheck with Hunspell dictionaries |
+| `scoria-templates` | Template placeholders and date formats |
+| `scoria-control` | The control socket's types, method table and client |
+| `scoria-mcp` | An MCP server that starts and drives Scoria through the control socket |
+| `scoria-llm-mcp` | A separate MCP server in front of a local language model. The app does not use it |
 | `scoria-bench` | Benchmarks: the synthetic vault generator and the index timer |
 
 ## The one-parser rule

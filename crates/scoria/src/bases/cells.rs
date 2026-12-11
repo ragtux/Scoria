@@ -17,8 +17,8 @@ use std::path::PathBuf;
 
 use crate::reading::EmbedSource;
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER};
-use gpui::{div, prelude::*, px, AnyElement, SharedString};
-use scoria_bases::{Cell, Column, ColumnSource, Row, Table, Value};
+use gpui::{div, prelude::*, px, SharedString};
+use scoria_bases::{Cell, Column, ColumnSource, Group, Row, Table, Value};
 
 /// Padding inside a cell and a header, left and right. **Unprobed**: the
 /// headers of `Layout.base` abut exactly (344 + 92 = 436, 436 + 88 = 524), so
@@ -172,13 +172,24 @@ pub enum Line {
 /// shape; a grouped view whose groups came back empty falls back to the flat
 /// rows so nothing disappears.
 pub fn lines_for(table: &Table, grouped: bool) -> Vec<Line> {
-    lines_for_table(table, grouped, false)
+    lines_for_table(table, grouped, false, &|_| false)
 }
 
 /// The same, with a summary line under each group heading when the view
 /// has `summaries` -- observed: `bases-group-heading`, then the
-/// `bases-table-group-summary-row`, then the group's rows.
-pub fn lines_for_table(table: &Table, grouped: bool, summaries: bool) -> Vec<Line> {
+/// `bases-table-group-summary-row`, then the group's rows -- and without
+/// the rows of a group `folded` answers true for.
+///
+/// **Observed** on 1.15.1 (`tools/obsidian-probe/results/2026-12-10-gate-day6.json`,
+/// `s31` `afterClickOnValue`, `s40` `the foot under a fold`): a folded
+/// group keeps its heading and its summary row and loses its rows -- 120 px
+/// of heading, summary and two rows became 60.
+pub fn lines_for_table(
+    table: &Table,
+    grouped: bool,
+    summaries: bool,
+    folded: &dyn Fn(&Group) -> bool,
+) -> Vec<Line> {
     if grouped && !table.groups.is_empty() {
         let mut out = Vec::with_capacity(table.rows.len() + 2 * table.groups.len());
         for (g, group) in table.groups.iter().enumerate() {
@@ -186,7 +197,9 @@ pub fn lines_for_table(table: &Table, grouped: bool, summaries: bool) -> Vec<Lin
             if summaries {
                 out.push(Line::Summary(g));
             }
-            out.extend((0..group.rows.len()).map(|ix| Line::Row { group: Some(g), ix }));
+            if !folded(group) {
+                out.extend((0..group.rows.len()).map(|ix| Line::Row { group: Some(g), ix }));
+            }
         }
         out
     } else {
@@ -249,23 +262,55 @@ pub fn renders_title_as_link(columns: &[Column], row: &Row) -> bool {
     }
 }
 
-/// The height of a group header, which is the header row's own observed
-/// 30 px reused — no grouped view's DOM was ever captured.
+/// The height of a group header: `.bases-group-heading` measured 30 px
+/// (`2026-12-10-gate-day6.json`, `s31` `style.heading`).
 pub const GROUP_HEIGHT: f32 = 30.;
+
+/// The value a group heading shows, as text: what the control socket
+/// reports and what [`group_header`] draws for everything but a checkbox
+/// and a list. A boolean reads `[x]` or `[ ]` here, since its heading is a
+/// box with no text.
+pub fn group_value_text(value: &Value) -> String {
+    match value {
+        Value::Bool(true) => "[x]".to_string(),
+        Value::Bool(false) => "[ ]".to_string(),
+        other => scoria_bases::table::heading_text_of(other),
+    }
+}
 
 /// A `groupBy` header, shared by every layout that draws one.
 ///
-/// The colours are probed (2026-11-04, `theme-plugins.mjs`): a grouped
-/// table sits on `--bases-table-group-background`, and its
-/// `.bases-group-heading` reads the value in the normal colour. **Unprobed**:
-/// the shape — Obsidian puts the property's name (in
-/// `--bases-group-heading-property-color`) above the value and no count;
-/// this keeps one shape for every layout, the key with the group's size as
-/// a faint flair, the way the search view labels a file. A group with no key
-/// is Obsidian's "no value for this property" group, and the word it uses was
-/// never read; "Empty" is what the property editor writes for a blank value.
-pub fn group_header(ix: usize, key: Option<&str>, rows: usize, theme: &Theme) -> AnyElement {
-    div()
+/// **Observed** on 1.15.1 (`tools/obsidian-probe/results/2026-12-10-gate-day6.json`,
+/// `s30` `headings`, `s31` `style`/`hover`/`rightClick`): one 30 px flex
+/// row, 8 px of left padding and a 4 px gap, holding
+///
+/// - `.bases-group-property`, the grouped property's label as the column
+///   header writes it, 12 px, weight 400, muted;
+/// - `.bases-group-value`, the value, 13.125 px, weight 600, in the normal
+///   text colour: the string; a number plain; `None` for the no-value
+///   group; a **disabled checkbox** and no text for a boolean; a list's
+///   items as the cell draws them. A date reads as Scoria's date cells do
+///   (ISO) where Obsidian writes the system's short date -- the cells'
+///   own accepted difference;
+/// - `.collapse-indicator`, a 10 px `chevron-right` in a 14 px box, faint,
+///   turned a quarter to point down while the group is open and lying as
+///   drawn once it is folded.
+///
+/// There is **no count**, no hover wash, no tooltip and no menu. `folded`
+/// is `None` for a layout whose groups do not fold here (cards and the
+/// list), which then draws no chevron; the caller hangs the click on what
+/// this returns.
+///
+/// The ground is probed (2026-11-04, `theme-plugins.mjs`): a grouped table
+/// sits on `--bases-table-group-background`.
+pub fn group_header(
+    ix: usize,
+    label: &str,
+    value: &Value,
+    folded: Option<bool>,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let mut row = div()
         .id(("bases-group", ix))
         .flex()
         .flex_row()
@@ -273,29 +318,96 @@ pub fn group_header(ix: usize, key: Option<&str>, rows: usize, theme: &Theme) ->
         .flex_shrink_0()
         .w_full()
         .h(px(GROUP_HEIGHT))
-        .px(px(CELL_PAD))
-        .gap(px(8.))
+        .pl(px(CELL_PAD))
+        .gap(px(4.))
         .bg(theme.tokens.bases_table_group_background)
         .border_b_1()
         .border_color(theme.tokens.table_border_color)
         .child(
             div()
-                .min_w_0()
-                .whitespace_nowrap()
-                .overflow_hidden()
-                .text_ellipsis()
-                .text_size(px(FONT_UI_SMALL))
-                .text_color(theme.tokens.text_normal)
-                .child(SharedString::from(key.unwrap_or("Empty").to_string())),
-        )
-        .child(
-            div()
                 .flex_shrink_0()
+                .whitespace_nowrap()
                 .text_size(px(FONT_UI_SMALLER))
-                .text_color(theme.tokens.text_faint)
-                .child(SharedString::from(rows.to_string())),
-        )
-        .into_any_element()
+                .text_color(theme.tokens.text_muted)
+                .child(SharedString::from(label.to_string())),
+        );
+    let value_box = div()
+        .min_w_0()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(4.))
+        .whitespace_nowrap()
+        .overflow_hidden()
+        .text_size(px(GROUP_VALUE_SIZE))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(theme.tokens.text_normal);
+    row = row.child(match value {
+        Value::Bool(checked) => value_box.child(checkbox(*checked, theme)),
+        // `.multi-select-pill`, as the table's list cells draw their items.
+        Value::List(_) | Value::Tags(_) => {
+            let items: Vec<String> = match value {
+                Value::List(items) => items.iter().map(|v| v.to_string()).collect(),
+                Value::Tags(tags) => tags.clone(),
+                _ => Vec::new(),
+            };
+            value_box.children(items.into_iter().map(|item| {
+                div()
+                    .flex_shrink_0()
+                    .px(px(6.))
+                    .h(px(20.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(4.))
+                    .bg(theme.tokens.pill_background)
+                    .border_1()
+                    .border_color(theme.tokens.pill_border_color)
+                    .text_size(px(FONT_UI_SMALL))
+                    .font_weight(gpui::FontWeight::NORMAL)
+                    .text_color(theme.tokens.pill_color)
+                    .child(SharedString::from(item))
+            }))
+        }
+        other => value_box.child(SharedString::from(group_value_text(other))),
+    });
+    if let Some(folded) = folded {
+        row = row.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .w(px(14.))
+                .h_full()
+                .child(crate::assets::icon(
+                    if folded {
+                        "chevron-right"
+                    } else {
+                        "chevron-down"
+                    },
+                    10.,
+                    theme.tokens.text_faint,
+                )),
+        );
+    }
+    row
+}
+
+/// `.bases-group-value`'s font size, as computed: 13.125 px.
+const GROUP_VALUE_SIZE: f32 = 13.125;
+
+/// What the control socket reports for one group: the key, the row count,
+/// and the heading as drawn -- its label, its value's text (`None`, `[x]`),
+/// and whether it is folded. The one group of a view that does not group
+/// has no heading, so `label` is `None` and both read null.
+pub fn group_json(group: &Group, label: Option<&str>, folded: bool) -> serde_json::Value {
+    serde_json::json!({
+        "key": group.key,
+        "rows": group.rows.len(),
+        "label": label,
+        "value": label.map(|_| group_value_text(&group.value)),
+        "folded": folded,
+    })
 }
 
 #[cfg(test)]
@@ -395,5 +507,99 @@ mod tests {
         assert_eq!(cell_text(&c), "Cannot find function \"x\"");
         c.text = "something".to_string();
         assert_eq!(cell_text(&c), "something");
+    }
+
+    #[test]
+    fn a_group_headings_value_reads_as_obsidians_does() {
+        // 2026-12-10 gate day 6, `s30`: `None` for the no-value group, a
+        // number plain and without separators, a checkbox with no text, an
+        // empty string and an empty list as nothing at all.
+        assert_eq!(group_value_text(&Value::Null), "None");
+        assert_eq!(group_value_text(&Value::Str("blocked".into())), "blocked");
+        assert_eq!(group_value_text(&Value::Number(1234567.891)), "1234567.891");
+        assert_eq!(group_value_text(&Value::Number(0.5)), "0.5");
+        assert_eq!(group_value_text(&Value::Number(28.)), "28");
+        assert_eq!(group_value_text(&Value::Bool(true)), "[x]");
+        assert_eq!(group_value_text(&Value::Bool(false)), "[ ]");
+        assert_eq!(group_value_text(&Value::Str(String::new())), "");
+        assert_eq!(group_value_text(&Value::List(Vec::new())), "");
+        // What the socket reports carries the label and no count in it.
+        let group = Group {
+            key: None,
+            value: Value::Null,
+            rows: Vec::new(),
+        };
+        assert_eq!(
+            group_json(&group, Some("state"), true),
+            serde_json::json!({
+                "key": null, "rows": 0, "label": "state", "value": "None", "folded": true,
+            })
+        );
+        // The one group of an ungrouped view has no heading to report.
+        assert_eq!(
+            group_json(&group, None, false),
+            serde_json::json!({
+                "key": null, "rows": 0, "label": null, "value": null, "folded": false,
+            })
+        );
+    }
+
+    #[test]
+    fn a_folded_group_keeps_its_heading_and_summary_and_loses_its_rows() {
+        let row = |name: &str| Row {
+            file: std::sync::Arc::new(scoria_bases::FileData {
+                name: name.into(),
+                path: format!("{name}.md"),
+                ..Default::default()
+            }),
+            cells: Vec::new(),
+            image: None,
+        };
+        let group = |key: &str, rows: Vec<Row>| Group {
+            key: Some(key.into()),
+            value: Value::Str(key.into()),
+            rows,
+        };
+        let groups = vec![
+            group("blocked", vec![row("Item 3"), row("Item 6")]),
+            group("done", vec![row("Item 2")]),
+        ];
+        let table = Table {
+            columns: Vec::new(),
+            rows: groups.iter().flat_map(|g| g.rows.clone()).collect(),
+            groups,
+            all_groups: Vec::new(),
+            limited: false,
+            unknown_kind: None,
+        };
+        let folded = |g: &Group| g.fold_key() == "String:blocked";
+        // `s40` `the foot under a fold`: heading, summary row, no rows.
+        assert_eq!(
+            lines_for_table(&table, true, true, &folded),
+            vec![
+                Line::Group(0),
+                Line::Summary(0),
+                Line::Group(1),
+                Line::Summary(1),
+                Line::Row {
+                    group: Some(1),
+                    ix: 0
+                },
+            ]
+        );
+        // `s31` `noSummaries`: no summary line without `summaries`.
+        assert_eq!(
+            lines_for_table(&table, true, false, &folded),
+            vec![
+                Line::Group(0),
+                Line::Group(1),
+                Line::Row {
+                    group: Some(1),
+                    ix: 0
+                },
+            ]
+        );
+        // The fold hides rows from the body only: the table still has them.
+        assert_eq!(table.rows.len(), 3);
     }
 }

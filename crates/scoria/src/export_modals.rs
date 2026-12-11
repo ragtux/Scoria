@@ -675,8 +675,10 @@ impl ImageExport {
 }
 
 impl Render for ImageExport {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.global::<Theme>().clone();
+        // The image is in device pixels, as Obsidian's is.
+        self.options.device_scale = f64::from(window.scale_factor());
         let o = self.options;
         let cell = ((o.zoom + 1.0) / 0.05)
             .round()

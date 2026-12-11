@@ -34,10 +34,11 @@ What the table says:
   tree, not from a line scanner, and costs 563 ms for 35 MB on a *single* thread — about
   60 MB/s — and 11 ms with the thread pool.
 - **Single-threaded, the gate still passes with margin.** 895 ms warm on one thread, against
-  a 2-second budget, is the number that matters for a modest machine.
+  a 2-second budget, is the closest of these to a modest machine, but it is still one thread of
+  the reference machine.
 
 > **Note** These are warm-cache numbers. Cold, the read stage grows by whatever your disk
-> costs; the gate was checked cold and passed with margin.
+> costs. The development notes say the gate also passes cold, but record no cold timings.
 
 ### Reproducing it
 
@@ -74,9 +75,9 @@ What the table says:
 - **Incremental reparse** of just the edited block is the planned follow-up, and is what
   would bring that 244 ms down.
 
-The editor's own timings are in the status bar while you edit — parse time, span count and
-shaping time — so you can see this on your own note rather than taking the table's word for
-it.
+Start Scoria with the environment variable `SCORIA_DEBUG_STATUS=1` and the status bar shows
+the editor's own timings while you edit — parse time, span count and shaping time — so you can
+see this on your own note. Without it the status bar does not show them.
 
 ### Reproducing it
 

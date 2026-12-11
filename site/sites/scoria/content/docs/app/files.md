@@ -27,7 +27,7 @@ Five icon buttons across the top of the pane, the ones Obsidian puts there:
 | Button | Does |
 |---|---|
 | New note | `file-explorer:new-file`, which follows `newFileLocation` |
-| New folder | `file-explorer:new-folder`: an `Untitled` folder at the vault root, its name open for typing on the row |
+| New folder | `file-explorer:new-folder`: an `Untitled` folder at the vault root, its name open for typing on the row (in 0.7.0, a prompt asks for the name first) |
 | Change sort order | A menu of the six orders, with a check on the one in force |
 | Auto-reveal current file | A toggle; it wears the accent color while on |
 | Expand all / Collapse all | The label follows the tree — one folder opened by hand makes it *Collapse all* |
@@ -75,8 +75,8 @@ border rather than a selection wash.
 
 A "known kind" is a note, an image, an audio file, a video, a PDF, a Canvas or a Base. A
 `.zip` or a `.xlsx` in your vault is an unknown kind: with `showUnsupportedFiles` off it is
-not listed, with it on it is listed but clicking it does nothing — Scoria has no handler to
-open it with.
+not listed. With it on it is listed, but clicking it only says the file is not supported yet;
+use **Open in default app** on its right-click menu instead.
 
 ## Reveal the open note
 
@@ -106,17 +106,20 @@ Right-click a file or a folder for:
 | Delete | Rename... |
 | | Delete |
 
+A note's menu also has **Merge entire file with...**, below Bookmark.
+
 **Copy path** opens a submenu, the same one every file menu in Scoria draws: **as Obsidian
 URL** (`obsidian://open?vault=…&file=…`), **from vault folder** (the path inside the vault, a
 note's `.md` dropped: `Projects/Plan`, but `Boards/Map.canvas`) and **from system root** (the
-full path on disk). A folder has the two path rows alone. Each says so in a notice.
+full path on disk). A folder has the two path rows alone. Each says so in a notice. The submenu
+came after 0.7.0, where Copy path copies the vault path; a Bases row's menu still does that.
 
 **Open in new window** opens the file in a [popout window](/docs/app/window/#popout-windows)
-of its own. **New folder** asks nothing first, as in Obsidian: it makes `Untitled` (then
+of its own. After 0.7.0, **New folder** asks nothing first, as in Obsidian: it makes `Untitled` (then
 `Untitled 1`, `Untitled 2`, …) at once, in the folder you right-clicked or, from the header,
 the command and the empty space, at the vault root, and opens the name on its row. Type a name
 and press `Enter` or click away to rename it; `Escape` keeps it as `Untitled`, and the folder
-stays either way. A right click on the empty space below the last row offers the four New rows
+stays either way. In 0.7.0 it asks for the name before it makes the folder. A right click on the empty space below the last row offers the four New rows
 alone, rooted at the vault. Several rows are commands too, so they can have a key of their
 own — `file-explorer:new-file`, `file-explorer:new-folder`, `file-explorer:move-file`,
 `workspace:edit-file-title` (`F2`), `file-explorer:duplicate-file`, `app:delete-file`.
@@ -133,10 +136,14 @@ a sync client, Obsidian in another window — appears or disappears here within 
 without a refresh. A folder moved into the vault is walked and added whole; a folder removed
 takes everything under it out of the index.
 
+In 0.7.0, renaming, moving or deleting an empty folder in Scoria can leave its old row in the
+tree until some other file or folder changes. That is fixed after 0.7.0.
+
 ## Not yet
 
-- **Pasting or dropping attachments into the vault.** Put the file in the folder yourself;
-  the tree will notice.
+- **Dropping files from a file manager onto the Files view.** Put the file in the folder
+  yourself and the tree will notice, or paste or drop it [into a
+  note](/docs/app/editing/), which copies it into the vault and embeds it.
 
 ## Bookmarks
 

@@ -1,100 +1,158 @@
 ---
 title: Download
 layout: page
-description: Download Scoria 0.7.0 for Linux, Windows or macOS — one archive per platform with a SHA256SUMS file, on a permanent address that always resolves to the newest release. There is no installer: unpack it and run it against a vault. Free software under the MIT license.
+description: Download Scoria 0.7.0 for Windows, macOS or Linux, with steps for opening it the first time and choosing your notes. Free, with no account and no installer.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">v0.7.0 · MIT · no installer, no account</span>
-  <h1>Unpack it and point it at a vault.</h1>
+  <span class="badge pre">Version 0.7.0 · free · no account</span>
+  <h1>Download Scoria</h1>
   <p class="lede">
-    Every release builds one archive per platform and a <code>SHA256SUMS</code> file over all of
-    them, published on both forges. There is nothing to install and nothing to configure: the
-    archive holds a single binary, and the binary takes the path to your vault.
+    Download it, unpack it and open it. There is no installer. Before you open notes you care
+    about, <a href="#backup">make a backup</a>.
   </p>
   <div class="btn-row">
     <a class="btn primary" id="dl-main" data-dl-main
        href="https://github.com/ragtux/scoria/releases/latest/download/scoria-linux-x86_64.tar.gz">Download for Linux</a>
-    <a class="btn" href="/releases/">What is in 0.7.0</a>
-    <a class="btn" href="/docs/install/">Installing, in the manual</a>
+    <a class="btn" href="/releases/">What's new in 0.7.0</a>
   </div>
-  <p class="dim small" style="margin-top:22px">
-    That address has no version in it and always resolves to the newest release; each release
-    also carries the same archives named for their tag. GitHub carries all three platforms, and
-    because the homelab Forgejo runner has only a Linux container,
-    <a href="https://git.ragtux.com/ragtux/scoria/releases">git.ragtux.com</a> carries the Linux
-    archive — the same build from the same tag.
-  </p>
 </section>
 
 <section class="band">
-  <h2>Pick your platform</h2>
-  <p class="notice">
-    <strong>Linux is the platform Scoria is developed on</strong>, and the one that gets the
-    hours. Since 0.3.1 the Windows and macOS builds are run on real hardware too, each drawing
-    its own platform's window. They still see a fraction of the use Linux does, so if one of
-    them misbehaves an <a href="https://github.com/ragtux/scoria/issues">issue</a> is genuinely
-    useful.
-  </p>
+  <h2>Choose your computer</h2>
   <div class="dl-grid">
-    <div class="dl" data-platform="linux">
-      <h3>Linux</h3>
-      <p class="os">x86-64 · <code>.tar.gz</code> · about 13 MB</p>
-      <a class="btn primary" href="https://github.com/ragtux/scoria/releases/latest/download/scoria-linux-x86_64.tar.gz">Download 0.7.0</a>
-      <ul>
-        <li>Needs a Vulkan-capable driver; Wayland and X11 both work</li>
-        <li>The reference machine: NixOS on Wayland with an NVIDIA GPU</li>
-        <li>On NixOS, run it through the repository's <code>shell.nix</code>, which supplies the
-        X11, Wayland and Vulkan libraries GPUI loads at run time</li>
-      </ul>
-    </div>
     <div class="dl" data-platform="windows">
       <h3>Windows</h3>
-      <p class="os">x86-64 · <code>.zip</code> · about 9 MB</p>
+      <p class="os">Windows 10 or 11 · x86-64 · <code>.zip</code> · about 24 MB</p>
       <a class="btn" href="https://github.com/ragtux/scoria/releases/latest/download/scoria-windows-x86_64.zip">Download 0.7.0</a>
       <ul>
-        <li>Run on Windows 11: starts, opens a vault and draws the hidden frame there too</li>
-        <li>Not code signed: SmartScreen warns on first launch —
-        <em>More info › Run anyway</em></li>
+        <li>For 64-bit Intel or AMD computers; tested on Windows 11</li>
+        <li>Needs graphics that support Direct3D 11</li>
       </ul>
     </div>
     <div class="dl" data-platform="macos">
       <h3>macOS</h3>
-      <p class="os">Apple silicon (arm64) · <code>.tar.gz</code> · about 7 MB</p>
+      <p class="os">Apple silicon · <code>.tar.gz</code> · about 23 MB</p>
       <a class="btn" href="https://github.com/ragtux/scoria/releases/latest/download/scoria-macos-aarch64.tar.gz">Download 0.7.0</a>
       <ul>
-        <li>Run on Apple silicon, where it draws Obsidian's macOS frame and uses the
-        platform's text system; there is no Intel build</li>
-        <li>Not notarized: open it the first time with <em>right-click › Open</em>, or clear the
-        quarantine flag with <code>xattr -d com.apple.quarantine</code></li>
+        <li>For Macs with an M1 chip or later</li>
+        <li>There is no version for Intel Macs. To check yours, open <em>Apple menu › About
+        This Mac</em></li>
+      </ul>
+    </div>
+    <div class="dl" data-platform="linux">
+      <h3>Linux</h3>
+      <p class="os">x86-64 · <code>.tar.gz</code> · about 30 MB</p>
+      <a class="btn" href="https://github.com/ragtux/scoria/releases/latest/download/scoria-linux-x86_64.tar.gz">Download 0.7.0</a>
+      <ul>
+        <li>Needs a Vulkan graphics driver; works on Wayland and X11</li>
+        <li>On NixOS, see the <a href="/docs/install/#on-nixos">extra step</a></li>
       </ul>
     </div>
   </div>
   <p class="dim small" style="margin-top:18px">
-    Check what you downloaded against
-    <a href="https://github.com/ragtux/scoria/releases/latest/download/SHA256SUMS"><code>SHA256SUMS</code></a> from the same release:
-    <code>sha256sum -c --ignore-missing SHA256SUMS</code> on Linux,
-    <code>shasum -a 256 -c --ignore-missing SHA256SUMS</code> on macOS,
-    <code>Get-FileHash</code> on Windows. It lists both names of every archive, so the check
-    works whichever address you took.
-    <a href="/releases/">Build provenance and the signing key →</a>
+    Scoria is developed and used daily on Linux. The Windows and macOS versions are run on real
+    computers but get far less use, so <a href="https://github.com/ragtux/scoria/issues">problem
+    reports</a> are especially useful.
   </p>
 </section>
 
-<section class="band">
-  <h2>Running it</h2>
+<section class="band" id="first-open">
+  <h2>Open it for the first time</h2>
   <p class="lede">
-    Scoria takes a vault as its argument. A vault is a folder of Markdown files — if Obsidian
-    opens it, Scoria opens it, and it does not matter whether the folder has an
-    <code>.obsidian</code> directory in it yet.
+    Scoria isn't signed with a Microsoft or Apple developer certificate, so your computer can't
+    confirm who made it and may warn you. Continue only if you downloaded Scoria from this site
+    or its GitHub page, and you trust it.
+  </p>
+  <div class="grid">
+    <div class="card">
+      <span class="k">Windows</span>
+      <h3>Extract, then open</h3>
+      <p>Right-click the download, choose <em>Extract All</em>, then open <code>scoria.exe</code>
+      in the extracted folder. If Windows shows a warning, choose <em>More info</em>, then
+      <em>Run anyway</em>.</p>
+    </div>
+    <div class="card">
+      <span class="k">macOS</span>
+      <h3>Unpack, then allow it</h3>
+      <p>Double-click the download to unpack it, then try to open <em>Scoria</em>. If macOS
+      blocks it, go to <em>System Settings › Privacy &amp; Security</em>, scroll down and choose
+      <em>Open Anyway</em>. On macOS 14 and earlier, you can right-click Scoria and choose
+      <em>Open</em> instead.</p>
+    </div>
+    <div class="card">
+      <span class="k">Linux</span>
+      <h3>Unpack, then run</h3>
+      <p>Unpack the download and run <code>scoria</code>. To add Scoria to your applications
+      menu, move the folder to where you want to keep it, open a terminal there and run
+      <code>./install.sh</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Choose your notes</h2>
+  <p class="lede">
+    A vault is the folder that holds your notes. When Scoria opens without one, click
+    <em>No vault</em> at the bottom left, then <em>Manage vaults…</em>.
+  </p>
+  <ul>
+    <li><strong>Starting fresh?</strong> Next to <em>Create new vault</em>, click
+    <em>Create</em>, then choose a name and a place for the folder.</li>
+    <li><strong>Already have notes, or use Obsidian?</strong> Next to <em>Open folder as
+    vault</em>, click <em>Open</em>, then choose your folder. Use a copy the first time.</li>
+    <li><strong>Just looking?</strong> Next to <em>Open sandbox vault</em>, click <em>Open</em>.
+    It is a temporary folder, so don't keep real work there.</li>
+  </ul>
+  <p class="dim small">
+    <a href="/docs/open-a-vault/">More about vaults →</a> ·
+    <a href="/docs/reference/troubleshooting/">Something not working? →</a>
+  </p>
+</section>
+
+<section class="band" id="backup">
+  <h2>Before you open notes you care about</h2>
+  <p class="lede">
+    Scoria is at version 0.7.0, and editing is newer than reading. Two precautions help protect
+    your notes:
+  </p>
+  <ul>
+    <li><strong>Make a backup.</strong> Copy the whole folder somewhere Scoria won't open it,
+    such as an external drive. Syncing alone isn't a backup, because it can copy mistakes
+    too.</li>
+    <li><strong>Try a copy first.</strong> Put some notes in a new folder and edit them in
+    Scoria. If you use Obsidian, open the folder there too and check that only your edits
+    changed.</li>
+  </ul>
+  <div class="btn-row" style="margin-top:12px">
+    <a class="btn" href="/docs/from-obsidian/">Coming from Obsidian</a>
+    <a class="btn" href="/docs/">Read the manual</a>
+  </div>
+</section>
+
+<section class="band" id="technical">
+  <h2>For technical users</h2>
+  <p class="lede">
+    You don't need anything below to use Scoria. It covers checking a download and using the
+    command line.
+  </p>
+  <p>
+    Each release includes
+    <a href="https://github.com/ragtux/scoria/releases/latest/download/SHA256SUMS"><code>SHA256SUMS</code></a>. Check your download with
+    <code>sha256sum -c --ignore-missing SHA256SUMS</code> on Linux,
+    <code>shasum -a 256 -c --ignore-missing SHA256SUMS</code> on macOS, or
+    <code>Get-FileHash</code> on Windows.
+    <a href="/releases/">Build provenance and the signing key →</a>
+  </p>
+  <p>
+    The download links always point to the newest release. GitHub has all three versions;
+    <a href="https://git.ragtux.com/ragtux/scoria/releases">git.ragtux.com</a> has the Linux one.
   </p>
   <figure class="code"><span class="code-lang">shell</span><pre><code>tar xf scoria-linux-x86_64.tar.gz
+cd scoria-v0.7.0-x86_64-unknown-linux-gnu
 ./scoria ~/notes                      # open a vault
 ./scoria ~/notes --note "Welcome"     # open it on a note
 ./scoria ~/notes --note "Spec#Parser" # open it scrolled to a heading</code></pre></figure>
-  <p class="dim small">
-    The manual's <a href="/docs/install/">install page</a> covers the command-line flags, and
-    <a href="/docs/open-a-vault/">open a vault</a> covers what happens on first launch.
-  </p>
+  <p class="dim small"><a href="/docs/install/">All the command-line options →</a></p>
 </section>
 
 <section class="band">
@@ -126,27 +184,5 @@ cargo test --workspace                      # the library suites, including the 
       separate commercial license because there is nothing to buy.
       <a href="/legal/">The license in plain words →</a></p>
     </div>
-  </div>
-</section>
-
-<section class="band">
-  <h2>Before you open a vault you care about</h2>
-  <p class="lede">
-    Scoria reads a vault well and writes one carefully, but writing is the newer half and this
-    is v0.7.0. Two habits cost nothing and remove the whole risk:
-  </p>
-  <ul>
-    <li><strong>Have a backup.</strong> A copy of the folder, or a git repository in it, or
-    whatever you already use. This is good advice for any editor and better advice for a young
-    one.</li>
-    <li><strong>Try it on a scratch vault first.</strong> Copy a handful of notes into a new
-    folder, edit them in Scoria, then open the folder in Obsidian and see that it looks like
-    nothing happened. That is the same check Scoria's own round-trip gate makes.</li>
-  </ul>
-  <div class="btn-row" style="margin-top:12px">
-    <a class="btn primary" href="/docs/">Read the manual</a>
-    <a class="btn" href="/releases/">Releases</a>
-    <a class="btn" href="/docs/from-obsidian/">Coming from Obsidian</a>
-    <a class="btn" href="/docs/reference/troubleshooting/">Troubleshooting</a>
   </div>
 </section>

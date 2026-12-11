@@ -324,6 +324,9 @@ pub enum EditorEvent {
         key: String,
         ty: props::PropertyType,
     },
+    /// "Automatic" was chosen: the workspace takes the key out of
+    /// `types.json`.
+    PropertyTypeCleared { key: String },
     /// Files or an image pasted or dropped into the note: the workspace,
     /// which owns the vault, saves them as attachments and answers with
     /// [`Editor::insert_attachments`].
@@ -368,8 +371,12 @@ pub struct ParseStats {
     pub parse_ms: f64,
     pub spans: usize,
     pub bytes: usize,
+    /// The note's body, as the status bar counts it
+    /// ([`scoria_text::count`]).
     pub words: usize,
     pub chars: usize,
+    /// How many properties the note has: the bar's own item.
+    pub properties: usize,
 }
 
 /// Running totals for the stress run: count, sum and maximum of a duration.
@@ -909,6 +916,12 @@ pub struct Editor {
     hovered_link: Option<(usize, Range<usize>)>,
     /// The property whose type menu is open.
     property_menu: Option<String>,
+    /// Whether that menu's "Property type" submenu is open.
+    property_menu_types: bool,
+    /// What the menu's Copy or Cut last put on the clipboard. Paste takes
+    /// the clipboard only while it still holds this: Obsidian pastes its
+    /// own `obsidian/properties` format and ignores plain text, YAML or not.
+    copied_property: Option<String>,
     /// Which surface `property_field`, `selected_pill` and `property_menu`
     /// belong to: the note's own block, the File properties pane, or the
     /// reading view's block. The other two edit through this editor -- the
@@ -1076,6 +1089,8 @@ impl Editor {
             hover_line: None,
             hovered_link: None,
             property_menu: None,
+            property_menu_types: false,
+            copied_property: None,
             property_surface: PropertySurface::Note,
             table_field: None,
             table_select: None,
@@ -2995,8 +3010,8 @@ impl Editor {
                     };
                     let elapsed = started.elapsed();
                     let spans = lines.iter().map(Vec::len).sum();
-                    let words = text.split_whitespace().count();
-                    let chars = text.chars().count();
+                    let counts = scoria_text::count::count_note(&text);
+                    let (words, chars) = (counts.words, counts.chars);
                     (
                         lines,
                         elapsed,
@@ -3056,6 +3071,9 @@ impl Editor {
                     bytes: result.3,
                     words: result.4,
                     chars: result.5,
+                    // The block is a few lines: read here from the text as
+                    // it stands rather than carried through the parse.
+                    properties: editor.properties().map_or(0, |block| block.entries.len()),
                 };
                 editor.parse_samples.add(parse_ms);
                 if editor.generation == generation {
@@ -3770,17 +3788,8 @@ impl Editor {
         // field it just commits, since there is nothing after it.
         if let Some(field) = self.property_field.clone() {
             self.commit_property_field(Some(window), cx);
-            // The key the commit left behind: what was typed, for both a
-            // rename and a newly named row.
-            let key = field.text.trim().to_string();
-            if field.part == Part::Key && !key.is_empty() {
-                if let Some(row) = self.property_rows().into_iter().find(|r| r.key == key) {
-                    self.property_field = Some(Field::new(
-                        Target::Existing(key),
-                        Part::Value,
-                        row.edit_text,
-                    ));
-                }
+            if field.part == Part::Key {
+                self.open_value_of_named_key(&field);
             }
             cx.notify();
             return;
@@ -5008,6 +5017,28 @@ impl Editor {
         scoria_cache::note_properties(self.buf.text())
     }
 
+    /// Whether `types.json` names the key whose menu is open.
+    fn property_menu_assigned(&self) -> bool {
+        self.property_menu
+            .as_ref()
+            .is_some_and(|key| self.property_types.types.contains_key(key))
+    }
+
+    /// The menu's Copy: the property as it is written, key and value, with
+    /// a newline (`due: 2026-12-07\n`, a list with its item lines). Says
+    /// whether there was such a property.
+    fn copy_property(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        let Some(text) = self
+            .properties()
+            .and_then(|block| properties::copied_text(self.buf.text(), &block, key))
+        else {
+            return false;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+        self.copied_property = Some(text);
+        true
+    }
+
     /// The display rows of the block, with each key's assigned type.
     fn property_rows(&self) -> Vec<properties::Row> {
         let Some(block) = self.properties() else {
@@ -5125,6 +5156,8 @@ impl Editor {
             selected_pill: e.selected_pill.filter(|_| own),
             mode: PropertiesInDocument::Visible,
             menu: e.property_menu.clone().filter(|_| own),
+            menu_types: e.property_menu_types,
+            menu_assigned: e.property_menu_assigned(),
             heading: false,
             edits_rows: true,
             on_action: Rc::new({
@@ -5288,6 +5321,8 @@ impl Editor {
             selected_pill: e.selected_pill,
             mode: PropertiesInDocument::Visible,
             menu: None,
+            menu_types: false,
+            menu_assigned: false,
             heading: true,
             edits_rows: false,
             on_action: Rc::new(|_, _, _| {}),
@@ -5418,6 +5453,7 @@ impl Editor {
             }
             PropertyAction::Remove { key } => {
                 self.property_field = None;
+                self.property_menu = None;
                 self.apply_property_changes(&[props::Change::Remove { key }], Some(window), cx);
             }
             PropertyAction::Retype { key, ty } => {
@@ -5447,6 +5483,42 @@ impl Editor {
                 } else {
                     Some(key)
                 };
+                self.property_menu_types = false;
+                cx.notify();
+            }
+            PropertyAction::OpenTypeSubmenu => {
+                self.property_menu_types = !self.property_menu_types;
+                cx.notify();
+            }
+            // "Automatic" takes the key out of `types.json` and leaves the
+            // note alone; the row goes back to the type its value gives.
+            PropertyAction::Automatic { key } => {
+                self.property_menu = None;
+                self.property_types.types.shift_remove(&key);
+                cx.emit(EditorEvent::PropertyTypeCleared { key });
+                cx.notify();
+            }
+            PropertyAction::Copy { key } => {
+                self.property_menu = None;
+                self.copy_property(&key, cx);
+                cx.notify();
+            }
+            PropertyAction::Cut { key } => {
+                self.property_menu = None;
+                if self.copy_property(&key, cx) {
+                    self.property_field = None;
+                    self.apply_property_changes(&[props::Change::Remove { key }], Some(window), cx);
+                }
+                cx.notify();
+            }
+            PropertyAction::Paste => {
+                self.property_menu = None;
+                let clipboard = cx.read_from_clipboard().and_then(|item| item.text());
+                if let Some(change) =
+                    properties::paste_change(self.copied_property.as_deref(), clipboard.as_deref())
+                {
+                    self.apply_property_changes(&[change], Some(window), cx);
+                }
                 cx.notify();
             }
         }
@@ -5989,6 +6061,19 @@ impl Editor {
     /// the caret still there afterwards. The bytes are the commit's alone: a
     /// freshly opened input writes nothing until it is typed into.
     fn enter_property_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Enter on a row's name writes the key and goes on to its value, as
+        // Tab does: Obsidian's key input moves focus into the row's value
+        // field, for a row being added
+        // ([[Specification#Observed properties behavior, Obsidian 1.14.4]])
+        // and for a rename (Parity gate day 3).
+        if let Some(field) = self.property_field.clone() {
+            if properties::names_a_row(&field) {
+                self.commit_property_field(Some(window), cx);
+                self.open_value_of_named_key(&field);
+                cx.notify();
+                return;
+            }
+        }
         let again = match self.property_field.as_ref() {
             Some(field) => match (field.key(), field.list.as_ref()) {
                 (Some(key), Some(list)) if list.index >= list.items.len() => Some(key.to_string()),
@@ -6005,6 +6090,23 @@ impl Editor {
             self.property_field = Some(row.append_field());
         }
         cx.notify();
+    }
+
+    /// After a key field is committed: opens the value of the property it
+    /// named. The key the commit left behind is what was typed, for both a
+    /// rename and a newly named row; an empty one named nothing.
+    fn open_value_of_named_key(&mut self, key_field: &Field) {
+        let key = key_field.text.trim().to_string();
+        if key.is_empty() {
+            return;
+        }
+        if let Some(row) = self.property_rows().into_iter().find(|r| r.key == key) {
+            self.property_field = Some(Field::new(
+                Target::Existing(key),
+                Part::Value,
+                row.edit_text,
+            ));
+        }
     }
 
     /// Backspace in a properties field: Obsidian's two-press pill gesture in
@@ -7791,6 +7893,8 @@ impl Element for EditorElement {
                 selected_pill: editor.selected_pill.filter(|_| own),
                 mode: editor.properties_in_document,
                 menu: editor.property_menu.clone().filter(|_| own),
+                menu_types: editor.property_menu_types,
+                menu_assigned: editor.property_menu_assigned(),
                 heading: true,
                 edits_rows: true,
                 on_action: Rc::new({

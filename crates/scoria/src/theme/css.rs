@@ -74,23 +74,31 @@ impl Declaration {
     }
 }
 
-/// Classify a selector list: the scope, theme and specificity of its most
-/// specific part that the scanner understands, or `None` when no part is a
-/// compound of `html`, `body`, `:root`, `.theme-dark` and `.theme-light`.
-pub fn classify(selector: &str) -> Option<(Scope, Themes, (u8, u8, u8))> {
-    let mut best: Option<(Scope, Themes, (u8, u8, u8))> = None;
+/// One part of a selector list, as the scanner reads it: the element it
+/// declares on, the base theme it applies in, and its specificity.
+pub type Part = (Scope, Themes, (u8, u8, u8));
+
+/// Classify a selector list: the scope, theme and specificity of every part
+/// that the scanner understands, in the list's order; empty when no part is
+/// a compound of `html`, `body`, `:root`, `.theme-dark` and `.theme-light`.
+///
+/// Each part is a selector of its own, as in CSS: `.theme-dark, .theme-light`
+/// declares in both themes, and a rule matched through two parts takes the
+/// specificity of the more specific one that matches, which the cascade
+/// settles because every part's declaration carries the same order.
+pub fn classify(selector: &str) -> Vec<Part> {
+    let mut parts = Vec::new();
     for part in selector.split(',') {
-        let Some(c) = classify_compound(part.trim()) else {
-            continue;
-        };
-        if best.is_none_or(|b| c.2 > b.2) {
-            best = Some(c);
+        if let Some(c) = classify_compound(part.trim()) {
+            if !parts.contains(&c) {
+                parts.push(c);
+            }
         }
     }
-    best
+    parts
 }
 
-fn classify_compound(part: &str) -> Option<(Scope, Themes, (u8, u8, u8))> {
+fn classify_compound(part: &str) -> Option<Part> {
     if part.is_empty()
         || part.contains(char::is_whitespace)
         || part.contains(['>', '+', '~', '[', '(', '#'])
@@ -202,10 +210,11 @@ fn strip_comments(css: &str) -> String {
 }
 
 /// What a block on the stack means for the declarations inside it.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Block {
-    /// A rule the scanner understands: its declarations are read.
-    Rule(Scope, Themes, (u8, u8, u8)),
+    /// A rule the scanner understands: its declarations are read, once for
+    /// each part of its selector list.
+    Rule(Vec<Part>),
     /// A rule it does not: declarations skipped, nested rules too.
     Skip,
     /// `@media`, `@supports`, `@layer`, `@container`: the rules inside
@@ -226,7 +235,7 @@ pub fn scan(css: &str, first_order: usize) -> Vec<Declaration> {
     let flush_declaration =
         |buf: &mut String, stack: &[Block], out: &mut Vec<Declaration>, order: &mut usize| {
             let text = buf.trim();
-            if let Some(Block::Rule(scope, themes, specificity)) = stack.last().copied() {
+            if let Some(Block::Rule(parts)) = stack.last() {
                 if let Some((name, value)) = text.split_once(':') {
                     let name = name.trim();
                     if name.starts_with("--") && name.len() > 2 {
@@ -240,15 +249,18 @@ pub fn scan(css: &str, first_order: usize) -> Vec<Declaration> {
                             important = true;
                         }
                         if !value.is_empty() {
-                            out.push(Declaration {
-                                name: name.to_string(),
-                                value: parse(value),
-                                scope,
-                                themes,
-                                specificity,
-                                important,
-                                order: *order,
-                            });
+                            let parsed = parse(value);
+                            for &(scope, themes, specificity) in parts {
+                                out.push(Declaration {
+                                    name: name.to_string(),
+                                    value: parsed.clone(),
+                                    scope,
+                                    themes,
+                                    specificity,
+                                    important,
+                                    order: *order,
+                                });
+                            }
                             *order += 1;
                         }
                     }
@@ -295,8 +307,8 @@ pub fn scan(css: &str, first_order: usize) -> Vec<Declaration> {
                     Block::Skip
                 } else {
                     match classify(&prelude) {
-                        Some((scope, themes, spec)) => Block::Rule(scope, themes, spec),
-                        None => Block::Skip,
+                        parts if parts.is_empty() => Block::Skip,
+                        parts => Block::Rule(parts),
                     }
                 };
                 stack.push(block);
@@ -341,8 +353,8 @@ impl Cascade {
     /// A declaration as the app's own sheet carries it: `selector` is one
     /// of the five the scanner reads, `value` its text.
     pub fn declare(&mut self, selector: &str, name: &str, value: &str) {
-        if let Some((scope, themes, specificity)) = classify(selector) {
-            let order = self.decls.len();
+        let order = self.decls.len();
+        for (scope, themes, specificity) in classify(selector) {
             self.decls.push(Declaration {
                 name: name.to_string(),
                 value: parse(value),
@@ -417,32 +429,40 @@ mod tests {
     fn the_five_selectors_classify_and_nothing_else_does() {
         assert_eq!(
             classify(":root"),
-            Some((Scope::Root, Themes::Both, (0, 1, 0)))
+            vec![(Scope::Root, Themes::Both, (0, 1, 0))]
         );
         assert_eq!(
             classify("html"),
-            Some((Scope::Root, Themes::Both, (0, 0, 1)))
+            vec![(Scope::Root, Themes::Both, (0, 0, 1))]
         );
         assert_eq!(
             classify("body"),
-            Some((Scope::Body, Themes::Both, (0, 0, 1)))
+            vec![(Scope::Body, Themes::Both, (0, 0, 1))]
         );
         assert_eq!(
             classify(".theme-dark"),
-            Some((Scope::Body, Themes::Dark, (0, 1, 0)))
+            vec![(Scope::Body, Themes::Dark, (0, 1, 0))]
         );
         assert_eq!(
             classify("body.theme-light"),
-            Some((Scope::Body, Themes::Light, (0, 1, 1)))
+            vec![(Scope::Body, Themes::Light, (0, 1, 1))]
         );
         assert_eq!(
             classify(".theme-dark.theme-dark"),
-            Some((Scope::Body, Themes::Dark, (0, 2, 0)))
+            vec![(Scope::Body, Themes::Dark, (0, 2, 0))]
         );
-        // A list takes its most specific readable part.
+        // A list is read part by part, and the parts it cannot read are
+        // left out.
         assert_eq!(
             classify(".nav-file-title, body.theme-dark"),
-            Some((Scope::Body, Themes::Dark, (0, 1, 1)))
+            vec![(Scope::Body, Themes::Dark, (0, 1, 1))]
+        );
+        assert_eq!(
+            classify(".theme-dark, .theme-light"),
+            vec![
+                (Scope::Body, Themes::Dark, (0, 1, 0)),
+                (Scope::Body, Themes::Light, (0, 1, 0))
+            ]
         );
         for bad in [
             ".nav-file-title",
@@ -454,7 +474,7 @@ mod tests {
             "body:not(.is-mobile)",
             "",
         ] {
-            assert_eq!(classify(bad), None, "{bad:?}");
+            assert_eq!(classify(bad), vec![], "{bad:?}");
         }
     }
 
@@ -551,6 +571,34 @@ mod tests {
         );
         let orders: Vec<usize> = decls.iter().map(|d| d.order).collect();
         assert_eq!(orders, (0..10).collect::<Vec<_>>());
+    }
+
+    /// Each part of a selector list is a selector of its own, as the Parity
+    /// gate's day 7 snippet found: `.theme-dark, .theme-light` sets the
+    /// value in both themes, and a part the scanner cannot read takes
+    /// nothing from the ones it can.
+    #[test]
+    fn a_selector_list_declares_through_every_part() {
+        let mut c = Cascade::new();
+        c.declare(".theme-dark", "--a", "#111111");
+        c.declare(".theme-light", "--a", "#222222");
+        c.add_css(".theme-dark, .theme-light { --a: #e03030; }");
+        assert_eq!(color(&c.table(true), "--a"), "#e03030");
+        assert_eq!(color(&c.table(false), "--a"), "#e03030");
+        // The more specific part that matches is the rule's specificity:
+        // `body.theme-dark` outranks a later `.theme-dark` in the dark
+        // theme, and in the light one only `body` matched, so the later
+        // `.theme-light` wins.
+        let mut m = Cascade::new();
+        m.add_css("body, body.theme-dark { --b: #333333; }");
+        m.add_css(".theme-dark { --b: #444444; } .theme-light { --b: #555555; }");
+        assert_eq!(color(&m.table(true), "--b"), "#333333");
+        assert_eq!(color(&m.table(false), "--b"), "#555555");
+        // An unreadable part is left out, the others stand.
+        let mut u = Cascade::new();
+        u.add_css(".nav-file-title, .theme-light, :root { --c: #666666; }");
+        assert_eq!(color(&u.table(true), "--c"), "#666666");
+        assert_eq!(color(&u.table(false), "--c"), "#666666");
     }
 
     /// The cascade on the body: a body-level declaration beats an inherited

@@ -129,10 +129,12 @@ impl BasesView {
     fn kind_lookup(&self, base: &Base, view: &View) -> impl Fn(&str) -> PropertyKind + '_ {
         let props = self.properties_of(base, view);
         move |id: &str| {
-            let qualified = layout::qualify(id);
-            if qualified == "file" {
+            // The file itself, before the id is qualified: `qualify` would
+            // read a bare `file` as the note property `note.file`.
+            if id == "file" {
                 return PropertyKind::File;
             }
+            let qualified = layout::qualify(id);
             props
                 .iter()
                 .find(|p| same_property(&p.id, &qualified))

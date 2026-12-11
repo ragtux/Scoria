@@ -38,9 +38,11 @@ view](/docs/app/reading-view/).
 ### Editing a table
 
 In Live Preview a table stays a grid wherever the cursor is, the way Obsidian's table editor
-does. Click a cell to open a field in it: `Tab` and `Shift + Tab` walk the cells, `Enter`
-drops into the cell below, `Escape` abandons, and the column grows with what is typed.
-Committing a cell replaces that cell's bytes and nothing else — ordinary typing re-pads
+does. Click a cell to type in it: `Tab` and `Shift + Tab` walk the cells, `Enter` drops into
+the cell below, and the column grows with what is typed. `Tab` past the last cell, or `Enter`
+on the last row, adds a row. The arrow keys move between cells too, and `↓` from the last row
+leaves the table. `Escape` keeps what you typed; `Ctrl + Z` is how to take it back.
+Leaving a cell replaces that cell's bytes and nothing else — ordinary typing re-pads
 nothing, which is what Obsidian does too. A `|` typed into a cell is written `\|` and a
 newline becomes a space, because either would otherwise restructure the table. In Source
 mode you edit the pipes directly.
@@ -72,12 +74,18 @@ fn main() {
 ```
 ````
 
-The label is shown on the block in reading view. **Code never wraps** — a long line scrolls
+Reading view shows the label on the block and colors the code in the languages it knows.
+A block in any other language is drawn plain. **Fenced code never wraps** — a long line scrolls
 sideways inside its own block, which is almost always what you want for code and is what
 Obsidian does.
 
 Nothing inside a code span or a fenced block is parsed as anything else: no wikilinks, no
 tags, no math, and a rename never rewrites a link that appears in code.
+
+### Mermaid diagrams
+
+A block labelled `mermaid` is drawn as its diagram, in reading view, in Live Preview and in
+embeds. In Live Preview, put the cursor in the block to get its source back.
 
 ## Math
 
@@ -91,13 +99,12 @@ $$
 $$
 ```
 
-Math is typeset natively, with no browser and no JavaScript: a KaTeX-compatible engine
-written in Rust lays the formula out, and Scoria draws it in the text's colour and size with
-KaTeX's own fonts. Inline math sits on the line's baseline inside the sentence; a `$$` block is
+Formulas are drawn in the text's colour and size, in KaTeX's fonts. Inline math sits on the line's baseline inside the sentence; a `$$` block is
 centred and, when it is wider than the note, scrolls sideways. In Live Preview the formula is
 rendered until the cursor enters it, when its source and dollars come back, exactly as the
 other inline markup behaves. `\textcolor` and `\color` keep their colours; everything else
-takes the theme's text colour.
+takes the theme's text colour. The layout comes from a KaTeX-compatible engine written in
+Rust, with no browser and no JavaScript.
 
 > **Note** The syntax is **KaTeX's**, not MathJax's. Nearly everything written in a note works
 > identically — fractions, roots, sums and integrals with limits, matrices and the `aligned`,

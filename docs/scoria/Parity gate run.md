@@ -178,7 +178,7 @@ The kinds were agreed on 2026-11-28. Every **accepted** row is in the site's
 | D1 | New note (header and folder menu) opens a Rename modal; Obsidian focuses the inline title | accepted |
 | D2 | Renaming, moving or deleting an empty folder left the Files row on its old name until the next structural change | **fixed** (`ea98c81`, test `an_empty_folder_renamed_moved_or_trashed_is_a_structural_change`) |
 | D3 | The view header's breadcrumb draws the folder part higher than the note name | accepted |
-| D4 | New note from a folder's menu replaces the current tab; the header's New note opens a new tab | open: Obsidian's tab for it was not read; settle on day 2 |
+| D4 | New note from a folder's menu replaces the current tab; the header's New note opens a new tab | matched, no difference: probed on day 2 ([[Specification#Which tab a new note opens in]]) |
 | D5 | The status bar keeps "*path* changed" after a file operation; Obsidian shows no such text | accepted |
 | D6 | Shift+Enter in the quick switcher put a newline in the query and created nothing | **fixed** (`ea98c81`, tests `shift_enter_creates_the_query_as_typed`, `typed_line_breaks_never_enter_a_single_line_field`) |
 | D7 | Settings > General names Obsidian 1.14.4 | accepted |
@@ -224,13 +224,439 @@ collapse switch and sort menu, both result menus' rows; Excluded files hiding `A
 
 No byte moved that nobody touched.
 
+## Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph
+
+**Morning check.** Release build of HEAD `db3ba49` with one uncommitted change in the tree (the
+Bookmarks pane's click focus, `bookmarks.rs`), harness 16/16. One file had moved since
+`snapshot-2026-11-28`: `appearance.json` gained `"showRibbon": true`. Its timestamp
+(2026-11-28 15:37:12) is the same second as `app.json` and `core-plugins.json`, both rewritten
+byte-identical, which is Obsidian's launch signature ([[Writer gate run#Traps]]), and Obsidian
+adding that key on a relaunch with nobody asking is already on record
+([[Specification#Where the text size is kept]]). So it was
+Obsidian, started once more after the day 1 snapshot was taken. Not a fault of Scoria's.
+
+**The Scoria half** was driven over the control socket in a headless sway, 13:50–14:40; its
+follow-up checks ran on a copy of the vault as it stood after the Obsidian half, with the fixed
+build. **The Obsidian half** was done by hand, 14:10–14:56, from a list of 25 items, with
+screenshots kept outside the vault.
+
+What Scoria showed in its half, on `Data Architecture` unless another note is named:
+
+- **Backlinks pane.** 12 linked mentions in 8 files and 2 unlinked (the alias `lake` in
+  `d1_obsidian_quick_switcher_notes` line 3 and in `PLMCRZY` line 15). Collapse results and Show
+  more context both toggle. The sort menu has six rows and each order was read back. The filter
+  `lake` left 3 files. **Link** on the `PLMCRZY` mention wrote `[[Data Architecture|lake]]` over
+  the word and nothing else, and the pane went to 13 linked, 1 unlinked. A click on a file row's
+  name opens that note in the current tab.
+- **Backlinks in document.** The block under the note has the pane's sections and counts.
+- **Outgoing links.** `Legacy Projects`: 5 links, `Day 2 Scratch` shown as not created, no
+  unlinked mentions. `PLMCRZY`: 9 links and 1 unlinked. `d1_obsidian_quick_switcher_notes`: 3
+  links and 20 unlinked.
+- **Outline**, on `Business Model`: 7 headings, a click puts the cursor on the heading's line and
+  scrolls to it, the top heading folds.
+- **Tags.** One tag, `day4`, count 3. The vault had no nested tag, so the Obsidian half added two.
+- **Page preview**, on `Daily/2026.11.09`: in reading view a hover is enough, and the block link
+  on line 8 previews the heading the block id sits under, the heading link on line 10 its section.
+  Live Preview and Source mode need Ctrl held. Ctrl+hover on a row of Files, Backlinks, Outgoing
+  links, Outline and Bookmarks previews too.
+- **Graph.** 31 nodes and 50 links. Tags on: 32. Attachments on: 47. Existing files only: 30.
+  Orphans off: 13. Search `path:Daily`: 2. A colour group `path:Daily` painted both daily notes
+  once Enter was pressed. Link distance was dragged to 378 and back to 250. The local graph had
+  9 nodes at depth 1, 12 at depth 2 and 13 at depth 3.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 2, Obsidian 1.15]].
+The kinds were agreed on 2026-12-07: you chose to have D17 and D20 built rather than accepted.
+Nine faults were Scoria's and are fixed (`309b096`).
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D17 | The Outline had no drag: in Obsidian a heading dragged in the Outline moves its section (`## Memorial` went above `## User Features`) | **fixed**, built to `tools/obsidian-probe/outline-drag.mjs` ([[Specification#The Outline's heading drag]]; tests `a_dragged_heading_moves_its_section_as_obsidian_does`, `a_drop_is_before_a_row_on_its_top_half_and_under_an_open_parent_always`, `a_move_carries_the_headings_indices_with_it`, `the_changed_span_is_the_lines_a_move_touches`); on a copy, `## Memorial` dragged to the end and back under `## User Features` |
+| D18 | With a match card open, the Backlinks pane's search field was 40 px wide and hid what was typed; the filter itself worked | **fixed**: the pane now uses the other panes' field (`tree::filter_field`), whose wrappers stretch it; it also gains the magnifier and Clear search. No unit test, a layout fault: checked on screen before and after |
+| D19 | Two links to the note on one line were two rows, the line repeated; Obsidian has one row counted 2 | **fixed** (tests `two_links_on_one_line_are_one_row_counted_twice`, `a_backlink_match_names_the_property_it_was_written_in`) |
+| D20 | In Live Preview `![[PLMCRZY Mindmap.canvas]]` with text on the next line of the same paragraph was drawn as a link; Obsidian draws the minimap there, as both reading views do | **fixed**: an embed with a source line to itself is a widget (test `an_embed_on_its_own_line_of_a_paragraph_is_a_widget`); read back on the daily note |
+| D21 | A graph group's query took effect on Enter; Obsidian paints as it is typed | **fixed** (test `a_group_query_is_taken_as_it_is_typed`) |
+| D22 | With a linked local graph's tab active the Outline said "No headings found." and the status bar "0 properties 0 words 0 characters"; Obsidian's go on describing the note | **fixed** (test `a_linked_local_graph_stands_for_its_links_note`); read back: 10 headings, "14 backlinks · 477 words, 3304 characters" |
+| D23 | The Backlinks filter kept only the matching rows of a file; Obsidian keeps the file whole (`lake`: "Linked mentions 9" in 4 files, every row of each) | **fixed** (test `the_filter_keeps_every_row_of_a_file_it_lets_through`); read back: 9 in the same 4 files |
+| D24 | The graph left canvases out unless Attachments was on; Obsidian always draws them (33 nodes counted off its screenshot against 31, local depth 3: 16 against 14) | **fixed** (test `a_canvas_is_a_node_without_attachments_and_an_image_is_not`); read back: 35 with the day's two new notes, local 16, `path:Daily` still 2 |
+| D25 | A nested tag's graph node was labelled `#gate/d2/a`; Obsidian's is `a` | **fixed** (test `a_nested_tag_node_is_named_by_its_last_part`) |
+| D26 | The status bar: Obsidian names "2 properties" and counts 431 words, 3,241 characters on `Data Architecture`; Scoria has no properties item and counts 477 and 3304 | carried to day 3, whose plugins these are |
+| D4 | (day 1) New note from a folder's menu replaces the current tab, the header's button opens a new one | **matched**, no difference: the hand run remembered the current tab for both, so `tools/obsidian-probe/new-note-tab.mjs` read it on 1.15.1: the header's button opens a new tab and a folder's menu the current one, as Scoria does ([[Specification#Which tab a new note opens in]]) |
+| — | Outgoing links: items 9 and 10 of the Obsidian half were read off the backlinks block (the screenshot is "Linked mentions 4", and `Day 2 Scratch`, which the graph shows `Legacy Projects` linking to, is not in it) | **carried to day 3** by your choice: Obsidian's Outgoing links pane is read first thing that day |
+
+**Matched.** Backlinks: the sections and counts (14 linked, none unlinked, once both mentions
+were linked, one by each app), Collapse results, Show more context, the six sort orders and the
+order by modified time, what Link writes (`[[Data Architecture|lake]]`, by both apps), a file
+row's click; the backlinks block under the note. Outline: the headings, the jump, the fold. Tags:
+`day4` 3, and the nested `gate` 2 › `d2` 2 › `a` 1, `b` 1. Page preview: no modifier in reading
+view, the block link previewing its heading and the heading link its section, Ctrl in the
+editing modes, and rows of the side panes, Bookmarks included. Graph: Existing files only taking
+out `Day 2 Scratch`, Orphans off, `path:Daily` leaving 2, the group's colour, and `graph.json`
+written alike. Tags on adds 3 nodes in both now; Attachments adds the 14 images.
+
+**Bytes.** Every change since `snapshot-2026-11-28` has an author:
+
+- **Obsidian, before the day:** `appearance.json`'s `"showRibbon": true` (the morning check).
+- **Scoria, 2026-12-07:** `PLMCRZY.md` line 15, `lake` linked; `graph.json`'s first colour group.
+  The Outline drag that did nothing left `Business Model.md` byte-identical.
+- **Obsidian, 2026-12-07:** `d1_obsidian_quick_switcher_notes.md` line 3, `lake` linked;
+  `Business Model.md`, `## Memorial` and its paragraph moved above `## User Features` by the Outline
+  drag, no other byte; `graph.json`'s second group, `"path:Archive  "` as typed, and
+  `collapse-forces` back to `true`; `parity_gate_day_1_ob_new_folder/Untitled.md` and
+  `Untitled 1.md`, both empty, from the two New notes.
+- **You:** `note_to_drag.md`, a newline, a blank line and `#gate/d2/a`, `#gate/d2/b`.
+
+No byte moved that nobody touched. `app.json` and `core-plugins.json` are byte-identical to the
+snapshot. The day's snapshot is `snapshot-2026-12-07`.
+
+## Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery
+
+**Morning check.** Release build of HEAD `e802ec8` (day 2's fixes, committed as `309b096`, and
+its record), 817 app tests, harness 16/16, no file moved since `snapshot-2026-12-07`.
+
+**The Scoria half** was driven over the control socket in a headless sway, 17:22–17:28, after a
+rehearsal on a copy; its follow-up checks ran on copies of the vault with the fixed build.
+**The Obsidian half** was done by hand, 18:15–18:47, from a list of 21 items, with screenshots
+kept outside the vault. Each app made a note of its own, `Gate D3 Scoria` and `Gate D3 Obsidian`,
+so the two could be compared byte for byte.
+
+What Scoria showed in its half, on `Gate D3 Scoria`:
+
+- **Properties.** One of each type added, with `tags` and `aliases`; a second list item; Number
+  changed to Text (`d3number: "42"`); `d3text` renamed in place; `d3check` removed. `types.json`
+  gained `d3list`, `d3number`, `d3check`, `d3date` and `d3datetime`.
+- **All properties.** `aliases` 2, then the keys of the note at 1 by name, then the keys no note
+  has at 0. **File properties** in reading view listed the seven rows, editable.
+- **The status bar.** 69 words and 411 characters for the whole file, properties included, the
+  same with a line selected, and no properties item.
+- **File recovery.** Snapshots at 5:22 PM (0 B) and 5:28 PM (476 B), Copy and Restore, Show
+  changes; the Settings tab's four rows.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 3, Obsidian 1.15]].
+The kinds were agreed on 2026-12-07: you chose to have D29 to D32 built rather than accepted.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D26 | (day 2) The status bar counted the whole file split at spaces and named no properties: 477 words and 3304 characters on `Data Architecture` against Obsidian's 431 and 3,241 and "2 properties" | **fixed**, built to `tools/obsidian-probe/word-count.mjs` ([[Specification#The status bar's counts]]; tests in `scoria_text::count` and `the_status_bar_names_properties_and_writes_counts_as_obsidian_does`). The hand run then read the same numbers in both apps on seven notes and a selection (`Gate D3 Scoria` 56 words, 294 characters, 7 properties; a line selected 6 and 40) |
+| D27 | Enter after a property's name returned to the note; Obsidian goes on to the value, for a new row and for a rename | **fixed** (test `enter_goes_on_to_the_value_from_a_rows_name`) |
+| D28 | Outgoing links: 19 unlinked mentions on `d1_obsidian_quick_switcher_notes` against Obsidian's 22, because "Tech Stack" was a mention of `Tech Stack` alone | **fixed**, read by `tools/obsidian-probe/outgoing-rows.mjs` ([[Specification#Unlinked mentions: a name inside a longer name]]; test `a_name_inside_a_longer_name_is_a_mention_of_its_own`); read back: 22 |
+| D29 | The type icon opened the six types, in another order; Obsidian's menu is Property type (Automatic and six, by name), Cut, Copy, Paste, Remove | **fixed**, built to `tools/obsidian-probe/property-menu.mjs` ([[Specification#The type icon's menu]]; test `the_menu_copies_an_entry_and_pastes_it_at_the_end`). What is left is accepted: the menu opens under the row, and Paste takes only Scoria's own copy. Paste was not read back in the app, the headless session having no clipboard |
+| D30 | A Checkbox property with no value read "Empty" and opened a text field; Obsidian draws a box with a dash that one click checks | **fixed**; read back: one click wrote `d3check: true` |
+| D31 | A time typed to the minute was written `2026-12-07T15:30`; Obsidian writes `2026-12-07T15:30:00` | **fixed** (test `parse_as_reads_what_a_field_commits`); read back |
+| D32 | The block drew T, # and a tick for the types where Obsidian draws its icons | **fixed**: the block uses the icons the All properties pane had |
+| D33 | Found building D29: a key taken out of `types.json` stayed in the file, because the write merged into what was there. Rename everywhere and Delete property had the same fault | **fixed** (test `a_type_taken_out_of_types_json_leaves_the_file`); read back: Automatic took `d3number` out |
+| D34 | After Enter in a value Obsidian leaves the row focused; Scoria returns to the note | accepted |
+| D35 | Obsidian lists the values other notes give a key under a text value; Scoria does not | accepted |
+| D36 | Obsidian edits a date through a calendar and shows it in the system's format; Scoria takes ISO text | accepted |
+| D37 | Show changes folds the unchanged lines in Obsidian; Scoria shows the whole snapshot with the changed lines marked | accepted |
+| — | The block's keys, values and Add property are not edited in reading view | listed (*Editing properties in reading view*) |
+| — | (day 2) Obsidian's Outgoing links pane | **read**: `Legacy Projects` and `PLMCRZY` agree with Scoria, and the third note's count is D28 |
+
+**Matched.** The bytes of a property of each type, a second list item, a rename in place, a
+removal, and Number to Text; `types.json`, which Obsidian rewrote byte-identical to Scoria's; the
+All properties pane's order and counts; File properties editable in reading view; the snapshot
+rows' date and size, Copy and Restore; the Settings rows of File recovery.
+
+**Not read.** The All properties sort menu, and whether Ctrl+A selects a property's name
+([[Specification#Not settled: day 3]]).
+
+**Bytes.** Every change since `snapshot-2026-12-07` has an author:
+
+- **Scoria, 2026-12-07:** `Gate D3 Scoria.md`; the five `d3` keys in `types.json`.
+- **Obsidian, 2026-12-07:** `Gate D3 Obsidian.md`; `types.json` (18:30), `app.json`,
+  `appearance.json` and `core-plugins.json` (18:15, its launch) rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-07b`.
+
+## Day 4, 2026-12-10 — Daily notes, Templates, Note composer
+
+**Morning check.** Release build of HEAD `aff91b8` (day 3's fixes, committed as `30dcd25`, and
+its record), 820 app tests, harness 16/16, no file moved since `snapshot-2026-12-07b`.
+
+**The Scoria half** was driven over the control socket on the desktop, 20:33–20:34, after a
+rehearsal on a copy. It wrote the day's fixtures first, twice over: seven notes `D4 S …` for
+itself and the same seven as `D4 O …` for Obsidian, alike but for the letter, and
+`Templates/Sub/Day 4 Sub Template.md`. **The Obsidian half** was done by hand, 20:41–21:05,
+from a list of 12 items, with four screenshots kept outside the vault.
+
+What Scoria showed in its half:
+
+- **Daily notes.** Today's note from the template, `# 2026.12.10` and
+  `Created 2026-12-10 at 20:33:45 from the template.`; previous to `2026.11.09`, to `2026.11.08`,
+  then "No previous daily note", and next back the same way to "No next daily note". With the
+  template cleared in Settings, an empty note. Each of the two was deleted again, and the
+  template picked again.
+- **Templates.** The picker listed `Day 4 Sub Template`, `Day 4 Template`; the first, inserted on
+  an empty line, wrote `Sub template: D4 S Template target on 2026-12-10 at 20:34:13, year 2026,
+  hour 20.`
+- **Note composer.** `Merge A` into `Merge B` with Enter: the confirmation, "This will affect 8
+  links in 3 files", Just once, "Updated 8 links in 3 files.", the front matter joined and the tab
+  on the target. `Merge C` into `Merge D` with Shift+Enter: the source on top, 2 links in 2 files.
+  The selection extracted to `D4 S Picked` (23 bytes, no newline) and the heading to
+  `S Moved Heading`, each leaving its wikilink.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 4, Obsidian 1.15]].
+The kinds were agreed on 2026-12-10: D38 to D40 fixed, D41 and D42 accepted. The fixes were built
+to `tools/obsidian-probe/gate-day4.mjs`, run on Obsidian 1.15.1 the same evening, which also read
+what the hand run had not (previous and next) and found D43.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D38 | A daily note's `{{time}}`: Scoria wrote `20:33:45`, the Templates plugin's `timeFormat`; Obsidian wrote `20:41`, the default `HH:mm` | **fixed**: a daily note takes the default date and time formats, as the probe's `s02` did ([[Specification#A daily note's template takes the default formats]]; test `a_daily_note_expands_its_template_with_the_default_formats`); read back: `at 21:23` |
+| D39 | Insert template's rows: Scoria `Day 4 Sub Template`, `Day 4 Template`; Obsidian `Day 4 Template`, `Sub/Day 4 Sub Template` | **fixed** ([[Specification#Insert template names a template by its path under the folder]]; test `insert_template_lists_paths_under_the_folder_ignoring_case`); read back on a copy of the vault |
+| D40 | Extract this heading: Obsidian rewrote the third note's two links into the section (`[[D4 O Extract#O Moved Heading]]` to `[[O Moved Heading#O Moved Heading]]`, "Updated 2 links in 1 file"); Scoria left them, and they no longer resolved | **fixed**, for both extractions: the Update links question, the other notes' links, the source's own and the ones inside the text ([[Specification#An extraction takes the links into what it moves]]; tests in `scoria_cache::links` and `extract_heading_takes_the_links_into_its_section_along`); read back on a copy: the question, Just once, "Updated 2 links in 1 file.", and the linker's bytes Obsidian's |
+| D41 | A merge's target that links to the source: Obsidian wrote the new link at the old offset and damaged the line, in both merges (`Beta body,[[D4 O Merge B]] O Merge A]].`); Scoria rewrote the link in place | accepted, Obsidian's fault ([[Specification#A merge writes the target's own link to the source at its old offset]]) |
+| D42 | A deleted note with `trashOption` unset: Obsidian uses the trash of the vault's file system, Scoria the home trash | accepted |
+| D43 | Found by the probe: past the first or last daily note Obsidian says "There's no daily note before this one." or "…after this one.", and off a daily note the two commands do nothing; Scoria said "No previous daily note" and "No next daily note", and stepped from today off a daily note | **fixed** ([[Specification#Open previous and next daily note]]); read back |
+| — | Open previous and Open next daily note | not run by hand, **read** by the probe's `s03`: the steps agree with Scoria's, a future note included, and the notices are D43 |
+| — | (day 3) Ctrl+A in a property's name, and the All properties sort menu | **read**: Ctrl+A selects the name; the menu's four rows and its checked row are Scoria's |
+
+**Matched.** The daily note's name, folder, heading and date, the current tab, and the empty note
+without a template; what clearing and picking the template writes to `daily-notes.json`
+(Obsidian rewrote it byte-identical to Scoria's); the inserted template, but for its second of
+the clock; the merge confirmation, the Update links prompt and both counts; the joined front
+matter and the third note's seven rewritten links; `D4 O Extract.md`, `D4 O Picked.md` and
+`O Moved Heading.md`, byte-identical to Scoria's once `O` is read for `S`.
+
+**Bytes.** Every change since `snapshot-2026-12-07b` has an author:
+
+- **Scoria, 2026-12-10:** the fourteen fixture notes and `Templates/Sub/Day 4 Sub Template.md`;
+  `D4 S Template target.md`, `D4 S Merge B.md`, `D4 S Merge D.md`, `D4 S Extract.md`,
+  `D4 S Linker.md`, and the new `D4 S Picked.md` and `S Moved Heading.md`; `D4 S Merge A.md` and
+  `D4 S Merge C.md` to the trash; `daily-notes.json`, whose `template` was
+  `Templates/Day 4 Template` and is `Templates/Day 4 Template.md` since the picker wrote it.
+- **Obsidian, 2026-12-10:** the same six `D4 O` notes and `O Moved Heading.md`, with
+  `D4 O Merge A.md` and `D4 O Merge C.md` to the trash; `Daily/2026.12.10.md`, empty, made
+  without the template; `daily-notes.json` (20:49) rewritten byte-identical; `Untitled.canvas`,
+  `{}`, a new canvas made at 20:46 that was not on the list.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. `D4 O Merge B.md` and `D4 O Merge D.md` hold the lines D41
+damaged; they are Obsidian's own edit and stay as evidence. The day's snapshot is
+`snapshot-2026-12-10`.
+
+## Day 5, 2026-12-10 — Canvas
+
+**Morning check.** Release build of HEAD `e02e799` (day 4's fixes, committed as `5d26dec`),
+harness 16/16, no file moved since `snapshot-2026-12-10`.
+
+**The Scoria half** was driven over the control socket on the desktop, 21:52–21:53, after a
+rehearsal on a copy, with Scoria running under X11: under Wayland a copy made by a synthetic key
+never reaches the clipboard. **The Obsidian half** was done by hand, 21:55–22:13, from a list of
+9 items, with five screenshots and the exported PNG kept outside the vault. The settings Obsidian
+changed were then tried in Scoria on a copy of the vault carrying Obsidian's `canvas.json`.
+
+What Scoria showed in its half:
+
+- **Copy and paste.** `PLMCRZY Mindmap`'s centre card copied to the clipboard as JSON Canvas text
+  and pasted at (20, 20), selected, with a new id.
+- **A card with links.** In `Data Pipeline Mindmap` a double-click made a 250 by 60 text card;
+  a plain click on its `[[Tech Stack]]` did nothing and Ctrl+click opened the note in the same tab.
+- **A file card.** *Add note from vault* from the background menu made a 400 by 400 card of
+  `Tech Stack.md` in the middle of the view.
+- **Embeds.** `D5 Canvas embed.md`, written for the day, shows each canvas as its name and a minimap.
+- **Export as image.** The dialog with its defaults, estimate `2,250px x 1,410px`.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 5, Obsidian 1.15]].
+The kinds were agreed on 2026-12-10: all five fixed. They were built to
+`tools/obsidian-probe/gate-day5.mjs`, run on Obsidian 1.15.1 the same night, which corrected the
+hand run's reading of the paste, bounded the link rule, and found D49.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D44 | A paste: Scoria put the card 20 right and 20 down of the one copied; Obsidian puts the pasted cards in the middle of the view, wherever the pointer is | **fixed** ([[Specification#A paste lands in the middle of the view]]; test `a_paste_is_centred_on_the_point_whatever_was_copied`); read back: a card 280 by 100 at (-15, -125) with the view on (125, -75) |
+| D45 | A click on a small card at the opening zoom, and a press on a connector dot without a drag: Obsidian selects the card and creates nothing; Scoria made a new card and an edge to it | **fixed**: a connection released where it began selects the card, and the dot's reach shrinks with the zoom as Obsidian's dot does ([[Specification#A connector dot, pressed and not dragged]]); read back: the click selects `pdfs`, the press on a dot selects the card, a drag out still makes one |
+| D46 | A link in a card: Obsidian follows it once the card is selected, in the current tab on a click and a new tab on Ctrl+click; Scoria followed it only on Ctrl+click, selected or not, in the current tab | **fixed** ([[Specification#A link in a card is followed only once the card is selected]]); read back, all four cases |
+| D47 | *Add note from vault*: Obsidian puts the card's corner where the menu was opened and writes it first in `nodes`, under the others; Scoria centred it in the view and wrote it last | **fixed**, and *Add card* takes the menu's point too ([[Specification#Where a new card goes, and where in the array]]; test `a_card_sent_to_the_back_is_first_in_the_array`); read back: (-690, 808) for a menu at (-689.6, 808.2), index 0 of 23 |
+| D48 | Export as image on a display scaled 1.5: Obsidian's estimate and PNG are in device pixels (`3,375px x 2,115px`, the file 3375 by 2235 with the logo); Scoria's estimate was `2,250px x 1,410px` | **fixed** ([[Specification#Export as image is in device pixels]]; test `the_image_is_in_device_pixels`); read back: `3,375px x 2,115px` |
+| D49 | Found by the probe: a connector dragged out and dropped on empty background raises a menu, *Add card* and *Add note from vault*, in Obsidian; Scoria made a text card at once | **fixed**, built to the probe's `s06` ([[Specification#A connector dot, pressed and not dragged]]; test `a_connected_card_faces_the_drop_point`); read back: Escape and a click away make nothing, *Add card* a card at (1100, 270) for a drop at (1100, 300), *Add note from vault* a file card at (1100, 100), first in `nodes` |
+| D50 | Ctrl+D on a canvas: nothing in Obsidian (the probe, and checked by hand on 2026-12-10); Scoria duplicated the selection | **fixed**: the binding and its action are gone, and the specification's line that said it duplicates is corrected |
+| — | The key order of the two cards Scoria made (`id`, `x`, `y`, `width`, `height`, `type`, …), which Obsidian's next save of the canvas wrote as `id`, `type`, `file` or `text`, `x`, … | no difference: Obsidian wrote its own new file card in the first order too, and the rewrite on a later save is the rule the Writer gate's day 5 settled |
+
+**Matched.** The copied card's bytes; the pasted card selected; a double-clicked card's size and
+a file card's; the embeds in reading view; the export dialog's rows and defaults; and all five
+settings Obsidian changed (the wheel zooming, Ctrl+drag making a card, no card names, no grid,
+a new canvas beside the open note), with `canvas.json` left byte-identical.
+
+**Not read.** A Ctrl wheel under the zoom setting, Scoria's Live Preview of the embeds, and
+Scoria's exported PNG ([[Specification#Not settled: day 5]]).
+
+**Bytes.** Every change since `snapshot-2026-12-10` has an author:
+
+- **Scoria, 2026-12-10:** `PLMCRZY Mindmap.canvas`, the pasted card `d7f24f6f03b14624`;
+  `Data Pipeline Mindmap.canvas`, the file card `4aa1ab9d2972a68c` and the text card
+  `d3d628394e41fe80`; `D5 Canvas embed.md`, new.
+- **Obsidian, 2026-12-10:** `PLMCRZY Mindmap.canvas`, the pasted card `46a9a808e7f6d381`;
+  `Data Pipeline Mindmap.canvas`, the file card `251a6cdd1dd28b7f`, the text card
+  `108c398789490cfd` and the key order of Scoria's two; `canvas.json`, new, the five settings;
+  `app.json`, `appearance.json` and `core-plugins.json` (21:55, its launch) rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-10b`.
+
+**After the day's snapshot.** At 22:36 Obsidian was opened once more, to check Ctrl+D, and at
+22:37 `PLMCRZY Mindmap.canvas` lost the two pasted cards, `d7f24f6f03b14624` and
+`46a9a808e7f6d381`, and nothing else: the file is the 29 cards and 30 edges it had before the
+day. **You**, in Obsidian, by hand. `app.json`, `appearance.json` and `core-plugins.json` were
+rewritten byte-identical by that launch. The snapshot after it is `snapshot-2026-12-10c`.
+
+## Day 6, 2026-12-10 — Bases
+
+**Morning check.** Release build of HEAD `6c50707` (day 5's fixes, `09f8af1` and `bf7eddb`),
+harness 16/16, no file moved since `snapshot-2026-12-10c`.
+
+**The Scoria half** was a script driven over the control socket, on the desktop under X11,
+23:16, proven twice on a copy first: every step checks the app's state or the bytes on disk and
+stops at the first that is not as expected. It wrote the day's fixtures, six notes
+`D6/Item 1.md` to `Item 6.md` with `state`, `score`, `due`, `done`, `owner` and a tag, items 1
+to 3 for Scoria's edits and 4 to 6 for Obsidian's. **The Obsidian half** was done by hand,
+23:23–23:42, from a list of 8 items, with three screenshots kept outside the vault. Obsidian's
+base was then opened in Scoria on a copy of the vault.
+
+What Scoria showed in its half:
+
+- **`D6 Scoria.base`**, made by `bases:new-file` and renamed, then through the toolbar: the
+  filter `file.inFolder("D6")` (typed in the row's advanced mode), the five property columns, a
+  formula `score * 2` shown as `double`, a sort by `score` descending, a group by `state`, a
+  Sum on `score`, and views Cards, List and Kanban.
+- **A cell edit.** `score` of `Item 1` from 3 to 11: the note changed in that value only.
+- **A range paste.** The `due` cells of `Item 3` and `Item 6` copied onto those of `Item 2` and
+  `Item 5` wrote both notes, and one Ctrl+Z put both back byte-identical.
+- **The embed.** `D6 Base embed.md` draws both bases as live tables with their toolbars.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 6, Obsidian 1.15]].
+The kinds were agreed on 2026-12-10: D51 to D54 fixed, D55 accepted. The fixes were built to
+`tools/obsidian-probe/gate-day6.mjs`, run on Obsidian 1.15.1 that night.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D51 | A formula's name: Obsidian 1.15 names the formula (`formulas: double: score * 2`, `formula.double`); Scoria wrote `Untitled` and a `displayName`, as 1.14.5 did | **fixed** ([[Specification#A formula is named, not given a display name]]; tests in `scoria_bases::layout`); read back: the day's script, run again from scratch, writes `formulas:\n  double: score * 2` and `- formula.double` |
+| D52 | The simple filter row for `file`: Obsidian offers *links to*, *in folder*, *has tag*, *has property* and their negatives; Scoria offered the text operators and wrote `file == ""` | **fixed**: the bare `file` is the file before it is anyone's note property ([[Specification#The file property's filter row]]); read back: picking `file` gives *links to* |
+| D53 | A grouped table's headings: Obsidian writes the property's name and the value (`state` **blocked**) with a fold chevron and puts the notes with no value last, as **None**; Scoria wrote the value and a count and put them first, as `Empty` | **fixed**, with the fold ([[Specification#A grouped table's groups, headings and folds]]; tests in `scoria-bases/tests/table.rs`); read back in a screenshot |
+| D54 | A summary on a grouped table: Obsidian adds a row at the foot for the whole table and writes `Empty` where there is nothing to sum; Scoria had neither, and its Average, Unique and rounding differed | **fixed** ([[Specification#Summaries]]; tests in `scoria_bases::summary` with the probe's tables); read back: `Sum 10`, `16`, `14` and a foot `Sum 40` on a fresh copy |
+| D55 | A date cell: Obsidian draws a calendar icon and the system's format (`12/13/2026`); Scoria the ISO text | accepted, as D36 is for the Properties block |
+| — | Ctrl+Z after the paste, by hand in Obsidian | did nothing, and the two notes kept the pasted dates; the 2026-11-16 probe undid a paste in one step with the keys on the table, so this is taken as focus elsewhere, not a difference |
+
+**Matched.** The two `.base` files key for key, the formula's name apart; `D6 Scoria.base` in
+Obsidian (six results, three groups, `double`, the four views) and `D6 Obsidian.base` in Scoria
+(79 rows, the seven columns, no error); the bytes a cell edit leaves in a note; a two-cell paste
+writing two notes.
+
+**Not read.** Scoria's **New**, the Cards, List and Kanban views on screen
+([[Specification#Not settled: day 6]]).
+
+**Bytes.** Every change since `snapshot-2026-12-10c` has an author:
+
+- **Scoria, 2026-12-10:** `D6/Item 1.md` to `Item 6.md`, new; `Item 1`'s `score: 11`;
+  `D6 Scoria.base` and `D6 Base embed.md`, new. Its paste into `Item 2` and `Item 5` was undone
+  to the bytes they had.
+- **Obsidian, 2026-12-10:** `D6 Obsidian.base`, new; `D6/Item 4.md`, `score: 14`; `D6/Item 2.md`
+  and `Item 5.md`, the pasted `due` dates, not undone; `Untitled 1.md` and `Untitled 2.md`, two
+  presses of the base's **New** that were not on the list; `app.json`, `appearance.json` and
+  `core-plugins.json` (23:23, its launch) rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-10d`.
+
+## Day 7, 2026-12-11 — Settings, Appearance, Hotkeys
+
+**Morning check.** Release build of HEAD `fbe920f` (day 6's fixes, `a75ff63`), harness 16/16, no
+file moved since `snapshot-2026-12-10d`.
+
+**The Scoria half** was a script driven over the control socket, on the desktop under X11,
+09:20, proven forward and back on a copy first: every step checks the row's state in Settings
+and the file's bytes and stops at the first that is not as expected. It left its changes in
+place. **The Obsidian half** was done by hand, 10:29–10:48, from a list of 16 items: read each
+row Scoria changed, then put it back, with fourteen screenshots kept outside the vault. So the
+settings end the day where they began, and each file Obsidian wrote is compared with what
+Scoria's own way back wrote on the copy.
+
+What Scoria did in its half:
+
+- **One row of each kind on the plugins' tabs.** Toggles: Quick switcher's *Show existing only*,
+  Backlinks' *Show backlinks at the bottom of notes*, Canvas's *Snap to grid* and Page preview's
+  *Reading view* on, Note composer's *Confirm file merge* off. Text: Daily notes' *New file
+  location* to `Daily/D7`, Templates' *Time format* to `HH:mm`, File recovery's *Snapshot
+  interval* to `10`. A dropdown: Note composer's *Text after extraction* to **Embed new file**.
+  Command palette's tab lists the vault's one pinned command and changes nothing (listed).
+- **Appearance.** *Base color scheme* from Adapt to system to **Light** (`"theme":
+  "moonstone"`); the day's snippet `gate-d7.css` written and turned on (`enabledCssSnippets`);
+  *Increase font size* twice and *Decrease font size* once took the Font size row 19, 20, 21, 20
+  and wrote nothing.
+- **Hotkeys.** The vault's own Alt + T on *Change theme...* read as assigned by me; Alt + L bound
+  to *Graph view: Open local graph*.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 7, Obsidian 1.15]].
+The kinds were agreed on 2026-12-11. The fixes were built to
+`tools/obsidian-probe/gate-day7.mjs`, run on Obsidian 1.15.1 on a copy of the vault the same
+day.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D56 | The snippet, a rule on `.theme-dark, .theme-light`: Obsidian turned the text red in both themes; Scoria read one part of the selector list, so nothing changed in the light theme | **fixed** ([[Specification#A selector list declares through every part]]; test `a_selector_list_declares_through_every_part`); read back: red text on the copy under Light |
+| D57 | `switcher.json`: Scoria wrote the one key changed into a vault that had none, and Obsidian reads a file as it stands, so *Show attachments* showed off there, a setting nobody touched | **fixed**: a missing file is Obsidian's three keys and the first change writes them all; a key a file lacks reads as off ([[Specification#`switcher.json` is read as it stands, and first written whole]]; tests in `scoria::switcher`, `scoria::settings`, `scoria-formats`); read back on a fresh copy (three keys) and on the vault, where the fixed Scoria turned *Show attachments* on again at 11:08 with the bytes Obsidian writes for that click |
+| D58 | A canvas that links to a note: Obsidian counts its file cards and its text cards' links among the note's backlinks (status bar `4 backlinks` on `Infrastructure`), lists the canvas in the Backlinks pane and joins it in the graph; Scoria indexed notes only and read 3. Seen in a screenshot's status bar, outside the day's list | **fixed** ([[Specification#A canvas is a source of links]]; tests `a_canvas_is_a_source_of_links`, `a_canvas_is_listed_among_the_linked_mentions_and_counted_in_the_status_bar`); read back on a copy: 4 on `Infrastructure`, 7 on `Tech Stack`, the canvas listed with its two lines and no count under *Linked mentions 2* |
+| D59 | Quick switcher's tab: Obsidian lists *Show all file types* only while Files and links' own toggle is on; Scoria listed it always | **fixed** (test `the_switcher_lists_all_file_types_only_when_the_vault_shows_them`); read back: two rows on the vault |
+| D60 | Daily notes: Obsidian shows *Custom format* whenever the tab opens, a preset included, until a preset is picked; Scoria only for a custom format | accepted |
+| D61 | Canvas: the Zoom threshold row prints `100%` and has a Restore default; Scoria prints `0` | accepted |
+| D62 | The navigation lists the plugins' tabs by name, and the Hotkeys chips read All, Assigned, Assigned by me, Unassigned; Scoria had the 1.14.5 tab order and the last two chips swapped | **fixed** (test `the_plugin_tabs_are_listed_by_name_and_the_chips_in_obsidians_order`) |
+| D63 | Obsidian's Settings has a *Search settings* box, a *Keychain* tab, a *Manage* button on Themes and a *Filter* box on Page preview | accepted |
+| — | Command palette: Obsidian's tab adds, deletes and reorders pins | listed |
+
+**Matched.** Every row Scoria changed read as changed in Obsidian, and the nine files Obsidian
+wrote putting them back are byte for byte what Scoria's own way back wrote on the copy (what
+the one-key `switcher.json` among them means to Obsidian is D57); the font size
+by its commands, 19 to 20 in both with nothing written; Alt + L in Obsidian (the local graph
+opened beside the note) and Obsidian's Alt + O on *Outline: Show outline* in Scoria.
+
+**Not read.** The Sync tab (out of scope), the tabs of Options beyond Appearance and Hotkeys,
+and what is listed in [[Specification#Not settled: day 7]].
+
+**Bytes.** Every change since `snapshot-2026-12-10d` has an author:
+
+- **Scoria, 2026-12-11:** `.obsidian/snippets/gate-d7.css`, new (the script's fixture);
+  `backlink.json`, `file-recovery.json`, `note-composer.json`, `page-preview.json` and
+  `switcher.json`, new; `hotkeys.json`, `graph:open-local`; at 11:08, `showAttachments: true`
+  in `switcher.json`. Its changes to `appearance.json`, `canvas.json`, `daily-notes.json` and
+  `templates.json` were put back by Obsidian.
+- **Obsidian, 2026-12-11:** every row put back, which leaves `"theme": "system"` and
+  `"enabledCssSnippets": []` in `appearance.json` where there was no key, and `canvas.json`,
+  `daily-notes.json` and `templates.json` byte for byte as they were; `hotkeys.json`,
+  `outline:open`; `app.json` and `core-plugins.json` rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-11`.
+
 ## The verdict
 
-Not run yet.
+**Passed, 2026-12-11.**
+
+- **Every enabled core plugin has had its day.** The 19 of the table above, on days 1 to 6, and
+  the app around them on day 7. `sync` stayed out of scope.
+- **No difference is left blocking.** The seven days found 63 differences, D1 to D63. Each is
+  fixed with a test, listed, accepted into the site's `differences.md`, or closed as matched;
+  the kinds were agreed day by day. The last day's five fixes (D56 to D59, D62) were read back
+  in the app.
+- **The byte diff from the first snapshot to the last has an author for every line.**
+  `gate.sh check --from-first` on 2026-12-11 compares the vault with `snapshot-2026-10-18`.
+  What it lists is the sum of the days: each day's check attributed everything since the
+  baseline before it, in [[Writer gate run]]'s log up to `snapshot-2026-11-09g` and in the log
+  below from there, and every morning check found no file moved since the last baseline. No
+  line of it is outside a day.
+
+What the verdict does not cover is what the gate never claimed ([[#What the gate claims, and
+what it does not]]), and what each day left unread: the *Not read* line of each day above and the *Not settled* lists
+in [[Specification]]'s gate sections.
 
 ## The log
 
 | Day | Date | Scoria half | Obsidian half | Differences (kind) | Bytes moved, and their authors | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | — | — | — | — | baseline carried on from `snapshot-2026-11-09g` | — |
-| 1 | 2026-11-27/28 | socket, headless sway | by hand | D1–D16: 4 fixed (D2, D6, D13, D14), 1 listed, 10 accepted, D4 open; see [[#Day 1, 2026-11-27 and 28 — Files, Quick switcher, Command palette, Bookmarks, Search]] | all gestures of the day (Scoria, Obsidian, you); none unattributed; baseline `snapshot-2026-11-28` | passed |
+| 1 | 2026-11-27/28 | socket, headless sway | by hand | D1–D16: 4 fixed (D2, D6, D13, D14), 1 listed, 10 accepted, D4 matched (settled on day 2); see [[#Day 1, 2026-11-27 and 28 — Files, Quick switcher, Command palette, Bookmarks, Search]] | all gestures of the day (Scoria, Obsidian, you); none unattributed; baseline `snapshot-2026-11-28` | passed |
+| 2 | 2026-12-07 | socket, headless sway | by hand | D17–D26: 9 fixed (D17–D25), D26 carried to day 3, D4 of day 1 closed as matched; Obsidian's Outgoing links pane not read, carried to day 3; see [[#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]] | all gestures of the day (Scoria, Obsidian, you) and Obsidian's `showRibbon` from before it; none unattributed; baseline `snapshot-2026-12-07` | passed, bar Outgoing links |
+| 3 | 2026-12-07 | socket, headless sway | by hand | D26–D37: 8 fixed (D26–D33), 4 accepted (D34–D37), 1 listed; day 2's Outgoing links read; see [[#Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-07b` | passed |
+| 4 | 2026-12-10 | socket, on the desktop | by hand | D38–D43: 4 fixed (D38–D40, D43), 2 accepted (D41, D42); previous and next daily note read by a probe; day 3's two unread items read; see [[#Day 4, 2026-12-10 — Daily notes, Templates, Note composer]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10` | passed |
+| 5 | 2026-12-10 | socket, on the desktop under X11 | by hand | D44–D50: all 7 fixed (D49 and D50 found by the probe); the five Canvas settings read by Scoria; see [[#Day 5, 2026-12-10 — Canvas]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10c`, after your removal of the two pasted cards | passed |
+| 6 | 2026-12-10 | a script over the socket, on the desktop under X11 | by hand | D51–D55: 4 fixed (D51–D54), 1 accepted (D55); each base opened in the other app; see [[#Day 6, 2026-12-10 — Bases]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10d` | passed |
+| 7 | 2026-12-11 | a script over the socket, on the desktop under X11 | by hand | D56–D63: 5 fixed (D56–D59, D62), 3 accepted (D60, D61, D63), 1 listed; hotkeys read both ways; see [[#Day 7, 2026-12-11 — Settings, Appearance, Hotkeys]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-11`; `--from-first` is the sum of the days | passed, and the gate with it |

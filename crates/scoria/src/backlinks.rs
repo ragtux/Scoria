@@ -61,6 +61,12 @@ pub struct Group {
     /// for a subpath, `file-plus` for a link nothing stands behind.
     pub icon: Option<&'static str>,
     pub matches: Vec<Match>,
+    /// A canvas among the linked mentions, with how many of its links reach
+    /// the note: its file cards and the links in its text cards. Obsidian
+    /// lists it by its name with the extension and no count, leaves it out
+    /// of the section's count and counts every link of it in the status
+    /// bar (Parity gate day 7, D58).
+    pub canvas: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,13 +90,19 @@ impl Section {
 
     fn of(label: &'static str, groups: Vec<Group>) -> Section {
         // A Links row stands for one link; a mentions group for its matches.
-        let count = groups.iter().map(|g| g.matches.len().max(1)).sum();
+        let count = counted(&groups);
         Section {
             label,
             groups,
             count,
             capped: false,
         }
+    }
+
+    /// What the status bar's backlink count says for a linked-mentions
+    /// section: its own count and every link a canvas holds.
+    pub fn backlinks(&self) -> usize {
+        self.count + self.groups.iter().filter_map(|g| g.canvas).sum::<usize>()
     }
 
     /// The key a group's collapse is remembered under.
@@ -101,6 +113,23 @@ impl Section {
             group.path.as_deref().unwrap_or(&group.label)
         )
     }
+}
+
+impl Group {
+    /// What the group's count says: one for each occurrence, so a row that
+    /// holds two links on one line counts two, as Obsidian counts it.
+    pub fn count(&self) -> usize {
+        self.matches.iter().map(|m| m.ranges.len().max(1)).sum()
+    }
+}
+
+/// What a section's heading counts: every group's matches but a canvas's.
+fn counted(groups: &[Group]) -> usize {
+    groups
+        .iter()
+        .filter(|g| g.canvas.is_none())
+        .map(|g| g.count().max(1))
+        .sum()
 }
 
 fn label_of(path: &str) -> String {
@@ -206,7 +235,29 @@ pub fn linked_mentions(
             .iter_mut()
             .find(|g| g.path.as_deref() == Some(b.source))
         {
-            Some(g) => g.matches.push(m),
+            Some(g) => {
+                // Two links on one line are one row with both highlighted,
+                // as in Obsidian (Parity gate day 2).
+                let same_line = |last: &Match| {
+                    let (Some(from), Some(text)) = (last.offset, texts.get(b.source)) else {
+                        return false;
+                    };
+                    b.key.is_none()
+                        && last.mention.is_none()
+                        && !last.ranges.is_empty()
+                        && last.text == m.text
+                        && text
+                            .get(from.min(offset)..from.max(offset))
+                            .is_some_and(|between| !between.contains('\n'))
+                };
+                match g.matches.last_mut() {
+                    Some(last) if same_line(last) => {
+                        last.ranges.extend(m.ranges);
+                        last.ranges.sort_by_key(|r| r.start);
+                    }
+                    _ => g.matches.push(m),
+                }
+            }
             None => groups.push(Group {
                 path: Some(b.source.to_string()),
                 label: label_of(b.source),
@@ -214,6 +265,54 @@ pub fn linked_mentions(
                 subtext: None,
                 icon: None,
                 matches: vec![m],
+                canvas: None,
+            }),
+        }
+    }
+    // The canvases that link here, after the notes: one group each, named
+    // with its extension, a line for each text card's line that holds a
+    // link and none for a file card.
+    for b in cache.canvas_backlinks(path) {
+        let ix = match groups
+            .iter()
+            .position(|g| g.canvas.is_some() && g.path.as_deref() == Some(b.source))
+        {
+            Some(ix) => ix,
+            None => {
+                groups.push(Group {
+                    path: Some(b.source.to_string()),
+                    label: b.source.rsplit('/').next().unwrap_or(b.source).to_string(),
+                    link: None,
+                    subtext: None,
+                    icon: None,
+                    matches: Vec::new(),
+                    canvas: Some(0),
+                });
+                groups.len() - 1
+            }
+        };
+        let group = &mut groups[ix];
+        group.canvas = group.canvas.map(|n| n + 1);
+        let Some((text, link)) = b.context else {
+            continue;
+        };
+        let (snippet, range) = context(
+            text,
+            link.position.start.offset..link.position.end.offset,
+            extra,
+        );
+        match group.matches.last_mut() {
+            // Two links on one line of a card are one line with both marked.
+            Some(last) if last.text == snippet && !last.ranges.contains(&range) => {
+                last.ranges.push(range);
+                last.ranges.sort_by_key(|r| r.start);
+            }
+            _ => group.matches.push(Match {
+                text: snippet,
+                ranges: vec![range],
+                offset: None,
+                mention: None,
+                target: None,
             }),
         }
     }
@@ -284,6 +383,7 @@ pub fn outgoing_links(cache: &MetadataCache, path: &str) -> Section {
             subtext,
             icon: Some(icon),
             matches: Vec::new(),
+            canvas: None,
         });
     }
     Section::of(LINKS, groups)
@@ -347,6 +447,7 @@ pub fn unlinked_incoming(
                 subtext: None,
                 icon: None,
                 matches: vec![m],
+                canvas: None,
             }),
         }
     }
@@ -387,6 +488,7 @@ pub fn unlinked_outgoing(text: &str, path: &str, names: Option<&Finder>, extra: 
             subtext: None,
             icon: None,
             matches,
+            canvas: None,
         }]
     };
     let mut section = Section::of(UNLINKED, groups);
@@ -450,9 +552,10 @@ pub fn sort_groups(section: &mut Section, order: SortOrder, stat: &dyn Fn(&str) 
     });
 }
 
-/// The section with only what `query` matches, case-insensitively: a group
-/// whose name or path matches keeps every match, any other keeps the
-/// matches whose context matches. An empty query keeps everything.
+/// The section with only the files `query` matches, case-insensitively: a
+/// group is kept whole when its name, its path or any of its matches'
+/// context matches, as Obsidian keeps every row of a file the filter lets
+/// through (Parity gate day 2). An empty query keeps everything.
 pub fn filter(section: &Section, query: &str) -> Section {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
@@ -462,18 +565,14 @@ pub fn filter(section: &Section, query: &str) -> Section {
     let groups: Vec<Group> = section
         .groups
         .iter()
-        .filter_map(|g| {
-            if hit(&g.label) || g.path.as_deref().is_some_and(hit) {
-                return Some(g.clone());
-            }
-            let matches: Vec<Match> = g.matches.iter().filter(|m| hit(&m.text)).cloned().collect();
-            (!matches.is_empty()).then(|| Group {
-                matches,
-                ..g.clone()
-            })
+        .filter(|g| {
+            hit(&g.label)
+                || g.path.as_deref().is_some_and(hit)
+                || g.matches.iter().any(|m| hit(&m.text))
         })
+        .cloned()
         .collect();
-    let count = groups.iter().map(|g| g.matches.len().max(1)).sum();
+    let count = counted(&groups);
     Section {
         label: section.label,
         groups,
@@ -657,6 +756,97 @@ mod tests {
     /// under; a note row by the written path with its folder under; a
     /// self link and a root note carry no subtext; the alias is dropped.
     #[test]
+    fn two_links_on_one_line_are_one_row_counted_twice() {
+        let mut cache = MetadataCache::default();
+        let a = "- [[Plan]] and the [[Plan|plan]] again\n[[Plan]]\n[[Plan]]\n";
+        cache.insert_file("A.md".into(), scoria_cache::index_markdown(a));
+        cache.add_path("Plan.md");
+        cache.reresolve();
+        let mut texts = HashMap::new();
+        texts.insert("A.md".to_string(), Arc::new(a.to_string()));
+        let section = linked_mentions(&cache, &texts, "Plan.md", false);
+        let group = &section.groups[0];
+        // The two equal lines after it stay two rows.
+        assert_eq!(group.matches.len(), 3);
+        assert_eq!(
+            group.matches[0].text,
+            "- [[Plan]] and the [[Plan|plan]] again"
+        );
+        assert_eq!(group.matches[0].ranges, vec![2..10, 19..32]);
+        assert_eq!(group.count(), 4);
+        assert_eq!(section.count, 4);
+    }
+
+    /// A canvas that links to the note, as the gate vault's does to Tech
+    /// Stack (`gate-day7.mjs`, step s42): a group named with its extension
+    /// after the notes, a line for each text card with both of its links
+    /// marked and none for the file card; the section counts the notes'
+    /// mentions alone and the status bar every link.
+    #[test]
+    fn a_canvas_is_listed_among_the_linked_mentions_and_counted_in_the_status_bar() {
+        let mut cache = MetadataCache::default();
+        let legacy = "Part of [[Tech Stack]].\n";
+        cache.insert_file("Legacy.md".into(), scoria_cache::index_markdown(legacy));
+        cache.add_path("Tech Stack.md");
+        let canvas = r##"{"nodes":[
+            {"id":"f","type":"file","file":"Tech Stack.md","x":0,"y":0,"width":400,"height":400},
+            {"id":"s","type":"text","text":"D5 Scoria card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]","x":0,"y":0,"width":250,"height":60},
+            {"id":"o","type":"text","text":"# Title\n\nD5 Obsidian Card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]","x":0,"y":0,"width":250,"height":60}],
+            "edges":[]}"##;
+        cache.insert_canvas(
+            "Maps/Data Pipeline Mindmap.canvas".into(),
+            scoria_cache::index_canvas(canvas),
+        );
+        cache.reresolve();
+        let mut texts = HashMap::new();
+        texts.insert("Legacy.md".to_string(), Arc::new(legacy.to_string()));
+        let section = linked_mentions(&cache, &texts, "Tech Stack.md", false);
+        assert_eq!(section.groups.len(), 2);
+        assert_eq!(section.count, 1, "the heading counts the note's mention");
+        assert_eq!(
+            section.backlinks(),
+            6,
+            "the status bar counts the canvas's five"
+        );
+        let group = &section.groups[1];
+        assert_eq!(group.label, "Data Pipeline Mindmap.canvas");
+        assert_eq!(
+            group.path.as_deref(),
+            Some("Maps/Data Pipeline Mindmap.canvas")
+        );
+        assert_eq!(group.canvas, Some(5));
+        let lines: Vec<(&str, usize)> = group
+            .matches
+            .iter()
+            .map(|m| (m.text.as_str(), m.ranges.len()))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                (
+                    "D5 Scoria card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]",
+                    2
+                ),
+                (
+                    "D5 Obsidian Card: [[Tech Stack]] and [[Tech Stack#Databases|databases]]",
+                    2
+                ),
+            ]
+        );
+        assert_eq!(group.matches[0].ranges[0], 16..30);
+        // A filter keeps the canvas's links in the status bar's count only
+        // while it keeps the canvas.
+        assert_eq!(filter(&section, "mindmap").backlinks(), 5);
+        assert_eq!(filter(&section, "legacy").backlinks(), 1);
+        // A note no canvas reaches is counted as before.
+        cache.add_path("Other.md");
+        assert_eq!(
+            linked_mentions(&cache, &texts, "Other.md", false).backlinks(),
+            0
+        );
+    }
+
+    #[test]
     fn links_rows_are_one_per_target_with_obsidians_labels() {
         let mut cache = MetadataCache::default();
         let alpha = "---\nrelated: \"[[Gamma]]\"\n---\nSee [[Beta]] and [[Beta#Heading|the alias]] and [[Beta]], then [[Missing]], [Beta link](Beta.md), ![[Beta]], [[#Local]], [[Gamma#^blk]] and [[Sub/Deep]].\n\n## Local\n";
@@ -703,6 +893,7 @@ mod tests {
             subtext: None,
             icon: None,
             matches: Vec::new(),
+            canvas: None,
         };
         let mut section = Section::of(LINKED, vec![group("b"), group("a10"), group("a2")]);
         let stat = |p: &str| match p {
@@ -724,10 +915,10 @@ mod tests {
     }
 
     #[test]
-    fn the_filter_keeps_matching_files_whole_and_other_files_matching_lines() {
+    fn the_filter_keeps_every_row_of_a_file_it_lets_through() {
         let m = |text: &str| Match {
             text: text.to_string(),
-            ranges: vec![0..1, 1..1],
+            ranges: std::iter::once(0..1).collect(),
             offset: None,
             mention: None,
             target: None,
@@ -742,6 +933,7 @@ mod tests {
                     subtext: None,
                     icon: None,
                     matches: vec![m("one"), m("two")],
+                    canvas: None,
                 },
                 Group {
                     path: Some("Pear.md".into()),
@@ -750,14 +942,25 @@ mod tests {
                     subtext: None,
                     icon: None,
                     matches: vec![m("an apple"), m("a fig")],
+                    canvas: None,
+                },
+                Group {
+                    path: Some("Plum.md".into()),
+                    label: "Plum".into(),
+                    link: None,
+                    subtext: None,
+                    icon: None,
+                    matches: vec![m("a fig")],
+                    canvas: None,
                 },
             ],
         );
         let kept = filter(&section, "APPLE");
-        assert_eq!(kept.count, 3);
+        assert_eq!(kept.count, 4);
+        assert_eq!(kept.groups.len(), 2);
         assert_eq!(kept.groups[0].matches.len(), 2);
-        assert_eq!(kept.groups[1].matches.len(), 1);
-        assert_eq!(filter(&section, "  ").count, 4);
+        assert_eq!(kept.groups[1].matches.len(), 2);
+        assert_eq!(filter(&section, "  ").count, 5);
         assert!(filter(&section, "zzz").groups.is_empty());
     }
 

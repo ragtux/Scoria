@@ -86,10 +86,12 @@ impl Default for CardMetrics {
 }
 
 /// A `groupBy` header above a section of cards.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GroupHeader {
     /// The group's rendered key; `None` is Obsidian's no-value group.
     pub key: Option<String>,
+    /// The grouped property's value, which the heading draws.
+    pub value: scoria_bases::Value,
     pub rows: usize,
 }
 
@@ -293,9 +295,10 @@ impl BasesView {
                     .overflow_y_scroll()
                     .track_scroll(&self.cards.scroll)
             });
+        let group_label = self.group_label();
         for (s, section) in self.cards.sections.iter().enumerate() {
             if let Some(header) = section.header.as_ref() {
-                body = body.child(group_header(s, header.key.as_deref(), header.rows, theme));
+                body = body.child(group_header(s, &group_label, &header.value, None, theme));
             }
             let first = section.first;
             body = body.child(
@@ -443,6 +446,7 @@ pub fn sections(table: &Table, grouped: bool) -> Vec<Section<'_>> {
             .map(|group| Section {
                 header: Some(GroupHeader {
                     key: group.key.clone(),
+                    value: group.value.clone(),
                     rows: group.rows.len(),
                 }),
                 rows: &group.rows,
@@ -605,6 +609,7 @@ mod tests {
             rows.clone(),
             vec![Group {
                 key: None,
+                value: scoria_bases::Value::Null,
                 rows: rows.clone(),
             }],
             &["file.name"],
@@ -626,10 +631,12 @@ mod tests {
                 // which is observed; this only keeps the table's order.
                 Group {
                     key: None,
+                    value: scoria_bases::Value::Null,
                     rows: vec![a.clone()],
                 },
                 Group {
                     key: Some("todo".to_string()),
+                    value: scoria_bases::Value::Null,
                     rows: vec![b.clone()],
                 },
             ],
@@ -639,13 +646,18 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(
             got[0].header,
-            Some(GroupHeader { key: None, rows: 1 }),
+            Some(GroupHeader {
+                key: None,
+                value: scoria_bases::Value::Null,
+                rows: 1
+            }),
             "the no-value group leads"
         );
         assert_eq!(
             got[1].header,
             Some(GroupHeader {
                 key: Some("todo".to_string()),
+                value: scoria_bases::Value::Null,
                 rows: 1
             })
         );

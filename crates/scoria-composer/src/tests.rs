@@ -187,6 +187,7 @@ fn opts(replacement: Replacement, markdown_links: bool) -> ExtractOptions<'stati
             markdown_links,
         },
         template: None,
+        taken: None,
     }
 }
 

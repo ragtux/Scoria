@@ -5,11 +5,13 @@ description: How Scoria applies your vault's hotkeys.json — rebinding, unbindi
 
 # Hotkeys
 
-Every shortcut in Scoria is an Obsidian command bound from its hotkey. There are no
-hard-coded shortcuts in the shell — the one exception is `Ctrl + Q`, which quits.
+**Your vault's `hotkeys.json` applies unchanged.** If you have spent years rebinding Obsidian
+to your liking, Scoria opens with your keys, and you can change them in Settings' Hotkeys tab.
 
-The practical consequence: **your vault's `hotkeys.json` applies unchanged.** If you have
-spent years rebinding Obsidian to your liking, Scoria opens with your keys.
+Command shortcuts are Obsidian's commands, bound to Obsidian's default hotkeys until you
+change them. A few keys are fixed, and `hotkeys.json` does not change them: `Ctrl + Q`, which
+quits; the [zoom keys](/docs/app/window/); and the keys that work inside a view or a text
+field, such as the arrows, `Enter`, `Escape`, copy, paste and undo.
 
 ## How a binding is decided
 
@@ -48,12 +50,14 @@ capitalised.
 
 ## The Hotkeys tab
 
-Settings' Hotkeys tab lists every command id Scoria knows — all 244 of them — with its name
-and its effective binding. Four filters, as in Obsidian:
+Settings' Hotkeys tab lists the commands Obsidian names on desktop, 227 of the 244 ids Scoria
+knows, with their current bindings. The other ids appear only if your `hotkeys.json` has an
+entry for them, and the commands of a core plugin that is off are left out. A search box
+narrows the list by name, and there are four filters, as in Obsidian:
 
 | Filter | Shows |
 |---|---|
-| All | Every command |
+| All | Every command in the list |
 | Assigned | Commands that have a binding |
 | Unassigned | Commands with no binding |
 | Assigned by me | Commands your `hotkeys.json` has an entry for |
@@ -61,7 +65,7 @@ and its effective binding. Four filters, as in Obsidian:
 A command whose binding came from your file rather than from the defaults is marked as
 custom.
 
-> **Note** The tab lists every command, not only the ones Scoria can run. That is on purpose:
+> **Note** The tab is not limited to the commands Scoria can run. That is on purpose:
 > your bindings for features that are not implemented yet are real configuration, and seeing
 > them here is how you know they survived. The [command
 > palette](/docs/app/switcher/), by contrast, offers only commands that actually do

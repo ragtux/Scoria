@@ -53,7 +53,7 @@ fn offers(kind: FileKind, show_unsupported: bool, switcher: &SwitcherConfig) -> 
     match kind {
         FileKind::Other => show_unsupported && switcher.show_all_file_types.unwrap_or(false),
         FileKind::Image | FileKind::Audio | FileKind::Video | FileKind::Pdf => {
-            switcher.show_attachments.unwrap_or(true)
+            switcher.show_attachments.unwrap_or(false)
         }
         FileKind::Markdown | FileKind::Canvas | FileKind::Base => true,
     }
@@ -247,7 +247,9 @@ impl QuickSwitcher {
         let mut unresolved: Vec<String> = if offers_unresolved(&switcher) {
             cache
                 .files()
-                .flat_map(|(p, _)| {
+                .map(|(p, _)| p)
+                .chain(cache.canvases().map(|(p, _)| p))
+                .flat_map(|p| {
                     cache
                         .unresolved_links(p)
                         .map(|m| m.keys().cloned().collect::<Vec<_>>())
@@ -509,7 +511,7 @@ mod tests {
     /// not-created-yet targets are.
     #[test]
     fn the_defaults_match_a_vault_with_no_switcher_json() {
-        let d = SwitcherConfig::default();
+        let d = SwitcherConfig::defaults();
         assert!(offers(FileKind::Markdown, false, &d));
         assert!(offers(FileKind::Canvas, false, &d));
         assert!(offers(FileKind::Base, false, &d));
@@ -517,6 +519,19 @@ mod tests {
         assert!(offers(FileKind::Pdf, false, &d));
         assert!(!offers(FileKind::Other, true, &d));
         assert!(offers_unresolved(&d));
+    }
+
+    /// A `switcher.json` that lacks a key is read with that option off, as
+    /// Obsidian reads it: `{"showExistingOnly": false}` hides attachments
+    /// there (Parity gate day 7, D57).
+    #[test]
+    fn a_key_the_file_lacks_is_off() {
+        let f: SwitcherConfig = serde_json::from_str(r#"{"showExistingOnly":false}"#).unwrap();
+        assert!(offers(FileKind::Markdown, false, &f));
+        assert!(!offers(FileKind::Image, false, &f));
+        assert!(!offers(FileKind::Pdf, false, &f));
+        assert!(!offers(FileKind::Other, true, &f));
+        assert!(offers_unresolved(&f));
     }
 
     #[test]

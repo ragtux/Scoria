@@ -28,13 +28,14 @@ panel, both off to start with:
 A regex that does not parse yields no results rather than an error, so a half-typed pattern
 just shows nothing until it is valid.
 
-Every match in the note is tinted, and the selected one more strongly; the panel shows how
-many there are. Typing selects the first match from the cursor onwards.
+Every match in the note is tinted, and the selected one more strongly; the panel shows which
+one you are on and how many there are (*2 of 14*). Typing selects the first match from the cursor onwards.
 
 | | |
 |---|---|
 | Next match | `Enter`, or the down arrow on the panel |
-| Previous match | The up arrow on the panel |
+| Previous match | `Shift + Enter`, or the up arrow on the panel |
+| Between the two fields | `Tab`, with the replace row open |
 | Close | `Escape` |
 
 Next and previous wrap around the end of the note. Matches refresh after every edit, so the
@@ -51,7 +52,7 @@ With the replace row open:
 - **Replace all** replaces every match, as **one undo step**.
 - `Enter` in the replace field does the same as the Replace button.
 
-With **Regex** on, the replacement understands captures:
+With the **`.*`** toggle on, the replacement understands captures:
 
 | In the replacement | Means |
 |---|---|
@@ -61,7 +62,7 @@ With **Regex** on, the replacement understands captures:
 
 ## Find all
 
-`Alt + Enter` — or the *Find all* button — selects every match in the note at once and
+`Alt + Enter` in the find field — or the *Find all* button — selects every match in the note at once and
 closes the panel. You are left with one cursor per match, which is the fastest way to rename
 a variable, reformat a list, or add a prefix to twenty lines.
 

@@ -1,48 +1,103 @@
 ---
 title: Install and run
-description: Getting a Scoria binary for Linux, Windows or macOS, building it from source, the command-line flags it accepts, and the extra step NixOS needs.
+description: How to download Scoria and start it for the first time on Linux, Windows or macOS, what it needs, how to build it from source, and the command-line options.
 ---
 
 # Install and run
 
-There is no installer. A release is one archive per platform holding one binary; unpack it,
-put it wherever you keep such things, and run it with the path to a vault.
+Scoria comes as a compressed file rather than an installer. Download the one for your
+computer, unpack it into a folder you plan to keep, and start Scoria from there.
+
+> **Warning** Back up your vault before you open it in Scoria, and keep backing it up. Scoria
+> saves your edits to the files in the vault, and it is still a young program.
 
 ## Get a binary
 
-Releases are published on [GitHub](https://github.com/ragtux/scoria/releases) (Linux x86-64,
-Windows x86-64, macOS on Apple silicon) and on
-[git.ragtux.com](https://git.ragtux.com/ragtux/scoria/releases) (Linux x86-64). Both come
-from the same `v*` tag and the same commit; the homelab runner only has a Linux container,
-which is the whole reason the two lists differ.
+Download Scoria from the [download page](/download/). There is one file each for Linux
+(x86-64), Windows (x86-64) and macOS (Apple silicon). There is no version for Intel Macs.
 
-```shell
-tar xf scoria-x86_64-unknown-linux-gnu.tar.gz
-sha256sum -c SHA256SUMS      # against the file in the same release
-./scoria ~/notes
-```
+The downloads are not signed with an Apple or Microsoft certificate, so Windows and macOS
+warn you when you first start Scoria. Only go past a warning if you downloaded the file from
+the links on this site. [Check the download](#check-the-download) says how to confirm that the
+file is intact.
 
-> **Warning** Nothing is code signed or notarized. Linux is the platform Scoria is developed on
-> and the one that gets the hours; since 0.3.1 the Windows and macOS builds are run on real
-> hardware too, each drawing its own platform's window. On macOS, Gatekeeper
-> will refuse the first launch — open it once with
-> *right-click › Open*, or run `xattr -d com.apple.quarantine scoria`. On Windows,
-> SmartScreen warns — *More info › Run anyway*.
+### Windows
+
+1. Right-click the `.zip` file and choose **Extract All**.
+2. Open the extracted folder and double-click `scoria.exe`.
+3. If SmartScreen warns you, choose *More info*, then *Run anyway*.
+
+### macOS
+
+1. Double-click the download to unpack it.
+2. Drag `Scoria.app` to your Applications folder.
+3. Open it. macOS blocks it the first time, because Apple has not checked the app.
+4. Open *System Settings › Privacy & Security*, scroll down and choose *Open Anyway*. On older
+   versions of macOS you can instead right-click `Scoria.app` and choose *Open*.
+
+### Linux
+
+1. Unpack the download into a folder you plan to keep.
+2. Open a terminal in that folder, the one that holds `scoria` and `install.sh`, and run
+   `./install.sh`. This adds Scoria to your applications menu, with its icon. It does not need
+   an administrator password.
+3. Start Scoria from the menu.
+
+The menu entry points to the folder you unpacked. If you move the folder, run `./install.sh`
+again. On NixOS, read [On NixOS](#on-nixos) first. [Desktop entry](#desktop-entry) covers the
+installer's options.
+
+### The first window
+
+On the first start, the window has no vault in it and says **No vault** at the bottom left.
+[Open a vault](/docs/open-a-vault/#choose-your-vault) takes it from there. You do not need a
+terminal.
 
 ## Requirements
 
-Scoria's interface is [GPUI](https://gpui.rs), which renders on the GPU.
-
 | Platform | Needs |
 |---|---|
-| Linux | A Vulkan-capable driver. Wayland and X11 both work; libxcb and libxkbcommon are linked, and Wayland, Vulkan and GL are loaded at run time |
-| Windows | Windows 10 or 11 with a Direct3D 12 GPU |
-| macOS | Apple silicon, macOS with Metal |
+| Linux | A graphics driver with Vulkan support, and either Wayland or X11. The libraries libxcb, libxkbcommon and ALSA must be installed; most desktop systems have them |
+| Windows | Windows 10 or 11, and a graphics card and driver that support Direct3D 11 |
+| macOS | A Mac with Apple silicon |
 
-Memory follows the size of your vault, not the size of the note you are reading: the
-metadata cache holds every note's links, headings, tags and sections. A 20,000-note vault is
-comfortable on an ordinary machine — see [performance](/docs/reference/performance/) for
-measured numbers.
+Linux is where Scoria is developed and used most. The Windows and macOS versions have been run
+on real computers since 0.3.1, but used much less.
+
+Larger vaults need more memory, because Scoria keeps the links, headings and tags of every
+note in memory. See [performance](/docs/reference/performance/).
+
+## Check the download
+
+This step is optional. It confirms that the file is complete and matches the one that was
+published. Download `SHA256SUMS` from the same release into the same folder, then open a
+terminal there:
+
+```shell
+sha256sum -c --ignore-missing SHA256SUMS         # Linux
+shasum -a 256 -c --ignore-missing SHA256SUMS     # macOS
+```
+
+On Windows, run `Get-FileHash` on the file in PowerShell and compare the result with the line
+for that file in `SHA256SUMS`. The [releases page](/releases/) covers the signature too.
+
+Releases are published on [GitHub](https://github.com/ragtux/scoria/releases) for all three
+systems and on [git.ragtux.com](https://git.ragtux.com/ragtux/scoria/releases) for Linux only.
+Both are built from the same `v*` tag and commit.
+
+To unpack and start the Linux download in a terminal:
+
+```shell
+tar xf scoria-linux-x86_64.tar.gz
+cd scoria-v0.7.0-x86_64-unknown-linux-gnu
+./scoria ~/notes
+```
+
+On macOS, this allows an app copied to Applications to open, instead of *Open Anyway*:
+
+```shell
+xattr -dr com.apple.quarantine /Applications/Scoria.app
+```
 
 ## Build from source
 
@@ -63,8 +118,8 @@ cargo test --workspace            # library suites, including the conformance ra
 > `--locked` matters: resolving the dependencies freshly can get you a build that does not
 > run.
 
-A release build is the one to use. In a debug build the editor reparses the note on every
-keystroke in the foreground, which is fine for a test and unpleasant for typing.
+Use a release build. The editor reparses the whole note after each edit, on a background
+thread, and without the compiler's optimizations that takes much longer.
 
 ## On NixOS
 
@@ -83,8 +138,10 @@ any other dynamically linked program, which on NixOS means a shell that provides
 
 ## Command line
 
-The only argument you need is the vault. A bare second argument is taken as a note name, so
-`scoria ~/notes Welcome` works like `--note Welcome`.
+You do not need the command line to use Scoria. From a terminal, the first argument is the
+vault. A bare second argument is taken as a note name, so `scoria ~/notes Welcome` works like
+`--note Welcome`. If the `scoria` program is not on your `PATH`, give its full path, or type
+`./scoria` in the folder that holds it.
 
 ```shell
 scoria [options] [<vault>] [<note>]
@@ -102,8 +159,10 @@ A **URI** argument is acted on once the vault has loaded: the `obsidian://` acti
 `overwrite` flags), `search` (`query`) and `daily`, and the same grammar under `scoria://`. A
 URI whose `vault` names a different vault is refused rather than opened.
 
-With **no argument** Scoria opens the vault manager, which is also where *Open folder as vault*
-is.
+With **no argument**, if Scoria is already running with a vault open, it brings the most
+recently opened vault's window forward. Otherwise it opens a window with no vault; [open a
+vault](/docs/open-a-vault/#choose-your-vault) says how to choose one from there. (In 0.7.0,
+`--help` says this opens the vault manager. It does not.)
 
 ### One window per vault
 
@@ -165,15 +224,18 @@ Three environment variables stand in for flags across a whole session: `SCORIA_F
 
 ## Desktop entry
 
-On Linux the menu entry, the window icon and the file associations are three installed files
-rather than anything inside the binary, and the repository's installer puts them in place:
+On Linux, `install.sh` adds the menu entry, the window icon and the file associations. In a
+download it is beside `scoria`:
 
 ```shell
-tools/linux-desktop/install.sh                  # from the repository or the archive
-tools/linux-desktop/install.sh --binary ~/bin/scoria
-tools/linux-desktop/install.sh --obsidian-scheme   # only where Obsidian is not installed
-tools/linux-desktop/install.sh --uninstall
+./install.sh                     # use the scoria beside it
+./install.sh --binary ~/bin/scoria
+./install.sh --obsidian-scheme   # only where Obsidian is not installed
+./install.sh --uninstall         # remove the entry and icons, not Scoria itself
 ```
+
+In the source code it is `tools/linux-desktop/install.sh`. There it uses the `scoria` on your
+`PATH`, or the one you name with `--binary`.
 
 The entry offers Scoria for a folder (a vault), for a Markdown file, and for `scoria://` links.
 `obsidian://` is left alone unless you ask for it: on a machine that has Obsidian, that scheme
@@ -181,5 +243,5 @@ is Obsidian's, and taking it would break its own links.
 
 ## Next
 
-- [Open a vault](/docs/open-a-vault/) — what happens on first launch, and what gets read.
+- [Open a vault](/docs/open-a-vault/) — choose your notes, and what Scoria reads and writes.
 - [Coming from Obsidian](/docs/from-obsidian/) — if you have a vault already.

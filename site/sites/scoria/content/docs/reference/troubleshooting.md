@@ -14,12 +14,15 @@ and GL libraries at run time. If they are not on the loader path, it dies early.
   binary), or use `nix-ld`. A downloaded binary needs those libraries like any other
   dynamically linked program.
 - Elsewhere: install your distribution's Vulkan driver package (`mesa-vulkan-drivers`,
-  `vulkan-radeon`, `nvidia-utils`, as applicable) and `libxcb` / `libxkbcommon`.
+  `vulkan-radeon`, `nvidia-utils`, as applicable), `libxcb`, `libxkbcommon` and the ALSA
+  library (`libasound`, which the audio recorder and player link).
 - Check the terminal output. Start it from a terminal rather than a launcher — GPUI's
   failures are printed, not shown in a dialog.
 
 **On macOS, "cannot be opened because the developer cannot be verified".** It is not
-notarized. Open it once with *right-click › Open*, or `xattr -d com.apple.quarantine scoria`.
+notarized. Try to open it, then choose *Open Anyway* under *System Settings › Privacy &
+Security*. On older versions of macOS, *right-click › Open* also works. From a terminal, use
+`xattr -dr com.apple.quarantine /Applications/Scoria.app`, or the path where you put the app.
 
 **On Windows, SmartScreen blocks it.** It is not code signed. *More info › Run anyway*.
 
@@ -37,7 +40,8 @@ The pinned GPUI cannot select weights out of a variable font. With a single-file
 font — Noto Sans's one `NotoSans.ttf` for every weight is the usual culprit — every weight
 shapes as regular.
 
-Set a font with real static Bold faces in `appearance.json`:
+Set a font with real static Bold faces under **Settings › Appearance**, or in
+`appearance.json`:
 
 ```json
 {
@@ -46,8 +50,8 @@ Set a font with real static Bold faces in `appearance.json`:
 }
 ```
 
-Liberation Sans is the default for exactly this reason. Any family with separate Regular and
-Bold files works.
+The default font, Inter, is bundled as separate static faces for exactly this reason, so
+clearing the font setting works too. So does any family with separate Regular and Bold files.
 
 ## A formula shows its source in red
 
@@ -58,16 +62,20 @@ error here, and a parse error is shown the way MathJax shows one — the source,
 formula that is red in Obsidian too simply has a typo. See [tables, code and
 math](/docs/format/code-math/).
 
-HTML in a note shows as text, and remote images do not load.
+## HTML or a remote image does not show
+
+Common HTML tags render; `<iframe>`, `<form>` and other tags Scoria has no drawing for show as
+source. A remote image that is a paragraph of its own loads over HTTP or HTTPS, so its host
+sees the request. If the request fails or the file is over 64 MB, the image's alt text shows
+instead. In a heading or a table cell a remote image stays a link. See [what
+differs](/docs/reference/differences/).
 
 ## A `.base` file does not open
 
-Also current behavior: the Bases YAML format is implemented and round-trips on disk, but
-there is no base view yet, so the file is listed in Files and the main area says the kind is
-not supported. See [what differs](/docs/reference/differences/).
-
-A `.canvas` does open, in a canvas view of its own. If one does not, that is a bug worth
-[reporting](https://github.com/ragtux/scoria/issues) with the file.
+A `.base` opens as a table, cards, list or kanban, and a `.canvas` in a canvas view. Check
+that the file opens in Obsidian. If it opens there and not in Scoria, that is a bug worth
+[reporting](https://github.com/ragtux/scoria/issues) with the file. [Formats](/docs/reference/formats/)
+covers both.
 
 ## A link opened the wrong note
 
@@ -96,41 +104,43 @@ corpus of Obsidian's own output as a test ratchet, and a reproducing note gets a
 
 ## I cannot change a setting
 
-Most rows do write — see [Settings](/docs/settings/). The ones that do not are the controls
-Scoria has no equivalent for yet: the three font families, accent color, the theme list, and the vault name, vault folder, config folder and
-language rows, which are not settings of the vault at all. Change those in Obsidian, or edit
-the JSON in `.obsidian/` and reopen the vault.
+Most rows do write — see [Settings](/docs/settings/) — and that includes the three fonts, the
+accent color, the theme and the CSS snippets. Some rows only show a value: among them the
+vault name and folder, Language, Override config folder, some options of plugins Scoria does
+not have, and the pinned commands under **Command palette**. Change the pins in Obsidian.
 
 A row that writes but changes nothing you can see is a different thing, and the row says so
-itself: "not in Scoria yet" means the key is written for Obsidian to honor, and "on restart"
-means the theme or the fonts are read once at startup.
+itself: "not in Scoria yet" means Scoria does not act on it, and "on restart" means it is read at
+startup: the window frame style and, on Linux, the custom app icon (which only X11 shows).
+Themes and fonts change while the app runs.
 
 ## A file changed and I did not change it
 
-Take this seriously and please report it. Scoria is supposed to write only the note you
-edited and the link bytes of notes whose target you renamed —
-[the full list](/docs/reference/formats/) of what it writes is short.
+Take this seriously and please report it, after checking it against
+[everything Scoria writes](/docs/reference/formats/#what-scoria-writes-completely).
 
 The best way to see what happened, and the reason to keep a vault in git: `git diff`. A diff
 showing a change you did not make is a bug report that needs almost no words.
 
 Two things that are *expected* and can look surprising:
 
-- **A rename rewrote links in many notes.** That is `alwaysUpdateLinks`, on by default. The
-  rules are in [managing notes](/docs/app/manage/). Turn it off in Obsidian and Scoria will
-  ask first.
+- **A rename rewrote links in many notes.** Either `alwaysUpdateLinks` is on, or you chose
+  **Just once** or **Always update** when Scoria asked. It is off by default; **Always update**
+  turns it on. Turn off **Automatically update internal links** in either app and Scoria asks
+  first. The rules are in [managing notes](/docs/app/manage/).
 - **Line endings or a BOM look different in a tool.** They should not be: Scoria restores
   both as it found them. If a tool reports otherwise, that is a bug — say so.
 
 ## Editing feels laggy in a huge note
 
-Check the status bar while you type: it shows the parse time and the span count. Typing
+Start Scoria with the environment variable `SCORIA_DEBUG_STATUS=1` and watch the status bar
+while you type: it then shows the parse time, the span count and the shaping time. Typing
 itself never waits on the parser (it runs on a background thread), but the *decorations* —
 syntax highlighting, Live Preview's hidden markers — refresh only after a reparse, which on
 a 50,000-line note is about a quarter of a second.
 
-Also: make sure you are running a **release** build. A debug build reparses in the
-foreground on every keystroke.
+Also: make sure you are running a **release** build. A debug build also parses in the
+background, but without optimization, so the decorations lag further behind.
 
 Incremental reparse of just the edited block is the planned fix. See
 [performance](/docs/reference/performance/).

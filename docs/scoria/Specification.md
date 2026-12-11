@@ -1250,7 +1250,8 @@ selection by 20 units, with Shift by 100. Delete and Backspace remove
 the selection, Escape ends editing and leaves the card selected, Enter
 on a selected card edits it, Ctrl+C puts the selection on the clipboard
 as JSON Canvas text and Ctrl+V pastes it (plain text pastes as a new
-card), Ctrl+D duplicates. Dragging a card lifts it to the top of the
+card). Ctrl+D does nothing (the 2026-12-10 `gate-day5` probe and a hand check
+on 1.15.1; an earlier text here said it duplicates). Dragging a card lifts it to the top of the
 z-order, the end of the nodes array (1.15.0, see the write behavior
 above). Snapping (grid and objects, both on by default
 in the Canvas settings tab) is off while Alt is held. A card emptied
@@ -6990,7 +6991,8 @@ the failure is silent in the view's body, not in its chrome.
 and `{}` both parse to `views: [{type: table, name: View}]`, and the run's own
 22-note vault rendered 22 rows.
 
-**The no-value group comes first under an ascending `groupBy`.** The copied
+**Superseded on 1.15.1: the no-value group is last under either direction**
+([[#A grouped table's groups, headings and folds]]). What 1.14.5 showed: **The no-value group comes first under an ascending `groupBy`.** The copied
 TSV of a view grouped by `status` ascending, sorted by `status` descending,
 is `status\tPrice per unit` then two blank-status rows and then the `todo`
 ones — so grouping orders the rows before the sort does, and the group with no
@@ -12602,3 +12604,807 @@ properties" as a main-area view.
   Add property; no edit was made in it).
 - What the linked Outline's `followCursor` does to its rows while the note's cursor moves.
 - Whether a row of the submenu is withheld when its core plugin is off.
+
+## Observed on the Parity gate's day 2, Obsidian 1.15
+
+Read by hand on the gate vault on 2026-12-07, from the notes and screenshots of
+[[Parity gate run#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]].
+
+### Backlinks: one row a line, and a filter that keeps files whole
+
+- Two links to the note on one line are **one** match row with both links highlighted, and the
+  file's count is 2: `- [[Data Architecture]] - … the data [[Data Architecture|lake]] (~985 GB)`
+  was one row under a file counted 2, in the pane and in the note's backlinks block.
+- The search filter keeps a file with **every** row it has: `lake` left four files and
+  "Linked mentions 9", among them all three rows of a daily note of which only
+  `[[Data Architecture|lake]]` holds the word. The four files are exactly the linking notes whose
+  text contains `lake`. Nothing in a kept row is highlighted for the filter.
+- By modified time, a note either app has just written comes first.
+
+### Graph: canvases, nested tags, and groups as they are typed
+
+- A `.canvas` is a node with **Attachments off**: grey like a note and labelled with its
+  extension (`PLMCRZY Mindmap.canvas`), linked from the note that embeds it. Attachments on added
+  the images only. The search filter drops it like a note: `path:Daily` left the two daily notes.
+- A nested tag's node is labelled by its last part: `#gate/d2/a` and `#gate/d2/b` were drawn as
+  `a` and `b` beside `#day4`, and no node stood for `#gate` or `#gate/d2`.
+- A colour group paints as its query is typed: at `path:Ar`, with no Enter, the matching nodes
+  were already green and the path suggestions were open under the field. What was typed is what is
+  saved, trailing spaces included (`"path:Archive  "`).
+- A local graph of `Data Architecture` at depth 3 had 16 nodes, the two canvases among them.
+
+### The panes under a linked local graph
+
+With the linked local graph's tab active, the Outline went on listing the note's headings and the
+status bar its backlinks, properties, words and characters.
+
+### Which tab a new note opens in
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/new-note-tab.mjs` (results
+`2026-12-07-new-note-tab.json`), after the hand run remembered the current tab for both gestures.
+With `Plan` open in the active tab:
+
+| Gesture | Where `Untitled` opens |
+| --- | --- |
+| The Files header's **New note** | a new tab, which becomes active; `Plan` keeps its tab |
+| A folder's menu, **New note** | the current tab, in place of `Plan` |
+| `file-explorer:new-file` | a new tab |
+| `file-explorer:new-file-in-current-tab` | the current tab |
+| `file-explorer:new-file-in-new-pane` | a split to the right |
+
+With an empty tab active, the first four all use that tab. The focus is the inline title each
+time.
+
+### The Outline's heading drag
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/outline-drag.mjs` (results
+`2026-12-07-outline-drag.json`): a note of `# A`, `## B`, `### B1`, `## C`, `# D`, each with a
+line of text, and 14 pairs of rows dropped on the top, the middle and the bottom of the target.
+
+- Every row is `draggable`. Held, the source row is `is-being-dragged`, the row under the
+  pointer `is-being-dragged-over`, the pane has a `drop-indicator is-active`, and a `drag-ghost`
+  carries the heading's text. A cancelled drag writes nothing.
+- **What moves** is the heading's section: its line through the line before the next heading of
+  its level or above, so `## B` takes `### B1` along. Levels are never changed: `### B1` dropped
+  on `# A` is still `###`, and `# D` dropped on `## B` still `#`.
+- **Where it lands.** On a row with no sub-headings, the top half is in front of that heading and
+  the bottom half under that heading's own text (in front of the next heading of any level). On
+  a row whose sub-headings are showing, every height is under its own text, in front of its first
+  sub-heading: `D` on `A` gave `# A`, `a text`, `# D`, `d text`, `## B` at all three heights.
+  A drop at exactly the middle went either way.
+- A drop on the row itself, on a row inside the dragged section, or at the place the section
+  already has writes nothing.
+- **Blank lines.** A section lands ending in a blank line. The note's last section, which ends
+  at the end of the file, gains what it lacks when it moves up (`d text\n` and a bare `d text`
+  both became `d text\n\n`), and a section dropped at the end of the note is put after a blank
+  line (`d text\n\n## C\nc text\n\n`). A move in the middle of a note with no final newline
+  leaves it without one.
+
+Scoria's rule for a **folded** row is its own, the probe having folded none: the top half in
+front of it, the bottom half under its whole section.
+
+### An embed on its own line of a paragraph, in Live Preview
+
+`![[PLMCRZY Mindmap.canvas]]` with `#day4` on the next line, one paragraph, is drawn in Live
+Preview as the canvas with the tag under it, as the reading view draws it (the gate vault's
+daily note, by hand). Scoria draws an embed that has a source line to itself; one sharing its
+line with text stays source, which Obsidian was not asked about.
+
+### Not settled: day 2
+- What a drop on a folded Outline row does, and what a section with no blank line after it
+  (`## C`, `c text`, `# D` with nothing between) is given when it moves.
+
+- Whether a canvas nothing links to is a node (both of the vault's are embedded in a note).
+- What the Outgoing links pane shows for these notes: the hand run read the backlinks block
+  instead.
+
+## Observed on the Parity gate's day 3, Obsidian 1.15
+
+### The status bar's counts
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/word-count.mjs` (results
+`2026-12-07-word-count.json`), after day 2 found `Data Architecture` at 431 words and 3,241
+characters in Obsidian against Scoria's 477 and 3304 (D26). With the rule below Scoria reads 431
+and 3,241.
+
+**The items.** For a note the bar holds, left to right: `plugin-backlink` ("0 backlinks"),
+`plugin-properties` ("2 properties", "1 property"), `plugin-editor-status` (an icon, its label the
+mode), `plugin-word-count` (two spans, "3 words" and "16 characters", "1 word", "1 character") and
+`plugin-sync`. The properties item is hidden for a note with no properties, an empty block
+(`---\n---\n`) included, and its number is the block's top-level keys (`a:` with two nested keys
+and `d: [1, 2]` read 2). Source mode, Live Preview and reading view read the same numbers. On the
+empty tab every item of 1.15.1 was hidden and empty, where 1.14.5 read `0 properties`, `0 words`,
+`0 characters` ([[#The empty tab]]); Scoria still shows the zeros.
+
+**What is counted.** The note's text without its properties block, both fences and the newline
+after the closing one left out (`---\na: 1\n---\n\nbody\n` is 6 characters). A block that is never
+closed, or that does not start the file, is text. Nothing else is left out: a link's target, a
+URL, a code block with its fences, a comment, an HTML tag and a table's pipes and rule are counted
+as written.
+
+**Characters** are UTF-16 code units of that text, every space, tab and newline one: `ab\n` 3,
+`a\r\nb\r\n` 6, 😀 2, `é` 1 composed and 2 decomposed.
+
+**Words.** A word is a run of letters, the digits `0`-`9`, `-`, `'` and `’`. A `.` or a `,`
+between two of those digits stays in the run and nowhere else:
+
+| Text | Words | | Text | Words |
+| --- | --- | --- | --- | --- |
+| `well-known` | 1 | | `snake_case` | 2 |
+| `-` , `--`, `---` | 1 each | | `don't`, `'`, `''` | 1 each |
+| `1,000,000.50` | 1 | | `1,,2`, `1..2` | 2 each |
+| `v1.2`, `1.5a`, `1.5-2.5` | 1 each | | `a.5`, `1.a`, `-.5` | 2 each |
+| `3rd`, `foo123bar`, `2026-12-07` | 1 each | | `15:30`, `a/b`, `e.g.` | 2 each |
+| `https://example.com/a-b?x=1&y=two#frag` | 9 | | `\| --- \| --- \|` | 2 |
+
+A letter is a letter (general category L) of the Basic Multilingual Plane as Unicode 8 had it: the
+sweep of `s06` found every letter added since (Armenian U+0560, Georgian Mtavruli, U+9FD6 and
+above, some 250 in all) counted as nothing, and U+1885 and U+1886, letters then and marks now, as
+letters. A mark is not a letter, so `café` decomposed is 2 words and Thai and Devanagari words
+break at their vowel signs (`สวัสดี ครับ` 4). No digit but `0`-`9` counts (`１２３` and `٣` are no
+word), nor a letter outside the plane (`𝐀`, U+20000), nor an emoji.
+
+Three blocks are apart. A letter of Hiragana and Katakana (U+3040-30FF), of the unified
+ideographs (U+4E00-9FD5) or of Tibetan (U+0F00, U+0F40-0F6C, U+0F88-0F8C) is a word by itself and
+ends a run on both sides: `日本語のテキスト` is 8, `abc日本def` 4, `日-本` 3. The punctuation of those
+blocks (`・`, `゛`, `゠`) is nothing. Hangul, halfwidth katakana, Extension A (U+3400) and the
+compatibility ideographs run into words like any letter (`한국어 텍스트` 2). And every code point of
+the Tamil block (U+0B80-0BFF), marks, digits and unassigned ones included, runs into words.
+
+Scoria takes the letters from the current Unicode table, so a letter newer than Unicode 8 is
+counted where Obsidian leaves it out. That is the one known difference.
+
+**A selection** is counted in the note's place, by the same rule on the selected text (`Fir` of
+`First` is 1 word, 3 characters; a lone space 0 words, 1 character). With two ranges the bar read
+the first alone. It follows the text within 400 ms of typing. What reading view's bar does with a
+selection there was not read: the run's selection was not a person's.
+
+**Not settled.** Opening the table case in Live Preview left the bar at 60 characters where Source
+mode read 52: the table had been rewritten with padded cells, by the open or by the caret landing
+in it. What triggers that rewrite, and whether it reaches the disk unasked, was not looked at.
+
+### The type icon's menu
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/property-menu.mjs` (results
+`2026-12-07-property-menu.json`) and by hand on the gate vault. It settles what
+[[#Observed properties behavior, Obsidian 1.14.4]] left open about the submenu and Remove.
+
+A click on a row's type icon opens a menu of **Property type** (`lucide-info`, `has-submenu`),
+then **Cut** (`lucide-scissors`), **Copy** (`lucide-copy`) and **Paste** (`lucide-clipboard-check`),
+all three `data-section="clipboard"`, two separators, and **Remove** (`lucide-trash-2`,
+`is-warning`, `data-section="danger"`).
+
+**Property type** lists Automatic, Checkbox, Date, Date & time, List, Number, Text, in that order.
+The type `types.json` gives the key is checked. A key the file does not name has Automatic checked,
+and the row then reads "Automatic (Text)", naming the type the value gave it.
+
+| Pick | `types.json` | The note |
+| --- | --- | --- |
+| Automatic, on `count` typed `number` | the key is removed | unchanged |
+| Text, then Number, on `count: 3` | `"count": "text"`, then `"count": "number"`, appended last | unchanged both times, `count: 3` |
+| Checkbox, on `title: Some title` | `"title": "checkbox"` | unchanged; the row keeps its text and a warning |
+| Remove, on `list` | unchanged, the key stays | the entry's lines are gone |
+
+So a type is a fact about `types.json` alone. The first write of the file also adds `aliases`,
+`cssclasses` and `tags` where they were missing, as recorded before. On the gate vault a Number
+changed to Text read `d3number: "42"` in the end, in both apps: Obsidian quotes it when the block
+is next written, Scoria at the retype.
+
+**Copy** puts the entry on the clipboard as text, key and value as written and a final newline
+(`due: 2026-12-07\n`; `list:\n  - a\n  - b\n`), beside a format of its own, `obsidian/properties`.
+**Cut** does the same and removes the entry. **Paste** appends the property after the last entry
+(`done: true` cut from the middle came back at the end). With plain text on the clipboard,
+`just words` or the YAML `extra: 5`, Paste did nothing: it reads its own format. A paste of a key
+the note already has, with the same value, changed nothing; with another value it was not tried.
+
+Scoria's Paste takes the clipboard only while it holds what Scoria's own Cut or Copy put there,
+which keeps plain text out as Obsidian does and leaves out a property copied in Obsidian.
+
+### Properties by hand, day 3
+
+On the gate vault, Obsidian 1.15.1, a new note:
+
+- **Enter after a property's name** goes to that row's value, for a row being added and for a
+  rename; after the rename the value was selected and a list of the values other notes give that
+  key opened under it ("Type [[ to link note"). Enter in a value leaves the row focused.
+- **A Checkbox property with no value** is drawn as a box with a dash, and one click checks it
+  (`d3check: true`).
+- **Date & time** is edited through a calendar with a time column and shown in the system's
+  format (`12/07/2026, 03:30 PM`); 15:30 was written `d3datetime: 2026-12-07T15:30:00`. Scoria
+  takes the text typed and adds `:00` to a time given to the minute.
+- **The bytes otherwise** were Scoria's: a renamed key stays in its place, a list is written a
+  line an item, `d3number: "42"`. Obsidian rewrote `types.json` during its half and the file
+  was byte-identical to the one Scoria had left: the same five keys in the same order, with
+  `d3check` kept after its property was removed and no entry for the renamed text key.
+- **All properties** lists by count, then by name; a key `types.json` names and no note has
+  reads 0. Its sort menu's rows were not read.
+- **File recovery** names a snapshot `Mon, Dec 7, 2026 6:45 PM` with its size under it
+  (`145 B`), offers Copy and Restore, and with Show changes on folds the lines that did not
+  change ("8 lines folded") and paints a removed line red and an added one green.
+
+### Unlinked mentions: a name inside a longer name
+
+`tools/obsidian-probe/outgoing-rows.mjs` on a copy of the gate vault. With notes `Tech` and
+`Tech Stack`, the line "Reopen and type Tech. Tech Stack is now the top match." gave the Outgoing
+links pane three rows: `Tech`, `Tech` and `Tech Stack`. The words "Tech Stack" are a mention of
+both notes, the shorter name listed first. That is the whole of the 22 unlinked mentions Obsidian
+read against Scoria's 19 on `d1_obsidian_quick_switcher_notes`: three lines hold "Tech Stack".
+Scoria now lists each name that starts where a longer one does, and goes on looking inside the
+longer one.
+
+### Not settled: day 3
+
+- What reading view's status bar counts while text is selected there.
+- What Paste writes over a key the note has with another value, and what `obsidian/properties`
+  holds.
+- Which gesture pads a table's cells in Live Preview ([[#The status bar's counts]]).
+
+Settled on day 4: Ctrl+A in a property's name selects the name, and the All properties pane's
+sort menu has four rows, `Property name (A to Z)`, `Property name (Z to A)`, a separator,
+`Frequency (high to low)` (checked by default) and `Frequency (low to high)`, which are Scoria's.
+
+## Observed on the Parity gate's day 4, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-10, read from the bytes each app left and
+from screenshots: `app.json` there sets neither `alwaysUpdateLinks`, `trashOption` nor a link
+format, `templates.json` is `{"folder": "Templates", "timeFormat": "HH:mm:ss", "dateFormat": "YYYY-MM-DD"}`,
+and each app worked on its own copy of the same seven notes (`D4 S …` for Scoria, `D4 O …` for
+Obsidian), so the results compare byte for byte. And `tools/obsidian-probe/gate-day4.mjs` on
+1.15.1 the same evening, on a scratch vault in a private headless sway, results in
+`tools/obsidian-probe/results/2026-12-10-gate-day4.json` (steps `s00` to `s05`), which settled
+what the hand run raised.
+
+### A daily note's template takes the default formats
+
+By hand, `Templates/Day 4 Template.md` (`"# {{title}}\n\nCreated {{date}} at {{time}} from the template.\n"`)
+made `Created 2026-12-10 at 20:41 from the template.` as a daily note, where Insert template
+wrote `20:52:26` in the same vault. The probe (`s02`), with `dateFormat` `DD-MM-YYYY` and
+`timeFormat` `HH:mm:ss` and the template
+`"d={{date}} t={{time}} title={{title}} d2={{date:YYYY}} t2={{time:HH}}\n"`, got
+`"d=2026-12-10 t=21:12 title=2026.12.10 d2=2026 t2=21\n"`: a daily note's `{{date}}` is
+`YYYY-MM-DD` and its `{{time}}` `HH:mm` whatever the Templates plugin says, a format written in
+the placeholder is honoured, and `{{title}}` is the note's name. The note opens in the current
+tab and no notice is raised. With no template the note is empty.
+
+Scoria: `expand_daily_template` (test
+`a_daily_note_expands_its_template_with_the_default_formats`).
+
+### Open previous and next daily note
+
+`daily-notes:goto-prev` and `daily-notes:goto-next` are `checkCallback` commands (`s03`). From a
+daily note each opens the nearest daily note before or after it by date, a note dated in the
+future included (`2026.12.10` to `2099.01.01`). Past either end the note stays and a notice
+says `There's no daily note before this one.` or `There's no daily note after this one.`, again
+on every further press. From a note that is not a daily note nothing happens and nothing is
+said.
+
+Scoria: `Workspace::open_daily` raises the same two sentences and does nothing off a daily note.
+
+### Insert template names a template by its path under the folder
+
+The prompt's placeholder is `Type name of a template...`. A row is the note's path under the
+template folder without the extension, and the rows are in that path's order ignoring case
+(`s04`): `Aaa/B`, `alpha top`, `Daily T`, `Sub/Deep/Deep T`, `Sub/Inner T`, `Zed`; on the gate
+vault `Day 4 Template`, then `Sub/Day 4 Sub Template`. Typing fuzzy-matches that label: `sub`
+and `Sub/` leave the two under `Sub`, `deep t` one, and `Templates` and `T.md` nothing
+(`No templates found`), since neither the folder nor the extension is part of it. The first
+row is selected, and Enter inserts it.
+
+Scoria: `template_rows` (test `insert_template_lists_paths_under_the_folder_ignoring_case`).
+The order of several matches is Scoria's own fuzzy score, as in its other prompts.
+
+### A merge writes the target's own link to the source at its old offset
+
+The prompt (`Merge file`, the sentence, `Don't ask again`, `Merge`, `Cancel`), the Update links
+prompt and its counts ("8 links in 3 files" for a source with a self-link, a link in the target
+and six in a third note; "2 links in 2 files" for the second pair) are Scoria's, and so are the
+third note's rewritten links and the joined front matter. The difference is the target's own
+link to the source, which Obsidian rewrites **at the offset it had before the merge**:
+
+| Merge | Target before | Obsidian's line after | What shifted the text |
+| --- | --- | --- | --- |
+| Enter, both with front matter | `Beta body, linking to [[D4 O Merge A]].` | `Beta body,[[D4 O Merge B]] O Merge A]].` | the joined front matter is 12 bytes longer (`  - merge-a\n`) |
+| Shift+Enter, source `"Gamma line 1\nGamma line 2"` | `Delta line 1, linking to [[D4 O Merge C\|gamma]].` | `Gamma line 2[[D4 O Merge D\|gamma]]g to [[D4 O Merge C\|gamma]].` | the source and its joint now come first |
+
+In the second the replacement also overwrote the joint, so the two notes are no longer apart by
+a blank line. [[#The merge prompt]]'s "the target's own `[[l-src]]` became `[[l-dst]]`" was an
+Enter merge with no front matter, where nothing moves the link. This is Obsidian's fault, and
+Scoria rewrites the link where it is (D41, accepted).
+
+### An extraction takes the links into what it moves
+
+Both extractions, `s01` and `s05`. The source was
+`"Self [[Src A#Moved A]] and [[#Inner A]] and [[#Stay A]].\n\n## Stay A\nstay body ^staya\n\n## Moved A\nmoved body ^mblka\n\n### Inner A\ninner body\n\n## After A\nafter body\n"`
+and a third note held twelve links to it, one a line.
+
+**The question.** With `alwaysUpdateLinks` off, Enter on the prompt's row raises the rename's
+`Update links` modal, "This will affect 8 links in 1 file." with `Always update` (focused),
+`Just once`, `Do not update`; with it on nothing is asked. Either way the notice is
+`Updated 8 links in 1 file.` The count is the other notes' links alone.
+
+**Which links follow.** Extract this heading on `## Moved A`:
+
+| Third note before | After |
+| --- | --- |
+| `[[Src A#Moved A]]` | `[[Moved A#Moved A]]` |
+| `[[Src A#Inner A]]` (a heading inside the section) | `[[Moved A#Inner A]]` |
+| `[[Src A#Moved A#Inner A]]` | `[[Moved A#Moved A#Inner A]]` |
+| `[[Src A#^mblka]]` (a block inside it) | `[[Moved A#^mblka]]` |
+| `[[Src A#Moved A\|alias]]` | `[[Moved A#Moved A\|alias]]` |
+| `![[Src A#Moved A]]` | `![[Moved A#Moved A]]` |
+| `[md](Src%20A.md#Moved%20A)` | `[md](Moved%20A.md#Moved%20A)` |
+| `[[Src A#moved a]]` | `[[Moved A#moved a]]` |
+| `[[Src A#Stay A]]`, `[[Src A#^staya]]`, `[[Src A]]`, `[[Src A#After A]]` | unchanged |
+
+Only the file part changes: the subpath, the alias and a Markdown link's text stay as written,
+and a link keeps its own style whatever `useMarkdownLinks` says (it decides only the link left
+in the source, `[Moved F](Moved%20F.md)`). The file part is the note the text went into: a
+typed name (`[[Typed C#Moved C]]`) or an existing note (`[[Exist E#Moved E]]`).
+
+**The source's own links** follow too, and are not counted: its first line became
+`Self [[Moved A#Moved A]] and [[Moved A#Inner A]] and [[#Stay A]].`
+
+**Links inside the text that moves** are turned round (`s05-J`): in the new note
+`[[#Stay J]]` became `[[Src J#Stay J]]` and `[[Src J#Inner J]]` became `[[#Inner J]]`, while
+`[[#Inner J]]`, `[[Src J#Stay J]]` and `[[Src J]]` stayed.
+
+**What counts as moved, for a selection.** A heading or a block follows when it *starts* inside
+the selection, either end included:
+
+| Selection | Follows | Does not |
+| --- | --- | --- |
+| `## Moved D` to the very start of `## After D` | the section's four, and `[[Src D#After D]]` (9 links) | |
+| from `Moved G` inside the heading line to `moved` in the block's paragraph | `[[Src G#^mblkg]]`, though `^mblkg` itself stayed in the source | `[[Src G#Moved G]]` |
+| `moved`, the first word of the block's paragraph | `[[Src H#^mblkh]]` | |
+| from `ved body ^mblki` to `inn` under `### Inner I` | `[[Src I#Inner I]]`, `[[Src I#Moved I#Inner I]]` | `[[Src I#^mblki]]`, whose `^mblki` did move |
+
+Scoria: `MetadataCache::plan_section_move` (tests
+`links_into_an_extracted_section_follow_it`, `a_selection_takes_what_starts_inside_it` and
+`extract_heading_takes_the_links_into_its_section_along`); the prompt is the merge's.
+
+### Where a deleted note goes with `trashOption` unset
+
+Obsidian moved the two merged sources and a deleted daily note to the trash of the file system
+the vault is on (`<mount>/.Trash-1000/files`), which settles [[#The merge prompt]]'s open
+question: unset is the system trash, and `.trash/` was the probe session's fallback. Scoria
+moved its own to the home trash (`~/.local/share/Trash/files`), a copy across file systems
+(D42, accepted).
+
+### Not settled: day 4
+
+- `Do not update` in an extraction's Update links prompt: whether the source's own links and
+  the ones inside the text still change. Scoria leaves all of them.
+- An extraction no other note links into, with `alwaysUpdateLinks` off: whether the source's
+  own links change without a question. Scoria changes them and asks nothing.
+- Property links (`related: "[[Src#Moved]]"`) into an extracted section. Scoria leaves them.
+- Whether the palette lists Open previous and Open next daily note off a daily note (they are
+  `checkCallback` commands, and running them there does nothing). Scoria lists them.
+
+## Observed on the Parity gate's day 5, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-10, at a display scale of 1.5, read from the
+bytes each app left and from screenshots. And `tools/obsidian-probe/gate-day5.mjs` on 1.15.1 the
+same night, on a scratch vault in a private headless sway at scale 1, results in
+`tools/obsidian-probe/results/2026-12-10-gate-day5.json` (steps `s00` to `s05`), which settled
+what the hand run raised. The probe's board: cards `a` (0, 0, 200 by 100), `b` (300, 40, 200 by
+100), `s` (800, 0, 220 by 60) and `l` (0, 300, 400 by 100, holding two links), an edge from `a`
+to `b`, the view centred on (400, 200) at zoom 0.
+
+### A paste lands in the middle of the view
+
+By hand, Obsidian's paste of a card at (20, 20) landed at (28, -36), which looked like the
+pointer's doing. It is not (`s01`): with the pointer over four different points of the canvas,
+and once on the tab header, card `a` pasted at (300, 150) every time, `s` at (290, 170), and `a`
+and `b` together at (150, 130) and (450, 170) with a copy of the edge between them. The middle
+of the pasted cards' bounding box goes to the middle of the view, in whole units, the grid not
+consulted, and the background menu's *Paste* does the same wherever the menu was opened. The
+copies are selected, appended to `nodes`, and keep the copied key order with a new 16-digit id.
+
+Scoria: `Scene::paste_centred` (test `a_paste_is_centred_on_the_point_whatever_was_copied`).
+
+### Where a new card goes, and where in the array
+
+`s02`, each from the fixture, the point (650, 350):
+
+| Made by | Place | Size | In `nodes` |
+| --- | --- | --- | --- |
+| a double-click on the background | centred on the point, (525, 320) | 250 by 60 | last |
+| the background menu's *Add card* | its top left corner on the point | 250 by 60 | last |
+| the background menu's *Add note from vault* | its top left corner on the point | 400 by 400 | **first**, under every other card, also when it lands on one |
+| a paste | the middle of the view | as copied | last |
+
+A fresh card is written `id`, `x`, `y`, `width`, `height`, `type`, then `text` or `file`; a
+pasted one keeps the order it was copied in. The file card is last in the canvas's own node map
+and first only in what is saved.
+
+Scoria: the menu's point is kept for *Add card* and for the pickers, and a file card from a
+picker is sent to the back (`Scene::send_to_back`, test
+`a_card_sent_to_the_back_is_first_in_the_array`). That a file card from the bottom toolbar or a
+Ctrl+drag is written first too is inferred, not observed.
+
+### A connector dot, pressed and not dragged
+
+The four dots of a hovered card are 20 px across at scale 1 and shrink with the square root of
+the scale: 14 px at 0.5, 12 at 0.354, 10 at 0.233 (`s03`). A press and release on one creates
+nothing and leaves the card selected. A click on the middle of the 220 by 60 card at zooms -2.1,
+-1.5 and -1 (51 by 14, 78 by 21 and 110 by 30 pixels) selected it every time. Dragged out and
+dropped on empty background, a dot raises a menu of two rows at the drop point, *Add card* and
+*Add note from vault*, with the edge held to a card that does not exist yet (`s06`):
+
+| From `a`'s | Dropped at | Row | The card | In `nodes` |
+| --- | --- | --- | --- | --- |
+| right | (460, 250) | *Add card* | text, 250 by 60 at (460, 220), selected and open for editing | last |
+| top | (130, -210) | *Add card* | (5, -270) | last |
+| left | (-333, 77) | *Add card* | (-583, 47) | last |
+| bottom | (120, 520) | *Add card* | (-5, 520) | last |
+| right | (460, 250) | *Add note from vault* | file, 400 by 400 at (460, 50), selected | first |
+| bottom | (120, 520) | *Add note from vault* | (-80, 520) | first |
+| bottom | (120, 520) | Escape, or a click elsewhere | none, and no edge | |
+
+The new card's side facing the first has its middle on the drop point, in whole units and on no
+grid, and the edge joins the dot's side to that one.
+
+Scoria: a connection released on the dot it began on, or back on its own card, selects the card
+and makes nothing, and the dot's reach follows the same square root
+(`CanvasView::connector_hit`). Dropped on empty background it raises the same two rows
+(`ContextTarget::Connection`, `connected_corner`, test `a_connected_card_faces_the_drop_point`);
+while the menu is up Scoria does not draw the held edge.
+
+### A link in a card is followed only once the card is selected
+
+`s04`, card `l`, not being edited:
+
+| The card | Gesture on `[[Note]]` | Result |
+| --- | --- | --- |
+| not selected | click | the card is selected; nothing opens |
+| not selected | Ctrl+click | the card is selected; nothing opens |
+| not selected | middle click | nothing |
+| selected | click | `Note.md` opens in the same tab, in place of the canvas |
+| selected | Ctrl+click | a new tab (by hand, on the gate vault) |
+
+Scoria followed a link only on Ctrl+click, selected or not, and in the same tab. Now the press
+arms the link when it lands on the one card already selected, and the click follows it, in a new
+tab with Ctrl held (`CanvasView::follow_card_link`, `CanvasEvent::OpenLinkInNewTab`).
+
+### Export as image is in device pixels
+
+The dialog is the one [[#Export as image]] records, with the same defaults. At scale 1 the
+probe's board (1020 by 400 units) is estimated at `1,220px x 600px`. On the hand run's display,
+scaled 1.5, `PLMCRZY Mindmap` (2050 by 1210 units) read `3,375px x 2,115px` and the PNG saved
+with the logo is 3375 by 2235: the bounds, 100 on every side and an 80 strip for the logo, all
+times 1.5.
+
+Scoria: `ImageOptions::device_scale`, set from the window (test `the_image_is_in_device_pixels`).
+
+### The Canvas settings, changed in Obsidian and read by Scoria
+
+Obsidian wrote a first `canvas.json` of six keys, both snap keys first:
+`snapToObjects` true, `snapToGrid` false, `defaultWheelBehavior` `zoom`,
+`defaultModDragBehavior` `card`, `cardLabelVisibility` `never`, `newFileLocation` `current`.
+Scoria, on a copy of the vault with that file: a plain wheel zoomed; a Ctrl+drag on the
+background of an empty canvas made a text card of exactly the rectangle drawn (211 by 133 at
+(-359, -259)), open for editing; a file card drew no name; a card dragged by (47, 29) and by
+(-13, -7) moved by exactly that, on no grid; and `canvas:new-file` with `Daily/2026.11.09` open
+made `Daily/Untitled.canvas`. It left `canvas.json` byte-identical.
+
+### Not settled: day 5
+
+- Whether *Add media from vault*, and a note or media card from the bottom toolbar or a Ctrl+drag,
+  are written first as the menu's note card is.
+- A Ctrl wheel under `defaultWheelBehavior` `zoom` was not read in Scoria: the control socket's
+  wheel carries no modifiers.
+- The embedding note was compared in reading view only (the title row with its icon and the
+  minimap agree); Scoria's Live Preview of it was not captured.
+- Scoria's exported PNG was not saved by hand: the size is the estimate's and the test's.
+
+## Observed on the Parity gate's day 6, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-10, read from the bytes each app left and
+from screenshots: six notes `D6/Item 1.md` to `Item 6.md` carry `state`, `score`, `due`, `done`,
+`owner` and a tag, each app made a base over them through its own toolbar (`D6 Scoria.base`,
+`D6 Obsidian.base`), and a note embeds both. And `tools/obsidian-probe/gate-day6.mjs` on 1.15.1
+the same night, in a private headless sway, results in
+`tools/obsidian-probe/results/2026-12-10-gate-day6.json` (steps `s00` to `s41`): the same items
+with two more (`Item 7`, a `score` and no `state`; `Item 8`, an empty `state:`), three notes
+with no front matter, and `tags` and a `big` number on some.
+
+### A formula is named, not given a display name
+
+**Add formula** opens a page titled `Edit property`: a text field with no label, holding and
+showing as placeholder the default name, focused with the whole of it selected; then `Formula`
+over an editor (placeholder `x + y`) and a status line, `Valid formula` (for an empty editor
+too) or `Invalid formula`. The default is the first free of `Untitled`, `Untitled 2`,
+`Untitled 3`. The click itself adds `formulas: Untitled: ""` and appends `formula.Untitled` to
+the showing view's `order`.
+
+The field is the formula's **key**. Typing changes nothing; Enter, or the field losing focus by
+any road, renames the key where it stands and the view's `order` entry with it, trimmed:
+
+| Name | In `formulas` | In `order` |
+| --- | --- | --- |
+| `double`, formula `score * 2` | `  double: score * 2` | `      - formula.double` |
+| left alone | `  Untitled: score + 1` | `formula.Untitled` |
+| `my total` | `  my total: score` | `formula.my total` |
+| `x: y` | `  "x: y": score` | `- "formula.x: y"` |
+| `1`, `true`, `[x]`, `# h`, `"q"` | `"1"`, `"true"`, `"[x]"`, `"# h"`, `'"q"'` | `formula.1`, `formula.true`, `formula.[x]`, `formula.# h`, `formula."q"` |
+| emptied | `  "": score` | `formula.` |
+
+`formulas` sits between `filters` and `views`, and this page writes no `properties` block. A
+name another formula has replaces that formula, leaving one key and `formula.<name>` twice in
+`order`, with no warning. Only the first rename of a visit reaches `order`: named `first`,
+saved, then renamed `second`, the key is `second` and the column, still `formula.first`, is
+gone.
+
+An **existing** formula's page (its gear in Properties, or the header menu's *Edit formula...*)
+is titled `Edit <key>` and has `Display name` (the display name, or else the key; placeholder
+the key) and `Formula`. That field never renames: it writes `properties: formula.<key>:
+displayName: <text>`, and emptying it removes the entry and, when it was the only one, the
+block. So the shape Scoria wrote before, `Untitled` with a display name, reads as it always did.
+
+This replaces [[#Observed Bases toolbar and panels, Obsidian 1.14.5 (installer build 1.13.7)]]'s
+account of *Add formula*, where the first page's field was a display name.
+
+Scoria: `Page::NewFormula` and `layout::rename_formula` (tests in `scoria_bases::layout`,
+`naming_a_new_formula_renames_its_key_and_its_order_entry` and its neighbours). It renames the
+`order` entry on every rename, not only the first. Three things it does not copy: Escape on the
+page closes the panel where Obsidian goes back to the list; an existing formula's display name
+is written as it is typed where Obsidian waits for the blur; and a formula is written only once
+it parses, where Obsidian writes a half-typed one if its two seconds fall there.
+
+### The file property's filter row
+
+A section with no filter already shows one row, `where` · `file` · `links to` · an empty value.
+With `file` picked the operators are *links to* (the default), *in folder*, *has tag*, *has
+property*, *does not link to*, *is not in folder*, *does not have tag*, *does not have
+property*. Picking `file`, or an operator, writes nothing until there is a value.
+
+| Operator | Value control | Written |
+| --- | --- | --- |
+| links to / does not link to | a text field suggesting every file | `file.hasLink("D6/Item 1.md")`, `'!file.hasLink("D6/Item 1.md")'` |
+| in folder / is not in folder | a text field suggesting folders (`/`, `D6`) | `file.inFolder("D6")`, `'!file.inFolder("D6")'` |
+| has tag / does not have tag | tag pills | `file.hasTag("red")`, `'!file.hasTag("red")'` |
+| has property / does not have property | a property combobox | `file.hasProperty("state")`, `'!file.hasProperty("state")'` |
+
+A picked suggestion commits at once. Text typed in the link and folder fields commits on blur,
+not on Enter, as typed. Read back, each of the eight is its simple row; `file.hasTag("red",
+"blue")` is two pills, `file.hasLink(link("D6/Item 1"))` shows `[[D6/Item 1]]`, and a statement
+with an empty argument, `== false`, `!( … )` or `file == ""` stays in advanced mode.
+
+Scoria read these statements as rows already, but picking `file` in a new row gave the text
+operators and `file == ""`: `kind_of` qualified the bare `file` to `note.file` before asking
+whether it was the file. Fixed in both lookups. Scoria still writes `file.hasLink("")` the
+moment `file` is picked, where Obsidian waits for a value.
+
+### A grouped table's groups, headings and folds
+
+**Order.** The group of notes with no value is **last under both directions**, for every type
+of property; the direction reverses only the groups that have a value (`state` ascending:
+blocked, done, open, None; descending: open, done, blocked, None; numbers in numeric order,
+dates by date, lists by their text). Rows inside a group follow `sort`.
+
+**No value.** A missing key, an empty `state:`, `null`, `~` and a note with no front matter are
+one group, headed `None`. `state: ""` is its own group with an empty heading, `" "` one headed
+by a space, `[]` one with an empty list. `file.tags` has no `None`: notes without tags are an
+empty-list group, first ascending and last descending.
+
+**The heading.** One 30 px row a group: the grouped property's label as the column header has
+it (a display name, the bare formula name, `folder`, `file tags`, `file extension`), 12 px and
+muted; the value, about 13 px, weight 600; then a small chevron, down when open and right when
+folded. No count. The value is the string for text, the plain number for a number (`1234567.891`,
+no separators), a disabled checkbox for a checkbox (unchecked first ascending), the system's
+short date for a date, and the list's own pills for a list, one group for each distinct list in
+its written order.
+
+**A click** anywhere on the heading folds the group: its rows go, its summary row stays, the
+result count does not change and the `.base` is not written. Obsidian keeps the folds outside
+the file, by base and view.
+
+Scoria: `table::grouped`, `Group::heading_text`, `table::group_label`, the heading in
+`bases/cells.rs` (tests in `scoria-bases/tests/table.rs`). Folds are kept in memory on the open
+view. Dates in a heading are Scoria's ISO text, as in its cells (D55). Not copied: `state: 0`
+falling in with `""`, which the probe saw once and could not explain.
+
+### Summaries
+
+Grouped, a summary row sits under each group's heading and one more at the foot of the table,
+pinned to the bottom of the pane when the table scrolls; not grouped, only the foot row. A cell
+is the function's name as written and its value, right-aligned and muted. Where the function
+has nothing to work on the value is `Empty`, as it is for an unknown name or the wrong case
+(`sum Empty`). The foot counts every row the view's filters and `limit` leave, folded groups
+included; under a toolbar search it counts what the search leaves and the group rows are not
+drawn.
+
+Over eleven rows, scores 11, 8, 5, 14, 8, 5, 2 and four with none, grouped by `state`:
+
+| Name | Foot | blocked, done, open, None |
+| --- | --- | --- |
+| Sum | 53 | 10, 16, 25, 2 |
+| Average | 4.82 | 5, 8, 12.5, 0.4 |
+| Min / Max | 2 / 14 | 5, 8, 11, 2 / 5, 8, 14, 2 |
+| Median | 8 | 5, 8, 12.5, 2 |
+| Range | 12 | 0, 0, 3, 0 |
+| Stddev | 3.74 | 0, 0, 1.5, 0 |
+| Empty / Filled | 4 / 7 | 0, 0, 0, 4 / 2, 2, 2, 1 |
+| Unique | 6 | 1, 1, 2, 2 |
+
+Average divides by every row, the empty ones too; Unique counts empty as a value; Sum, Average
+and Stddev round to two decimals with trailing zeros dropped, the others show the whole value;
+there are no thousands separators (`1235568.39`). Dates give `Earliest 2026-12-11T00:00:00`,
+`Latest …` and `Range 5 days`; a checkbox `Checked 0`, `Unchecked 6`.
+
+Scoria: `scoria_bases::summary` and the foot row in `bases/table.rs` (tests in both, the tables
+above among them).
+
+### Other things 1.15.1 does that the 1.14.5 sections record otherwise
+
+- The toolbar has nine items: a **Display** item sits between the result count and Sort.
+- A filter row's remove button is an `x`, not a bin.
+- A panel edit reaches the disk two seconds after the first unsaved change, not within one.
+- `groupBy` with no `direction`, or written as a bare string, drew no table at all.
+
+### The two bases, and each opened in the other app
+
+Apart from the formula's name, the files the two apps wrote by hand are the same shape, key for
+key: `formulas`, then `views`, and in the table view `type`, `name`, `filters` (`and:` with one
+statement), `groupBy` (`property`, `direction: ASC`), `order`, `sort` (`property`, `direction`),
+`summaries` (`score: Sum`), then `- type: cards`, `list` and `kanban` views of two keys each.
+Obsidian showed `D6 Scoria.base` as Scoria does, and Scoria read `D6 Obsidian.base` without
+error: 79 rows, the same seven columns.
+
+### A cell edit and a range paste
+
+`score` of `Item 4` typed as 14 in Obsidian's table left the note byte for byte the shape
+Scoria's edit of `Item 1` left. A paste of two `due` cells onto two others wrote both notes in
+both apps. Scoria's one Ctrl+Z put both back byte-identical. By hand in Obsidian Ctrl+Z "did not
+seem to do anything" and the two notes kept the pasted dates;
+[[#Observed Bases cell undo, Obsidian 1.15.1]] has the probe undoing a paste in one step when
+the table itself has the keys, so this is taken as focus having been elsewhere.
+
+### New, in a base's toolbar
+
+Two notes appeared during the Obsidian half, `Untitled 1.md` and `Untitled 2.md`, each
+`"---\nstate:\nscore:\ndue:\ndone:\nowner:\n---\n"`: the view's note properties in column
+order, every one empty. The toolbar's **New** makes them.
+
+### Not settled: day 6
+
+- What Scoria's **New** writes; it was not pressed.
+- The Cards, List and Kanban views were made in both apps and not compared on screen. Scoria's
+  list and cards headings now take the table's label-and-value shape, unprobed.
+- Whether an empty string counts as Empty in a summary, and what a one-date group's Range reads.
+- The Display toolbar item, the summary panel's *Add summary* and *Hide summary*, and dragging
+  groups into a manual order.
+- Why Ctrl+Z did nothing by hand in Obsidian after the paste.
+
+## Observed on the Parity gate's day 7, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-11, read from the bytes each app left and
+from fourteen screenshots of Obsidian 1.15.1's Settings window: Scoria changed one row of each
+kind on the enabled plugins' tabs, the base color scheme, a snippet and a hotkey, and Obsidian
+read each one and put it back. And `tools/obsidian-probe/gate-day7.mjs` on 1.15.1 the same
+day, in a private headless sway on a copy of that vault, results in
+`tools/obsidian-probe/results/2026-12-11-gate-day7.json` (steps `s00` to `s50`; the vault's own
+text is left out of the file).
+
+### A selector list declares through every part
+
+The day's snippet, `.obsidian/snippets/gate-d7.css`, is one rule:
+
+```css
+.theme-dark, .theme-light {
+  --text-normal: #e03030;
+}
+```
+
+Obsidian turned the text red in both themes, as CSS has it: each part of a selector list is a
+selector of its own. Scoria read a list as its single most specific readable part, so the rule
+counted for the dark theme alone and the light theme's text stayed as it was. The scanner
+(`scoria::theme::css::classify`) now gives every part it can read, each with its own scope,
+theme and specificity, and a declaration is recorded once per part under one order, so the
+cascade takes the most specific part that matches the theme in use. A part it cannot read
+(`.nav-file-title`) is left out and takes nothing from the others.
+
+### `switcher.json` is read as it stands, and first written whole
+
+The Quick switcher's options, on 1.15.1 (step `s10`):
+
+- **No file:** the plugin holds `showExistingOnly: false`, `showAttachments: true`,
+  `showAllFileTypes: false`, and the first click on any of the tab's toggles writes all three,
+  in that order.
+- **A file:** it is taken as it stands, with no default filled in. A key the file lacks reads as
+  off. `{"showExistingOnly": false}` shows **Show attachments** off, and the next click writes
+  only the keys the file has and the one clicked (`{"showExistingOnly": false,
+  "showAttachments": true}`).
+
+Scoria wrote the one key changed into a vault that had no `switcher.json`, which Obsidian then
+read as Show attachments off: a setting changed that nobody touched. A missing file is now
+`SwitcherConfig::defaults()`, the three keys, so the first change writes them all, and a key a
+file lacks reads as off in the tab and in the switcher itself.
+
+**Show all file types** is listed on the tab only while Files and links' toggle of the same name
+(`showUnsupportedFiles`) is on (step `s11`); Scoria listed it always.
+
+The other plugin files did not behave this way on the day: `page-preview.json` holding
+`{"preview": false}` alone still showed the other nine toggles on, and `backlink.json`,
+`note-composer.json` and `file-recovery.json` came back from Obsidian byte for byte as Scoria's
+own forward-and-back run on a copy left them.
+
+### A canvas is a source of links
+
+`metadataCache.resolvedLinks` and `unresolvedLinks` have an entry for each `.canvas` (steps
+`s40` to `s42`):
+
+- A **file card** is one link to its file. With a subpath the link is `Tech Stack.md#Databases`;
+  to a file that is not there it is unresolved under the name without `.md` (`Gone D7`).
+- A **text card**'s wikilinks, embeds and Markdown links are links of the canvas, resolved or
+  not as a note's are. A tag in a card is not in the tag index.
+- A group's label, an edge's label and a link card's address are not links.
+
+What follows from it, for a note two canvases reach (`Tech Stack`, with a file card and two text
+cards of two links each in one canvas, and an embed and a file card in the probe's):
+
+- **The status bar** counts every link: `9 backlinks` is 1 + 1 from two notes, 5 and 2 from the
+  canvases.
+- **The Backlinks pane** lists each canvas under Linked mentions by its name with the extension
+  (`Data Pipeline Mindmap.canvas`), with a fold chevron and **no count**. Under it is one line
+  for each text card that links here, the card's text with the links marked; a file card adds
+  no line, so a canvas with only a file card is a title with nothing under it. The section's own
+  count leaves the canvases out (`Linked mentions 2`).
+- **The local graph** of the note has the canvas's node joined to it.
+- With the canvas itself active the status bar reads its own backlinks (`2 backlinks`, the notes
+  that embed it) and the Outgoing links pane lists none.
+
+Scoria indexed notes only, so `Infrastructure` read 3 backlinks against Obsidian's 4. A canvas
+now has a record of its own in `scoria-cache` (`index_canvas`, `MetadataCache::insert_canvas`),
+kept beside the notes' and never among them: it adds edges and nothing else. It is read when
+the vault opens and whenever the file changes, is renamed or goes. The pane's group carries the
+count of the canvas's links for the status bar (`Group::canvas`,
+`Section::backlinks`), the graph draws its edges, and the quick switcher offers the names its
+unresolved links ask for.
+
+### The Settings window in 1.15.1
+
+- The navigation lists the enabled core plugins' tabs **by name** (Backlinks, Canvas, Command
+  palette, Daily notes, File recovery, Note composer, Page preview, Quick switcher, Sync,
+  Templates), each with an icon, though `app.setting.pluginTabs` still holds them in the order
+  [[#Observed core-plugin options tabs, Obsidian 1.14.5 (installer build 1.13.7)]] gives.
+  Scoria's navigation now sorts them.
+- The Hotkeys tab's chips read **All, Assigned, Assigned by me, Unassigned**; Scoria had the
+  last two the other way round.
+- Above the navigation is a **Search settings...** box, and Options has a **Keychain** tab
+  between Hotkeys and Core plugins. Scoria has neither.
+- **Daily notes:** **Custom format** is shown whenever the tab opens, whatever the format, a
+  preset or none at all (step `s21`); picking a preset in **Date format** hides it and picking
+  Custom shows it, and opening the tab again shows it again. Scoria shows it only for a custom
+  format, as 1.14.5 did.
+- **Canvas:** the Zoom threshold row prints `100%` beside the slider at `zoomBreakpoint` 0 and
+  has a **Restore default** button (step `s30`). Scoria prints `0`.
+- **Page preview** has a **Filter...** box over its toggles, and **Command palette** an
+  **Add a command...** button with a **Delete** and a drag handle on each pinned row.
+- **Appearance:** *Themes* has a **Manage** button beside the dropdown.
+
+### What matched on day 7
+
+- Every row Scoria changed read as changed in Obsidian: the Light scheme, the snippet listed and
+  on, `Daily/D7`, `HH:mm`, **Embed new file**, **Confirm file merge** off, Snapshot interval
+  `10`, and the four toggles.
+- Each file Obsidian wrote putting them back is byte for byte what Scoria wrote for the same
+  change on a copy: `appearance.json`, `backlink.json`, `canvas.json`, `daily-notes.json`,
+  `file-recovery.json`, `note-composer.json`, `page-preview.json`, `templates.json` and
+  `switcher.json`, whose one key is the subject of the section above.
+- The font-size commands: two increases and a decrease moved the size by one in both apps and
+  wrote nothing to `appearance.json`.
+- Hotkeys both ways: Scoria's Alt + L on *Graph view: Open local graph* was listed and worked in
+  Obsidian, and Obsidian's Alt + O on *Outline: Show outline* is listed as assigned by me and
+  handled in Scoria. `hotkeys.json` kept the vault's own binding first and gained the two in
+  the order they were made.
+
+### Not settled: day 7
+
+- What the Zoom threshold's percentage is at any value but 0.
+- Whether an unresolved link in a canvas is offered by Obsidian's quick switcher as a note not
+  created yet; Scoria offers it.
+- Where a canvas sorts among the Backlinks pane's groups under each sort order. Scoria sorts it
+  with the notes, by its name.
+- A rename of a note that a canvas has a card of: what each app writes into the canvas was not
+  tried on the day.
