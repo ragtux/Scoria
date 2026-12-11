@@ -13473,6 +13473,11 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
+- **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
+  `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's
+  bytes and of what wasmtime's compiled code depends on, the file the SHA-256 of the code followed
+  by the code. A file whose digest does not match is compiled again and replaced; past 64 files
+  the oldest are removed. Nothing in the vault is written for it.
 
 Not on record, and still to be probed ([[Plugin SDK#Open questions]]): what Obsidian does with a
 plugin folder that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and

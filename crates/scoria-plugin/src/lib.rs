@@ -750,7 +750,107 @@ fn engine() -> Result<Engine, String> {
     config.epoch_interruption(true);
     Engine::new(&config).map_err(|e| e.to_string())
 }
-fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> {
+/// How many compiled components the cache keeps; the least recently written
+/// go first.
+const MAX_CACHED: usize = 64;
+
+/// Feeds what wasmtime hashes into SHA-256.
+struct Sha(sha2::Sha256);
+impl std::hash::Hasher for Sha {
+    fn write(&mut self, bytes: &[u8]) {
+        sha2::Digest::update(&mut self.0, bytes);
+    }
+    fn finish(&self) -> u64 {
+        0
+    }
+}
+
+/// The name a component's compiled code is kept under: the component's
+/// bytes and everything about the engine that compiled code depends on --
+/// wasmtime's version, its configuration, the machine -- so a new plugin or
+/// a new wasmtime is a new name rather than stale code.
+fn cache_key(engine: &Engine, bytes: &[u8]) -> String {
+    use sha2::Digest;
+    use std::hash::Hash;
+    let mut sha = Sha(sha2::Sha256::new());
+    engine.precompile_compatibility_hash().hash(&mut sha);
+    sha.0.update((bytes.len() as u64).to_le_bytes());
+    sha.0.update(bytes);
+    sha.0
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A compiled component as the cache keeps it: the SHA-256 of the code, then
+/// the code `Component::serialize` wrote.
+fn from_cache(engine: &Engine, stored: &[u8]) -> Option<Component> {
+    use sha2::Digest;
+    let (digest, code) = stored.split_at_checked(32)?;
+    if sha2::Sha256::digest(code).as_slice() != digest {
+        return None;
+    }
+    // SAFETY: `deserialize` runs the bytes as native code without checking
+    // them. These are what `Component::serialize` wrote for an engine with
+    // this one's compatibility hash (it is in the file's name), read back
+    // whole -- the digest beside them matches -- from Scoria's own folder
+    // outside the vault, which only the user's own programs can write.
+    unsafe { Component::deserialize(engine, code) }.ok()
+}
+
+/// A component compiled for `engine`, from `cache` when it holds the code
+/// already, and kept there when it did not. Without a cache, or when the
+/// cache cannot be read or written, the component is simply compiled.
+fn compile(engine: &Engine, bytes: &[u8], cache: Option<&Path>) -> Result<Component, String> {
+    let Some(dir) = cache else {
+        return Component::new(engine, bytes).map_err(|e| e.to_string());
+    };
+    let file = dir.join(format!("{}.cwasm", cache_key(engine, bytes)));
+    if let Some(component) = std::fs::read(&file)
+        .ok()
+        .and_then(|stored| from_cache(engine, &stored))
+    {
+        return Ok(component);
+    }
+    let component = Component::new(engine, bytes).map_err(|e| e.to_string())?;
+    if let Ok(code) = component.serialize() {
+        let _ = keep(dir, &file, &code);
+    }
+    Ok(component)
+}
+
+/// Writes compiled code into the cache beside a digest of it, through a
+/// temporary file so a reader never sees half of one, and drops the oldest
+/// entries past [`MAX_CACHED`].
+fn keep(dir: &Path, file: &Path, code: &[u8]) -> std::io::Result<()> {
+    use sha2::Digest;
+    std::fs::create_dir_all(dir)?;
+    let mut stored = sha2::Sha256::digest(code).to_vec();
+    stored.extend_from_slice(code);
+    let temporary = file.with_extension(format!("tmp{}", std::process::id()));
+    std::fs::write(&temporary, &stored)?;
+    std::fs::rename(&temporary, file)?;
+    let mut entries: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir)?
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "cwasm"))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if entries.len() > MAX_CACHED {
+        entries.sort();
+        for (_, old) in &entries[..entries.len() - MAX_CACHED] {
+            let _ = std::fs::remove_file(old);
+        }
+    }
+    Ok(())
+}
+
+fn load_one(
+    engine: &Engine,
+    vault: &Vault,
+    id: &str,
+    cache: Option<&Path>,
+) -> Result<Loaded, String> {
     if !valid_id(id) {
         return Err("invalid plugin id".into());
     }
@@ -770,8 +870,7 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
     let path = vault
         .write_path(&format!("{folder}/scoria.wasm"))
         .map_err(|e| e.to_string())?;
-    let component =
-        Component::new(engine, bounded_file(&path, MAX_COMPONENT)?).map_err(|e| e.to_string())?;
+    let component = compile(engine, &bounded_file(&path, MAX_COMPONENT)?, cache)?;
     let mut linker = Linker::<Host>::new(engine);
     Plugin::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |host| host)
         .map_err(|e| e.to_string())?;
@@ -847,10 +946,23 @@ impl Loaded {
     }
 }
 impl Runtime {
+    /// Loads the enabled plugins, compiling each component afresh.
     pub fn load(
         vault: &Vault,
         enabled: &[String],
         reserved: impl Fn(&str) -> bool,
+    ) -> (Self, Vec<String>) {
+        Self::load_cached(vault, enabled, reserved, None)
+    }
+
+    /// Loads the enabled plugins, keeping their compiled code in `cache`, a
+    /// folder of Scoria's own outside the vault: a component compiled once
+    /// loads again in a fraction of the time, until it or wasmtime changes.
+    pub fn load_cached(
+        vault: &Vault,
+        enabled: &[String],
+        reserved: impl Fn(&str) -> bool,
+        cache: Option<PathBuf>,
     ) -> (Self, Vec<String>) {
         let mut runtime = Self::default();
         let mut errors = Vec::new();
@@ -872,7 +984,7 @@ impl Runtime {
             if runtime.plugins.contains_key(id) {
                 continue;
             }
-            match load_one(&engine, vault, id) {
+            match load_one(&engine, vault, id, cache.as_deref()) {
                 Ok(plugin) => {
                     let taken = plugin
                         .languages
@@ -1102,6 +1214,17 @@ mod tests {
         running(&mut host, true);
         assert!(host.read("Note.md".into()).is_err());
         assert!(host.modify("Note.md".into(), "new".into()).is_err());
+    }
+    #[test]
+    fn the_cache_key_changes_with_the_component() {
+        let engine = engine().unwrap();
+        let a = cache_key(&engine, b"one");
+        assert_eq!(a.len(), 64);
+        assert_eq!(a, cache_key(&engine, b"one"));
+        assert_ne!(a, cache_key(&engine, b"two"));
+        // Code that is not what its digest says is never deserialized.
+        assert!(from_cache(&engine, b"short").is_none());
+        assert!(from_cache(&engine, &[0; 40]).is_none());
     }
     #[test]
     fn a_fence_language_is_one_word() {

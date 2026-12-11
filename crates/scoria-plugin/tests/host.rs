@@ -490,6 +490,53 @@ fn data_json_takes_json_only_and_only_with_the_grant() {
     assert!(!data_json(&dir).exists());
 }
 
+fn cached(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .map(|entries| entries.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+#[test]
+fn compiled_code_is_kept_outside_the_vault_and_used_again() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, ALL));
+    let cache = tempfile::tempdir().expect("a cache dir");
+    let load = || {
+        let (mut runtime, errors) = Runtime::load_cached(
+            &vault,
+            &[ID.to_string()],
+            |_| false,
+            Some(cache.path().to_path_buf()),
+        );
+        assert_eq!(errors, Vec::<String>::new());
+        let outcome = runtime
+            .run(&id("count-words"), note("one two", false))
+            .expect("runs");
+        assert_eq!(outcome.notices, ["Note.md: 2 words"]);
+    };
+    load();
+    let files = cached(cache.path());
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert_eq!(files[0].extension().unwrap(), "cwasm");
+    let kept = std::fs::read(&files[0]).expect("kept");
+    load();
+    assert_eq!(std::fs::read(&files[0]).expect("kept"), kept);
+    // Damaged code is not run: the component is compiled again and kept anew.
+    let mut damaged = kept.clone();
+    let last = damaged.len() - 1;
+    damaged[last] ^= 0xff;
+    std::fs::write(&files[0], &damaged).expect("damage");
+    load();
+    assert_eq!(std::fs::read(&files[0]).expect("kept"), kept);
+    // Nothing went into the vault.
+    assert!(!dir
+        .path()
+        .join(".obsidian/plugins/test-guest/scoria.cwasm")
+        .exists());
+    assert_eq!(cached(cache.path()).len(), 1);
+}
+
 #[test]
 fn a_fence_language_is_rendered_as_the_plugins_markdown() {
     let (_dir, mut runtime) = loaded(ALL);

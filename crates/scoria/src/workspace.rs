@@ -5187,10 +5187,15 @@ impl Workspace {
         // render, wherever it is built.
         let _ = state.plugins.set(self.native_plugins.clone());
         let builtins = CommandRegistry::with_known_ids();
-        let (runtime, errors) =
-            scoria_plugin::Runtime::load(&state.vault(), &state.native_plugins(), |id| {
-                RUNNABLE.contains(&id) || builtins.reserves_command(id)
-            });
+        // Compiled plugins are kept beside Scoria's other files outside
+        // the vault, never in it.
+        let cache = scoria_vault::registry::config_dir().map(|dir| dir.join("plugin-cache"));
+        let (runtime, errors) = scoria_plugin::Runtime::load_cached(
+            &state.vault(),
+            &state.native_plugins(),
+            |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
+            cache,
+        );
         *self.native_plugins.lock() = runtime;
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
