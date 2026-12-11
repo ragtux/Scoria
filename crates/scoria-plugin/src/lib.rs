@@ -23,6 +23,14 @@ const CHECK_EPOCHS: u64 = 2;
 const RUN_EPOCHS: u64 = 20;
 const MAX_COMPONENT: usize = 8 * 1024 * 1024;
 const MAX_NOTE: usize = 2 * 1024 * 1024;
+/// A plugin's fence languages, and the code-block results kept per runtime.
+const MAX_LANGUAGES: usize = 16;
+const MAX_PROCESSED: usize = 512;
+
+/// The fence languages Obsidian renders itself, which a plugin cannot claim:
+/// `mermaid` diagrams, the Search plugin's `query` and the Bases plugin's
+/// `base`. Obsidian refuses a second processor for a language with an error.
+pub const RESERVED_LANGUAGES: &[&str] = &["mermaid", "query", "base"];
 
 /// What a plugin's manifest asks for, under its `scoria` key. Every
 /// capability is off unless the manifest says `true`, and a key the host
@@ -353,6 +361,8 @@ struct Loaded {
     instance: Plugin,
     store: Store<Host>,
     commands: Vec<RegisteredCommand>,
+    /// The fence languages its code-block processor renders.
+    languages: Vec<String>,
 }
 // One ticker per loaded runtime, not per plugin. Dropping the runtime stops
 // its ticker, including when a vault closes or plugins are reloaded.
@@ -387,9 +397,18 @@ impl Drop for EpochTicker {
     }
 }
 
+/// A code block a processor has seen: its language, source and note.
+type Processed = (String, String, String);
+
 #[derive(Default)]
 pub struct Runtime {
     plugins: BTreeMap<String, Loaded>,
+    /// Fence language to the id of the plugin that renders it.
+    languages: BTreeMap<String, String>,
+    /// What each code block came out as, so a note drawn again does not
+    /// call into the plugin again: a processor sees no vault, so its block's
+    /// language, source and note are all its answer can depend on.
+    processed: std::collections::HashMap<Processed, Result<String, String>>,
     _ticker: Option<EpochTicker>,
 }
 
@@ -423,6 +442,16 @@ fn failure(error: &wasmtime::Error) -> String {
         Some(trap) => format!("the plugin stopped: {trap}"),
         None => format!("the plugin stopped: {}", error.root_cause()),
     }
+}
+
+/// A fence's language as the reading view reads it: the info string's first
+/// word, so no whitespace, and no backtick (a fence's info string has none).
+fn valid_language(language: &str) -> bool {
+    !language.is_empty()
+        && language.len() <= 64
+        && !language
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '`')
 }
 
 fn command_id(plugin: &str, command: &str) -> String {
@@ -489,12 +518,30 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
             has_check: c.has_check,
         });
     }
+    arm(&mut store, RUN_EPOCHS);
+    let languages = instance
+        .call_code_blocks(&mut store)
+        .map_err(|e| e.to_string())?;
+    if languages.len() > MAX_LANGUAGES {
+        return Err("too many code-block languages".into());
+    }
+    for (ix, language) in languages.iter().enumerate() {
+        if !valid_language(language) || languages[..ix].contains(language) {
+            return Err(format!(
+                "invalid or duplicate code-block language {language:?}"
+            ));
+        }
+        if RESERVED_LANGUAGES.contains(&language.as_str()) {
+            return Err(format!("code-block language {language} is Obsidian's own"));
+        }
+    }
     Ok(Loaded {
         pre,
         permissions: manifest.scoria,
         instance,
         store,
         commands,
+        languages,
     })
 }
 impl Loaded {
@@ -537,9 +584,20 @@ impl Runtime {
             }
             match load_one(&engine, vault, id) {
                 Ok(plugin) => {
+                    let taken = plugin
+                        .languages
+                        .iter()
+                        .find_map(|l| Some((l, runtime.languages.get(l)?)));
                     if let Some(command) = plugin.commands.iter().find(|c| reserved(&c.id)) {
                         errors.push(format!("{id}: reserved command id {}", command.id));
+                    } else if let Some((language, owner)) = taken {
+                        errors.push(format!(
+                            "{id}: code-block language {language} is already {owner}'s"
+                        ));
                     } else {
+                        for language in &plugin.languages {
+                            runtime.languages.insert(language.clone(), id.clone());
+                        }
                         runtime.plugins.insert(id.clone(), plugin);
                     }
                 }
@@ -547,6 +605,64 @@ impl Runtime {
             }
         }
         (runtime, errors)
+    }
+    /// Whether a plugin renders fences of `language`.
+    pub fn claims(&self, language: &str) -> bool {
+        self.languages.contains_key(language)
+    }
+    /// The fence languages plugins render, each with its plugin's id.
+    pub fn languages(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.languages.iter().map(|(l, p)| (l.as_str(), p.as_str()))
+    }
+    /// A fenced block of `language` in the note at `source_path`, rendered
+    /// by the plugin that claims it: Markdown to draw in its place, or what
+    /// went wrong. `None` when no plugin claims the language.
+    pub fn process(
+        &mut self,
+        language: &str,
+        source: &str,
+        source_path: &str,
+    ) -> Option<Result<String, String>> {
+        let plugin_id = self.languages.get(language)?;
+        let key = (
+            language.to_string(),
+            source.to_string(),
+            source_path.to_string(),
+        );
+        if let Some(done) = self.processed.get(&key) {
+            return Some(done.clone());
+        }
+        let p = self.plugins.get_mut(plugin_id)?;
+        let result = if source.len() > MAX_NOTE {
+            Err("the code block is larger than 2 MiB".to_string())
+        } else {
+            p.store.data_mut().clear();
+            arm(&mut p.store, RUN_EPOCHS);
+            match p
+                .instance
+                .call_process(&mut p.store, language, source, source_path)
+            {
+                Ok(Ok(markdown)) if markdown.len() > MAX_NOTE => {
+                    Err("the plugin's Markdown is larger than 2 MiB".into())
+                }
+                Ok(answer) => answer,
+                Err(error) => {
+                    p.restart();
+                    Err(match error.downcast_ref::<wasmtime::Trap>() {
+                        Some(wasmtime::Trap::Interrupt) => {
+                            "the code block ran past its time limit".into()
+                        }
+                        _ => failure(&error),
+                    })
+                }
+            }
+        };
+        p.store.data_mut().clear();
+        if self.processed.len() >= MAX_PROCESSED {
+            self.processed.clear();
+        }
+        self.processed.insert(key, result.clone());
+        Some(result)
     }
     pub fn commands(&self) -> impl Iterator<Item = &RegisteredCommand> {
         self.plugins.values().flat_map(|p| p.commands.iter())
@@ -694,6 +810,15 @@ mod tests {
         running(&mut host, true);
         assert!(host.read("Note.md".into()).is_err());
         assert!(host.modify("Note.md".into(), "new".into()).is_err());
+    }
+    #[test]
+    fn a_fence_language_is_one_word() {
+        for language in ["chart", "c++", "dataview-js", "日本"] {
+            assert!(valid_language(language), "{language}");
+        }
+        for language in ["", "two words", "tab\there", "a`b", &"x".repeat(65)] {
+            assert!(!valid_language(language), "{language}");
+        }
     }
     #[test]
     fn the_vault_grant_reaches_no_vault_when_none_is_open() {

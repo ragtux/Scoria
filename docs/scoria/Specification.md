@@ -13442,8 +13442,21 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   on disk while the command ran is left alone and the failure reported. Changes are made when the
   command returns; one that fails, traps or runs out of time changes nothing. No file system, no
   network, no clock: the component is linked against the world's interfaces and nothing else.
+- **Code-block processors.** A plugin names the fence languages it renders when it loads
+  (`code-blocks`, at most 16). A language is the fence's info string's first word, matched
+  exactly; `mermaid`, `query` and `base` are Obsidian's own and cannot be claimed, and a second
+  plugin claiming a language another already has is not loaded (Obsidian, too, refuses a second
+  processor for one language). In the reading view such a fence is replaced by the Markdown the
+  plugin's `process(language, source, source-path)` returns, parsed by the one parser and built
+  as an embedded note is: one level down, so its task boxes write nothing, and a fence inside it
+  is processed only as deep as embeds nest. The source has `\n` endings and its last newline
+  dropped. An error, a trap or a call past its ticks draws the block's source with the message,
+  in the colour a formula that does not parse is drawn in. A processor is answered no vault call
+  and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
+  512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
+  fence as source, and an export draws what the reading view draws.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 

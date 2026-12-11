@@ -685,6 +685,16 @@ fn export_block(block: &RBlock, theme: &Theme, palette: &ex::Palette, out: &mut 
                 .collect(),
         }),
         RBlock::Math(tex) => out.push(ex::Block::Math(tex.clone())),
+        RBlock::Processed(inner) => out.extend(blocks(inner)),
+        // A failed fence goes on paper as it shows: the message, then the
+        // source it could not draw.
+        RBlock::ProcessorError { source, message } => {
+            out.push(muted_line(message, palette));
+            out.push(ex::Block::Code {
+                language: None,
+                text: source.clone(),
+            });
+        }
         RBlock::Footnotes(notes) => {
             out.push(ex::Block::Rule);
             out.push(ex::Block::List {

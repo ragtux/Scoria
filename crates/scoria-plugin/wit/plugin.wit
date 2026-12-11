@@ -16,4 +16,10 @@ world plugin {
   export commands: func() -> list<command>;
   export check: func(id: string, active-path: option<string>) -> bool;
   export run: func(id: string, active-path: option<string>) -> result<_, string>;
+  /// The fence languages the plugin renders, asked once when it loads.
+  export code-blocks: func() -> list<string>;
+  /// A fenced block in one of those languages, as Markdown to draw in its
+  /// place, or an error to show with the block's source. The source has `\n`
+  /// endings and no final newline; no vault call is answered while it runs.
+  export process: func(language: string, source: string, source-path: string) -> result<string, string>;
 }

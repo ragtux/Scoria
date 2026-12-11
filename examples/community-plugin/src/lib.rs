@@ -55,6 +55,14 @@ impl Guest for Example {
             other => Err(format!("unknown command {other}")),
         }
     }
+
+    fn code_blocks() -> Vec<String> {
+        Vec::new()
+    }
+
+    fn process(language: String, _source: String, _path: String) -> Result<String, String> {
+        Err(format!("unknown language {language}"))
+    }
 }
 
 export!(Example);

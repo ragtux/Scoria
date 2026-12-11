@@ -388,3 +388,77 @@ fn only_the_files_the_vault_lists_are_reachable() {
         assert!(error.contains("not a file in the vault"), "{path}: {error}");
     }
 }
+
+#[test]
+fn a_fence_language_is_rendered_as_the_plugins_markdown() {
+    let (_dir, mut runtime) = loaded(ALL);
+    assert!(runtime.claims("test-list"));
+    assert!(!runtime.claims("Test-list") && !runtime.claims("rust"));
+    assert_eq!(
+        runtime.languages().next(),
+        Some(("test-fail", "test-guest"))
+    );
+    assert_eq!(
+        runtime.process("test-list", "a\nb", "Notes/N.md"),
+        Some(Ok("- a\n- b\n\nIn *Notes/N.md*\n".to_string()))
+    );
+    assert_eq!(runtime.process("rust", "fn main() {}", "N.md"), None);
+}
+
+#[test]
+fn a_processor_error_is_the_plugins_message() {
+    let (_dir, mut runtime) = loaded(ALL);
+    assert_eq!(
+        runtime.process("test-fail", "x", "N.md"),
+        Some(Err("cannot draw \"x\"".to_string()))
+    );
+}
+
+#[test]
+fn a_processor_sees_no_vault_whatever_it_was_granted() {
+    let (_dir, mut runtime) = loaded(VAULT);
+    let answer = runtime
+        .process("test-vault", "N.md", "N.md")
+        .expect("claimed")
+        .expect("answers");
+    assert!(answer.starts_with("refused:"), "{answer}");
+}
+
+#[test]
+fn a_processor_that_never_returns_is_stopped_once() {
+    let (_dir, mut runtime) = loaded(ALL);
+    let started = Instant::now();
+    let error = runtime
+        .process("test-spin", "x", "N.md")
+        .expect("claimed")
+        .expect_err("stopped");
+    assert!(error.contains("time limit"), "{error}");
+    // The same block drawn again is not run again.
+    let again = Instant::now();
+    assert_eq!(runtime.process("test-spin", "x", "N.md"), Some(Err(error)));
+    assert!(again.elapsed() < Duration::from_millis(50));
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // And the plugin goes on.
+    assert!(runtime.process("test-list", "a", "N.md").unwrap().is_ok());
+}
+
+#[test]
+fn a_language_is_claimed_once() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    for folder in ["first", "second"] {
+        let plugin = dir.path().join(".obsidian/plugins").join(folder);
+        std::fs::create_dir_all(&plugin).expect("the plugin folder");
+        std::fs::write(plugin.join("manifest.json"), manifest(folder, ALL)).expect("manifest");
+        std::fs::write(plugin.join("scoria.wasm"), GUEST).expect("the component");
+    }
+    let vault = Vault::open(dir.path()).expect("a vault");
+    let enabled = ["first".to_string(), "second".to_string()];
+    let (runtime, errors) = Runtime::load(&vault, &enabled, |_| false);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].starts_with("second: code-block language"),
+        "{errors:?}"
+    );
+    assert!(runtime.contains_command("first:count-words"));
+    assert!(!runtime.contains_command("second:count-words"));
+}

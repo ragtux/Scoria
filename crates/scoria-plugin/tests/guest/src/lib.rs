@@ -97,6 +97,31 @@ impl Guest for TestGuest {
             other => Err(format!("unknown command {other}")),
         }
     }
+
+    fn code_blocks() -> Vec<String> {
+        ["test-list", "test-fail", "test-spin", "test-vault"]
+            .map(String::from)
+            .to_vec()
+    }
+
+    fn process(language: String, source: String, source_path: String) -> Result<String, String> {
+        match language.as_str() {
+            // Each line an item of a list, and where the block was.
+            "test-list" => {
+                let mut out: String = source.lines().map(|l| format!("- {l}\n")).collect();
+                out.push_str(&format!("\nIn *{source_path}*\n"));
+                Ok(out)
+            }
+            "test-fail" => Err(format!("cannot draw {source:?}")),
+            "test-spin" => spin(),
+            // A processor is answered no vault call, granted or not.
+            "test-vault" => Ok(match vault::read(&source) {
+                Ok(_) => "read".to_string(),
+                Err(error) => format!("refused: {error}"),
+            }),
+            other => Err(format!("unknown language {other}")),
+        }
+    }
 }
 
 export!(TestGuest);

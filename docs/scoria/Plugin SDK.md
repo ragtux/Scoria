@@ -183,7 +183,8 @@ Milestone steps 1 and 2, in part, as an experiment (2026-12, from a contribution
 - Time is the only budget (epochs). Fuel beside it ran out on a word count of a 200 KB note in 0.6 ms, and was dropped.
 - A component that traps cannot be entered again, so the host starts the plugin anew after a trap or a missed deadline.
 - A component is compiled at every vault open (about 30 ms for a 23 KB guest in a debug build); `Component::serialize` into a cache is not done.
-- Steps 3 to 6 (code-block processors, metadata, `data.json`, the manual page) are not started; `examples/community-plugin` is the sample's command half.
+- Code-block processors (step 3) render in the reading view and in exports; Live Preview still shows a claimed fence as source. A processor gets no vault, so its answer is cached by the block's language, source and note.
+- Steps 4 to 6 (metadata, `data.json`, the manual page) are not started; `examples/community-plugin` is the sample's command half.
 
 ## Spike, 2026-11-16
 

@@ -593,6 +593,32 @@ pub struct VaultState {
     /// looking merely wrong.
     pub unreadable_configs: Vec<String>,
     pub index_ms: f64,
+    /// The plugin runtime, for the fences plugins render: the workspace's
+    /// own, handed over when it loads the vault's plugins.
+    #[cfg(feature = "plugins")]
+    plugins: std::sync::OnceLock<SharedPlugins>,
+}
+
+/// The plugin runtime, shared between the workspace that runs commands and
+/// the vault state every reading model is built from (on any thread).
+#[cfg(feature = "plugins")]
+#[derive(Clone, Default)]
+pub struct SharedPlugins(Arc<std::sync::Mutex<scoria_plugin::Runtime>>);
+
+#[cfg(feature = "plugins")]
+impl SharedPlugins {
+    fn lock(&self) -> std::sync::MutexGuard<'_, scoria_plugin::Runtime> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    /// The runtime unless a call into it is under way, as for a check
+    /// asked from inside a command.
+    fn try_lock(&self) -> Option<std::sync::MutexGuard<'_, scoria_plugin::Runtime>> {
+        match self.0.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
+    }
 }
 
 /// One re-read note: its path and, for markdown, the new record and text.
@@ -776,6 +802,8 @@ impl VaultState {
             bookmarks: RwLock::new(bookmarks),
             unreadable_configs: unreadable,
             index_ms: started.elapsed().as_secs_f64() * 1000.0,
+            #[cfg(feature = "plugins")]
+            plugins: std::sync::OnceLock::new(),
         })
     }
 
@@ -1585,6 +1613,21 @@ impl reading::EmbedSource for VaultState {
     /// file itself; the model only needs to know the file is there.
     fn has_base(&self, path: &str) -> bool {
         std::fs::metadata(self.vault().absolute(path)).is_ok()
+    }
+
+    #[cfg(feature = "plugins")]
+    fn process_code(
+        &self,
+        language: &str,
+        source: &str,
+        source_path: &str,
+    ) -> Option<Result<String, String>> {
+        let plugins = self.plugins.get()?;
+        let mut runtime = plugins.lock();
+        if !runtime.claims(language) {
+            return None;
+        }
+        runtime.process(language, source, source_path)
     }
 }
 
@@ -3659,7 +3702,7 @@ const LAST_OPEN_FILES_KEPT: usize = 10;
 
 pub struct Workspace {
     #[cfg(feature = "plugins")]
-    native_plugins: RefCell<scoria_plugin::Runtime>,
+    native_plugins: SharedPlugins,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4757,7 +4800,7 @@ impl Workspace {
         });
         let mut ws = Workspace {
             #[cfg(feature = "plugins")]
-            native_plugins: RefCell::new(scoria_plugin::Runtime::default()),
+            native_plugins: SharedPlugins::default(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -4992,8 +5035,9 @@ impl Workspace {
         self._watcher = None;
         self.state = None;
         #[cfg(feature = "plugins")]
-        self.native_plugins
-            .replace(scoria_plugin::Runtime::default());
+        {
+            *self.native_plugins.lock() = scoria_plugin::Runtime::default();
+        }
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
     }
@@ -5130,12 +5174,15 @@ impl Workspace {
     /// `hotkeys.json` is applied over what is left.
     #[cfg(feature = "plugins")]
     fn load_native_plugins(&mut self, state: &VaultState, cx: &mut Context<Self>) {
+        // The reading model asks the same runtime for the fences plugins
+        // render, wherever it is built.
+        let _ = state.plugins.set(self.native_plugins.clone());
         let builtins = CommandRegistry::with_known_ids();
         let (runtime, errors) =
             scoria_plugin::Runtime::load(&state.vault(), &state.native_plugins(), |id| {
                 RUNNABLE.contains(&id) || builtins.reserves_command(id)
             });
-        self.native_plugins.replace(runtime);
+        *self.native_plugins.lock() = runtime;
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
@@ -5189,7 +5236,7 @@ impl Workspace {
                 .clone()
                 .map(|state| state as Arc<dyn scoria_plugin::Access>),
         };
-        let result = self.native_plugins.borrow_mut().run(id, context);
+        let result = self.native_plugins.lock().run(id, context);
         match result {
             Ok(outcome) => {
                 for (path, text) in outcome.edits {
@@ -5246,7 +5293,7 @@ impl Workspace {
         let mut registry = CommandRegistry::with_known_ids();
         registry.retain_enabled(|plugin| state.core_plugin_enabled(plugin));
         #[cfg(feature = "plugins")]
-        for command in self.native_plugins.borrow().commands() {
+        for command in self.native_plugins.lock().commands() {
             registry.register_community(scoria_commands::Command {
                 id: command.id.clone(),
                 name: command.name.clone(),
@@ -6554,7 +6601,7 @@ impl Workspace {
     /// ids are reported in the status bar.
     pub fn run_command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(feature = "plugins")]
-        if self.native_plugins.borrow().contains_command(id) {
+        if self.native_plugins.lock().contains_command(id) {
             self.run_native_plugin(id, window, cx);
             return;
         }
@@ -7530,7 +7577,7 @@ impl Workspace {
 
     pub fn can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
         #[cfg(feature = "plugins")]
-        if let Ok(mut host) = self.native_plugins.try_borrow_mut() {
+        if let Some(mut host) = self.native_plugins.try_lock() {
             if host.contains_command(id) {
                 let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
                 return host.can_run(id, active);
