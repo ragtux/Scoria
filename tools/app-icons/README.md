@@ -19,10 +19,11 @@ It writes three committed icon sets, because no platform can be handed an SVG, a
 
 Two drawings go in, because no single one survives the range from 16 px to 1024 px. At 48 px and
 up it is the master itself on a rounded square of paper — the same 7/32 corner radius at every
-size — keeping the outline, the facets and all seven vesicles. At 32 px and below it is Anya's
-own flat cut of the same clast, `docs/img/marks/clast-flat-orange.svg`: one orange, the outline
-and the vesicles and no facets, for exactly this reason — the full drawing turns to mud by 16
-px. The favicon is that flat cut on the same plate, nested whole.
+size — keeping the outline, the facets and all seven vesicles. At 32 px and below it is
+`docs/img/marks/clast-small-orange.svg`, which `tools/marks/small.py` derives from the master
+with a heavier outline, three facets and five vesicles, because the full drawing turns to mud by
+16 px. It is set a little wider on the plate (`SMALL_WIDTH`). The favicon is that small cut on
+the same plate, nested whole.
 
 The plate is paper and not the chrome's near-black because the mark's own outline is `#221f1f`.
 On a dark tile that outline vanishes and the clast reads as a torn orange blob; on paper it reads

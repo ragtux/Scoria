@@ -88,6 +88,7 @@ icons:
 # Re-cut every mark in docs/img/marks from Anya's sheet (docs/img/marks/Scoria_draft3.pdf)
 marks:
     nix-shell -p inkscape --run tools/marks/cut.py
+    nix-shell -p 'python3.withPackages (ps: [ ps.shapely ])' --run tools/marks/small.py
 
 # Wrap a release build in Scoria.app, the only place macOS looks for an icon (run on a Mac)
 macos-app:

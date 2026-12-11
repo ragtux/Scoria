@@ -111,7 +111,7 @@ html[data-layout="doc"] main { padding-top:38px; }
 .wordmark {
   font-size:17.5px; font-weight:600; letter-spacing:-.02em; text-transform:none; gap:8px;
 }
-.wordmark-mark { height:1.35em; }
+.wordmark-mark { height:1.5em; }
 .wordmark:hover { color:var(--head); }
 .mainnav a { font-size:14px; border-radius:var(--r); color:var(--dim); padding:5px 9px; }
 .mainnav a.on { background:transparent; color:var(--head); }

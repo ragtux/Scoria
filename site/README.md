@@ -42,7 +42,7 @@ lib/template.mjs       the page shell: top bar, sidebar, on-this-page, pager, fo
 shared/                copied into /assets — site.css, site.js, Fira fonts
 sites/scoria/site.json host, nav, sidebar order, footer, the CTA button
 sites/scoria/content/  the pages; .md is rendered, .html is passed through
-sites/scoria/assets/   logo.svg, favicon.svg, scoria.css, platform.js and Inter, over shared/
+sites/scoria/assets/   logo.svg, logo-small.svg, favicon.svg, scoria.css, platform.js and Inter, over shared/
 sites/scoria/assets/img/app/  the README's recordings, copied by `just site-media`
 dist/scoria/           the output to deploy (gitignored)
 ```
@@ -124,12 +124,11 @@ written. Android and iOS deliberately match nothing — there is no build for ei
 ## The marks
 
 `assets/logo.svg` is the full mark, a byte-for-byte copy of
-`docs/img/marks/clast-orange.svg` in this repository. `assets/favicon.svg` is
-written by `tools/app-icons/cut.py` beside the app icons, and is the same tile
-their small sizes are: Anya's flat cut of the same clast
-(`docs/img/marks/clast-flat-orange.svg` - one orange, the outline and the
-vesicles, no facets) nested whole on a rounded square of paper, because the
-full drawing's facets are mud at 16 px. The plate is paper rather than the
+`docs/img/marks/clast-orange.svg` in this repository. The pages show
+`assets/logo-small.svg` instead, in the top bar and on the home page: a copy of
+`docs/img/marks/clast-small-orange.svg`, the version simplified for small sizes. `just marks`
+writes both. `assets/favicon.svg` is written by `tools/app-icons/cut.py` beside the app icons:
+the same small cut, on a rounded square of paper. The plate is paper rather than the
 near-black the old mark sat on: the outline is `#221f1f` and disappears into a
 dark tile. The accent tokens in `assets/scoria.css` are the marks' own inks;
 the palette is fixed in `docs/scoria/Scoria.md`.

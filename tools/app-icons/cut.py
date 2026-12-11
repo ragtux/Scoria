@@ -18,9 +18,10 @@ Two sources, because one drawing cannot cover 16 px and 1024 px:
     its outline, its facets and all seven vesicles. The plate is paper rather than the chrome's
     near-black because the mark's own outline is #221f1f: on a dark tile the clast loses its
     edge and reads as a torn blob;
-  * at 32 px and below `docs/img/marks/clast-flat-orange.svg`, Anya's own flat cut of the same
-    clast - one orange, the outline and the vesicles, no facets - for exactly this reason: the
-    full drawing turns to mud by 16 px. The favicon is this cut on the same plate.
+  * at 32 px and below `docs/img/marks/clast-small-orange.svg`, which `tools/marks/small.py`
+    derives from the master - a heavier outline, three facets and five vesicles - because the
+    full drawing turns to mud by 16 px. It is set wider on the plate than the master, and the
+    favicon is this cut on the same plate.
 
 The macOS entries are additionally inset to Apple's 824/1024 content box, which is what keeps a
 Dock icon the same visual size as its neighbours; the Windows and hicolor entries are full-bleed,
@@ -39,7 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "docs/img/marks/clast-orange.svg"
-FLAT = ROOT / "docs/img/marks/clast-flat-orange.svg"
+SMALL = ROOT / "docs/img/marks/clast-small-orange.svg"
 ICO = ROOT / "crates/scoria/resources/windows/scoria.ico"
 ICNS = ROOT / "crates/scoria/resources/macos/scoria.icns"
 HICOLOR = ROOT / "crates/scoria/resources/linux/icons/hicolor"
@@ -53,9 +54,10 @@ PLATE = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
 </svg>""".encode()
 # Of 1024, measured across the mark, which is landscape: 880 leaves 72 px either side and the
 # tall margins the 7:5 clast makes for itself. Wider than this and the outline touches the
-# plate's corner radius at 16 px.
+# plate's corner radius at 16 px. The small cut's smoother outline has room for 940.
 MARK_WIDTH = 880
-FLAT_BELOW = 48  # under this many pixels the flat cut is drawn instead
+SMALL_WIDTH = 940
+SMALL_BELOW = 48  # under this many pixels the small cut is drawn instead
 APPLE_BOX = 824 / 1024  # macOS content box; the rest of the canvas is transparent margin
 
 # What Windows asks the shell for: the four list and tile sizes, then 256 for the preview pane.
@@ -88,7 +90,7 @@ def magick(args, stdin=None):
     return out.stdout
 
 
-def plate_png(mark):
+def plate_png(mark, width):
     """`mark` on its plate, 1024 px square, as PNG bytes."""
     # Everything goes through files: ImageMagick hands SVG to an external renderer (librsvg
     # or Inkscape), neither of which reads a pipe, and a composite wants two inputs where
@@ -102,7 +104,7 @@ def plate_png(mark):
             (
                 "mark.png",
                 ["-background", "none", "-density", "1200", str(mark),
-                 "-trim", "+repage", "-resize", f"{MARK_WIDTH}x{MARK_WIDTH}"],
+                 "-trim", "+repage", "-resize", f"{width}x{width}"],
             ),
         ):
             path = Path(tmp) / name
@@ -114,7 +116,7 @@ def plate_png(mark):
 def render(size, plates, inset=False):
     """One square PNG of `size` pixels, from whichever drawing reads at that size."""
     box = round(size * APPLE_BOX) if inset else size
-    source = plates["flat"] if size < FLAT_BELOW else plates["full"]
+    source = plates["small"] if size < SMALL_BELOW else plates["full"]
     art = magick(
         ["-background", "none", "png32:-", "-filter", "Lanczos",
          "-resize", f"{box}x{box}", "png32:-"],
@@ -129,7 +131,7 @@ def render(size, plates, inset=False):
     )
 
 
-def nested_svg(mark):
+def nested_svg(mark, mark_width):
     """The plate with `mark` nested inside it, for `hicolor/scalable` and the favicon.
 
     An SVG may contain another SVG with its own viewBox and viewport, so the mark goes in
@@ -146,8 +148,8 @@ def nested_svg(mark):
         sys.exit(f"no viewBox on {mark.relative_to(ROOT)}'s <svg>")
     _, _, vw, vh = (float(n) for n in view_box.group(1).split())
 
-    # The same box the raster sizes put the mark in: MARK_WIDTH wide, centred on the plate.
-    width = MARK_WIDTH
+    # The same box the raster sizes put the mark in, centred on the plate.
+    width = mark_width
     height = width * vh / vw
     x = (1024 - width) / 2
     y = (1024 - height) / 2
@@ -201,11 +203,11 @@ def write_icns(entries):
 def main():
     if shutil.which("magick") is None:
         sys.exit("ImageMagick is not on PATH; try: nix-shell -p imagemagick --run tools/app-icons/cut.py")
-    for source in (MASTER, FLAT):
+    for source in (MASTER, SMALL):
         if not source.exists():
             sys.exit(f"missing {source.relative_to(ROOT)}")
 
-    plates = {"full": plate_png(MASTER), "flat": plate_png(FLAT)}
+    plates = {"full": plate_png(MASTER, MARK_WIDTH), "small": plate_png(SMALL, SMALL_WIDTH)}
 
     ICO.write_bytes(write_ico([(s, render(s, plates)) for s in ICO_SIZES]))
     print(f"{ICO.relative_to(ROOT)}: {len(ICO_SIZES)} sizes, {ICO.stat().st_size} bytes")
@@ -225,14 +227,14 @@ def main():
         png.write_bytes(render(size, plates))
     svg = HICOLOR / "scalable/apps/scoria.svg"
     svg.parent.mkdir(parents=True, exist_ok=True)
-    svg.write_text(nested_svg(MASTER))
+    svg.write_text(nested_svg(MASTER, MARK_WIDTH))
     print(
         f"{HICOLOR.relative_to(ROOT)}: {len(HICOLOR_SIZES)} sizes"
         f" ({', '.join(str(n) for n in HICOLOR_SIZES)}) and scalable"
     )
 
-    FAVICON.write_text(nested_svg(FLAT))
-    print(f"{FAVICON.relative_to(ROOT)}: the flat cut on the plate")
+    FAVICON.write_text(nested_svg(SMALL, SMALL_WIDTH))
+    print(f"{FAVICON.relative_to(ROOT)}: the small cut on the plate")
 
 
 if __name__ == "__main__":

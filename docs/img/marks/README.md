@@ -1,7 +1,8 @@
 # The marks
 
-Anya's marks, every one cut from her sheet `Scoria_draft3.pdf` (2026-10-29) by
-`tools/marks/cut.py`; `just marks` re-cuts them all. Nothing here is edited by hand: change the
+Anya's marks, all but one cut from her sheet `Scoria_draft3.pdf` (2026-10-29) by
+`tools/marks/cut.py`; `just marks` re-cuts them all. The exception is
+`clast-small-orange.svg`, which `tools/marks/small.py` derives from the orange clast. Nothing here is edited by hand: change the
 sheet, re-cut. Each file is flat - filled paths only, no transform, no style block, no stroke -
 and sized to its own drawing in pixels at 96 dpi, which is the sheet's 4/3 of a point.
 
@@ -16,7 +17,8 @@ sheet's two studies with gradient-shaded vesicles, kept for the record and not u
 | `clast-orange.svg` | clast, three-tone | `#ee3300` `#ff5721` `#ff6f21` - **the logo**; `crates/scoria/assets/logo.svg` and `site/sites/scoria/assets/logo.svg` are byte copies |
 | `clast-red.svg` | clast, three-tone | `#861e1a` `#a82223` `#ca2b27` |
 | `clast-brown.svg` | clast, three-tone | `#6f290e` `#86361e` `#a6462c` |
-| `clast-flat-orange.svg` | clast, one ink | `#ee3300` - the app icons at 32 px and below, and the favicon |
+| `clast-flat-orange.svg` | clast, one ink | `#ee3300` |
+| `clast-small-orange.svg` | clast, simplified for small sizes | the logo's five - the app icons at 32 px and below, the favicon, and the site's `logo-small.svg` |
 | `clast-flat-red.svg` | clast, one ink | `#a01d21` |
 | `clast-flat-brown.svg` | clast, one ink | `#92391f` |
 | `clast-flat-rust.svg` | clast, one ink | `#d55227` |

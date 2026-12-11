@@ -105,7 +105,10 @@ cd site && npm run serve                  # the same, served on http://localhost
   `.obsidian/` committed except `workspace.json`.
 - The marks are Anya's, and `docs/img/marks/` is the only place they are drawn: every file
   there is cut from her sheet `docs/img/marks/Scoria_draft3.pdf` by `just marks`
-  (`tools/marks/cut.py`), never edited by hand. The logo is `docs/img/marks/clast-orange.svg`,
+  (`tools/marks/cut.py`), never edited by hand. The one exception is
+  `clast-small-orange.svg`, the logo for small sizes, which `tools/marks/small.py` (also run by
+  `just marks`) derives from the master, along with the site's copy,
+  `site/sites/scoria/assets/logo-small.svg`. The logo is `docs/img/marks/clast-orange.svg`,
   the master; the app's `crates/scoria/assets/logo.svg` and the site's
   `site/sites/scoria/assets/logo.svg` are byte-identical copies of it. Change the sheet, re-cut
   the marks, re-copy; never edit a copy on its own. The marks are flat: filled paths only, no
@@ -113,8 +116,8 @@ cd site && npm run serve                  # the same, served on http://localhost
   and the vesicles (`#231f20`) are near-black rather than black — which is why anything that
   puts a mark on a tile (the app icons, the favicon, the social card) uses paper, not the
   chrome's dark. The brand palette is the marks' own inks, listed in `docs/scoria/Scoria.md`.
-- The app icons and the site's favicon are cuts of that master and of Anya's flat cut of it
-  (`marks/clast-flat-orange.svg`, drawn at 32 px and below), and `just icons`
+- The app icons and the site's favicon are cuts of that master and of the small cut
+  (`marks/clast-small-orange.svg`, drawn at 32 px and below), and `just icons`
   (`tools/app-icons/cut.py`) is the only thing that writes them:
   `crates/scoria/resources/windows/scoria.ico`, which `crates/scoria/build.rs` embeds as
   resource 1 of `scoria.exe`; `crates/scoria/resources/macos/scoria.icns`, which
