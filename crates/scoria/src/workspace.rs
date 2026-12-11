@@ -251,6 +251,34 @@ pub const EDITOR_ONLY: &[&str] = &[
     "insert-unique-link",
 ];
 
+/// The clipboard ids. Obsidian 1.15.0 registers none of them on a desktop
+/// (they are the mobile toolbar's, and have no observed desktop name), so
+/// the palette and the Hotkeys tab do not list them; asked for by id -- a
+/// binding in `hotkeys.json`, the control socket -- each runs what its key
+/// runs, Ctrl+C, Ctrl+X or Ctrl+V, where that key would
+/// ([`clipboard_command_applies`]).
+pub const CLIPBOARD: &[&str] = &["editor:copy", "editor:cut", "editor:paste"];
+
+/// Where a [`CLIPBOARD`] id does something, given that the note has the
+/// keyboard: all three in Source mode and Live Preview, and only the copy
+/// in a reading leaf holding the note, the one key its view takes (the
+/// 2026-10-25 probe saw a paste into Obsidian's reading view do nothing).
+fn clipboard_command_applies(id: &str, editing: bool, reading_note: bool) -> bool {
+    match id {
+        "editor:copy" => editing || reading_note,
+        "editor:cut" | "editor:paste" => editing,
+        _ => false,
+    }
+}
+
+/// Whether the palette and the slash popup list a command they could run:
+/// only under a name Obsidian shows. An id Obsidian does not register on a
+/// desktop has no observed name ([`CLIPBOARD`]), so it runs by id and is
+/// listed nowhere, rather than under its bare id.
+fn offered_by_name(command: &scoria_commands::Command, registry: &CommandRegistry) -> bool {
+    command.is_named() || registry.is_community(&command.id)
+}
+
 /// The ids that need a base on screen, which is Obsidian's `checkCallback`
 /// for them: with no base showing each is filtered out of the palette
 /// rather than listed and refused, and asked for by id it does nothing.
@@ -364,6 +392,9 @@ pub const RUNNABLE: &[&str] = &[
     "editor:toggle-line-numbers",
     "editor:context-menu",
     "editor:focus",
+    "editor:copy",
+    "editor:cut",
+    "editor:paste",
     "editor:insert-table",
     "editor:rename-heading",
     "insert-template",
@@ -6335,7 +6366,7 @@ impl Workspace {
         // from a reading leaf does not offer the editing commands.
         let commands: Vec<PaletteCommand> = registry
             .iter()
-            .filter(|c| self.can_run(&c.id, window, cx))
+            .filter(|c| offered_by_name(c, &registry) && self.can_run(&c.id, window, cx))
             .map(|c| PaletteCommand::from_command(c, pinned.contains(&c.id)))
             .collect();
         let recent = self.recent_commands.clone();
@@ -6354,7 +6385,7 @@ impl Workspace {
         let registry = cx.global::<Commands>().0.clone();
         let entries = registry
             .iter()
-            .filter(|c| self.can_run(&c.id, window, cx))
+            .filter(|c| offered_by_name(c, &registry) && self.can_run(&c.id, window, cx))
             .map(|c| scoria_suggest::CommandEntry {
                 id: c.id.clone(),
                 name: c.name.clone(),
@@ -6650,6 +6681,30 @@ impl Workspace {
             }
             // "Focus on last note": the keyboard to the last note's editor.
             "editor:focus" => self.focus_last_note(window, cx),
+            // The clipboard ids run what Ctrl+C, Ctrl+X and Ctrl+V run, and
+            // only where those keys would (`clipboard_command_applies`):
+            // anywhere else they are silent, as the keys are.
+            "editor:copy" => {
+                let editing = self.mode.is_editing();
+                if self.clipboard_command_can_run(id, window, cx) {
+                    if editing {
+                        self.editor.update(cx, |e, cx| e.copy_selection(cx));
+                    } else {
+                        self.reading.update(cx, |r, cx| r.copy_selection(cx));
+                    }
+                }
+            }
+            "editor:cut" => {
+                if self.clipboard_command_can_run(id, window, cx) {
+                    self.editor.update(cx, |e, cx| e.cut_selection(window, cx));
+                }
+            }
+            "editor:paste" => {
+                if self.clipboard_command_can_run(id, window, cx) {
+                    self.editor
+                        .update(cx, |e, cx| e.paste_clipboard(window, cx));
+                }
+            }
             "editor:toggle-fold-properties" => {
                 if self.note_has_keys(window, cx) {
                     if self.mode.is_editing() {
@@ -7556,6 +7611,9 @@ impl Workspace {
         if id == "backlink:toggle-backlinks-in-document" {
             return self.active_note_is_markdown();
         }
+        if CLIPBOARD.contains(&id) {
+            return self.clipboard_command_can_run(id, window, cx);
+        }
         if let Some(can) = self.composer_can_run(id, cx) {
             return can;
         }
@@ -7689,6 +7747,13 @@ impl Workspace {
     /// that arrives while a dock field or a modal has the keyboard is
     /// addressed to that field, and saying anything about the note would be
     /// an answer to a question nobody asked.
+    /// Whether one of the [`CLIPBOARD`] ids would do what its key does:
+    /// the note has the keyboard, and the view takes that key.
+    fn clipboard_command_can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
+        self.note_has_keys(window, cx)
+            && clipboard_command_applies(id, self.mode.is_editing(), self.reading_holds_note(cx))
+    }
+
     fn editing_or_report(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) -> bool {
         if !self.note_has_keys(window, cx) {
             return false;
@@ -22359,6 +22424,47 @@ mod tests {
         assert!(!RUNNABLE.contains(&"app:show-tab-switcher"));
         for id in ACTIVE_FILE_ONLY {
             assert!(RUNNABLE.contains(id), "{id} runnable");
+        }
+    }
+
+    /// The clipboard ids run by id (issue #56), and only where their keys
+    /// would: all three while editing, the copy alone over a reading leaf
+    /// holding the note, none anywhere else.
+    #[test]
+    fn the_clipboard_ids_run_where_their_keys_do() {
+        let known = scoria_commands::known_ids();
+        for id in CLIPBOARD {
+            assert!(RUNNABLE.contains(id), "{id} runnable");
+            assert!(known.contains(id), "{id} is Obsidian's");
+            // `can_run` has a rule of its own for them, which an
+            // `EDITOR_ONLY` entry would shadow for the copy.
+            assert!(!EDITOR_ONLY.contains(id), "{id} has its own check");
+            assert!(clipboard_command_applies(id, true, false), "{id} editing");
+            assert!(
+                !clipboard_command_applies(id, false, false),
+                "{id} elsewhere"
+            );
+        }
+        assert!(clipboard_command_applies("editor:copy", false, true));
+        assert!(!clipboard_command_applies("editor:cut", false, true));
+        assert!(!clipboard_command_applies("editor:paste", false, true));
+        assert!(!clipboard_command_applies("editor:undo", true, false));
+    }
+
+    /// The palette lists a command only under a name Obsidian shows: the
+    /// clipboard ids, which a desktop does not register and so has no name
+    /// for, run without being offered under their bare ids, and every other
+    /// runnable id has its observed name.
+    #[test]
+    fn the_palette_offers_only_named_commands() {
+        let registry = CommandRegistry::with_known_ids();
+        for id in RUNNABLE {
+            let command = registry.get(id).expect("a known id");
+            assert_eq!(
+                offered_by_name(command, &registry),
+                !CLIPBOARD.contains(id),
+                "{id}"
+            );
         }
     }
 

@@ -1291,6 +1291,11 @@ impl ReadingView {
     /// clipboard is left alone, as a copy out of a browser with no
     /// selection writes nothing.
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
+        self.copy_selection(cx);
+    }
+
+    /// What Ctrl+C does, and `editor:copy` run by id over a reading leaf.
+    pub fn copy_selection(&mut self, cx: &mut Context<Self>) {
         let text = self.selected_text();
         if !text.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));

@@ -1975,7 +1975,7 @@ now rebuilds the theme every time.
 
 | Ids | Why |
 | --- | --- |
-| `editor:copy`, `editor:cut`, `editor:paste`, `editor:undo`, `editor:redo` | not registered on a desktop (1.15.0 registry); the mobile toolbar's. On a desktop these are the editor's own keys and the Edit menu's roles, which Scoria's editor already has |
+| `editor:copy`, `editor:cut`, `editor:paste`, `editor:undo`, `editor:redo` | not registered on a desktop (1.15.0 registry); the mobile toolbar's. On a desktop these are the editor's own keys and the Edit menu's roles, which Scoria's editor already has. (2026-12-11, issue #56: the three clipboard ids now run by id, each doing what its key does, and stay out of the palette for want of a desktop name) |
 | `editor:go-start`, `editor:go-end`, `editor:move-caret-up`, `-down`, `-left`, `-right` | not registered on a desktop; the mobile toolbar's caret buttons |
 | `editor:configure-toolbar`, `editor:toggle-keyboard` | not registered on a desktop; the mobile toolbar and keyboard |
 | `mobile:quick-action` | registered on a desktop but its check never passes there: mobile only |
