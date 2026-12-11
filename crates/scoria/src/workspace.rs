@@ -1592,6 +1592,15 @@ impl scoria_plugin::Access for VaultState {
     fn write_path(&self, path: &str) -> Result<PathBuf, String> {
         self.vault().write_path(path).map_err(|e| e.to_string())
     }
+    fn files(&self) -> Vec<scoria_vault::VaultFile> {
+        self.vault().files().to_vec()
+    }
+    fn metadata(&self, path: &str) -> Option<CachedMetadata> {
+        self.cache().file(path).cloned()
+    }
+    fn resolve(&self, linktext: &str, source: &str) -> Option<String> {
+        self.cache().resolve(linktext, source).map(str::to_string)
+    }
 }
 
 impl reading::EmbedSource for VaultState {

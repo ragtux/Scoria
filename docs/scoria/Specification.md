@@ -13442,6 +13442,13 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   on disk while the command ran is left alone and the failure reported. Changes are made when the
   command returns; one that fails, traps or runs out of time changes nothing. No file system, no
   network, no clock: the component is linked against the world's interfaces and nothing else.
+- **What a command may ask.** Under `readVault`: `vault.files()`, every file the vault lists
+  (path, size, `ctime`, `mtime`), sorted by path; `metadata.file(path)`, the metadata cache's
+  record of a note, in Obsidian's `CachedMetadata` shape and names (`blocks` a list, not a map;
+  `frontmatter` as JSON, a key that is not a string written as one; positions zero-based with byte
+  offsets), or none for anything that is not a note; and `metadata.resolve(linktext, source)`,
+  the path a link resolves to from a note by the cache's rules, its `#subpath` and `|alias`
+  ignored, as `getFirstLinkpathDest` does.
 - **Code-block processors.** A plugin names the fence languages it renders when it loads
   (`code-blocks`, at most 16). A language is the fence's info string's first word, matched
   exactly; `mermaid`, `query` and `base` are Obsidian's own and cannot be claimed, and a second

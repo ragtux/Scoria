@@ -71,7 +71,7 @@ fn commands_are_listed_under_the_plugin_id_and_name() {
         .commands()
         .map(|c| (c.id.as_str(), c.name.as_str()))
         .collect();
-    assert_eq!(commands.len(), 9);
+    assert_eq!(commands.len(), 10);
     assert_eq!(
         commands[0],
         ("test-guest:count-words", "Test Guest: Count words")
@@ -387,6 +387,34 @@ fn only_the_files_the_vault_lists_are_reachable() {
             .expect_err("not a vault file");
         assert!(error.contains("not a file in the vault"), "{path}: {error}");
     }
+}
+
+#[test]
+fn the_vault_grant_lists_files_and_reads_the_metadata_cache() {
+    let (dir, mut runtime) = with_other(
+        r#"{"apiVersion":1,"readVault":true}"#,
+        b"---\ntags: [a]\n1: one\n---\n# Heading\n\nSee [[Note]] #b\n",
+    );
+    std::fs::write(dir.path().join("Note.md"), "n").expect("Note.md");
+    let outcome = runtime
+        .run(&id("inspect"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert_eq!(
+        outcome.notices,
+        [
+            "files: Note.md, Other.md",
+            "links: Note; headings: 1 Heading@4; sections: yaml, heading, paragraph; tags: 1; \
+             frontmatter: {\"tags\":[\"a\"],\"1\":\"one\"}",
+            "Missing.md: false",
+            "resolves: Some(\"Other.md\")",
+        ]
+    );
+    // Without the grant, none of it.
+    let (dir, mut runtime) = with_other(ALL, b"a\n");
+    assert!(runtime
+        .run(&id("inspect"), in_vault(&dir, "", false))
+        .expect_err("no vault read")
+        .contains("vault read permission denied"));
 }
 
 #[test]

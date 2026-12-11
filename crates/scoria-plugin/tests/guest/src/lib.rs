@@ -6,7 +6,7 @@ wit_bindgen::generate!({
     path: "../../wit",
 });
 
-use scoria::plugin::{vault, workspace};
+use scoria::plugin::{metadata, vault, workspace};
 
 struct TestGuest;
 
@@ -45,6 +45,7 @@ impl Guest for TestGuest {
             command("append-other", "Append a line to Other.md", false),
             command("same-other", "Write Other.md back unchanged", false),
             command("append-then-fail", "Append to Other.md, then fail", false),
+            command("inspect", "Inspect Other.md", false),
         ]
     }
 
@@ -88,6 +89,32 @@ impl Guest for TestGuest {
                 Ok(())
             }
             "same-other" => vault::modify("Other.md", &vault::read("Other.md")?),
+            // What the vault and the metadata cache say about Other.md.
+            "inspect" => {
+                let files: Vec<String> = vault::files()?.into_iter().map(|f| f.path).collect();
+                workspace::notice(&format!("files: {}", files.join(", ")));
+                let meta = metadata::file("Other.md")?.ok_or("Other.md has no metadata")?;
+                let links: Vec<String> = meta.links.iter().map(|l| l.link.clone()).collect();
+                let headings: Vec<String> = meta
+                    .headings
+                    .iter()
+                    .map(|h| format!("{} {}@{}", h.level, h.heading, h.position.start.line))
+                    .collect();
+                let sections: Vec<String> = meta.sections.iter().map(|s| s.type_.clone()).collect();
+                workspace::notice(&format!(
+                    "links: {}; headings: {}; sections: {}; tags: {}; frontmatter: {}",
+                    links.join(", "),
+                    headings.join(", "),
+                    sections.join(", "),
+                    meta.tags.len(),
+                    meta.frontmatter.unwrap_or_default()
+                ));
+                let none = metadata::file("Missing.md")?;
+                workspace::notice(&format!("Missing.md: {}", none.is_some()));
+                let target = metadata::resolve("other#Heading|alias", "Note.md")?;
+                workspace::notice(&format!("resolves: {target:?}"));
+                Ok(())
+            }
             "append-then-fail" => {
                 append("Other.md")?;
                 Err("failed after the change".into())

@@ -1,17 +1,62 @@
 package scoria:plugin@0.1.0;
+interface types {
+  record command { id: string, name: string, has-check: bool }
+  /// A file of the vault, like Obsidian's `TFile` with its `stat`: times in
+  /// milliseconds since the Unix epoch.
+  record file-stat { path: string, size: u64, ctime: u64, mtime: u64 }
+  /// Obsidian's `Pos` and `Loc`: zero-based line and column, and a byte
+  /// offset into the file as the metadata cache indexed it.
+  record pos { line: u32, col: u32, offset: u64 }
+  record loc { start: pos, end: pos }
+  record link-cache { link: string, original: string, display-text: option<string>, position: loc }
+  record tag-cache { tag: string, position: loc }
+  record heading-cache { heading: string, level: u8, position: loc }
+  record section-cache { %type: string, id: option<string>, position: loc }
+  record list-item-cache { parent: s64, task: option<char>, id: option<string>, position: loc }
+  record block-cache { id: string, position: loc }
+  record frontmatter-link-cache { key: string, link: string, original: string, display-text: option<string> }
+  record footnote-cache { id: string, position: loc }
+  /// Obsidian's `CachedMetadata`, its fields under their own names. `blocks`
+  /// is a list rather than a map keyed by id, and `frontmatter` is JSON.
+  record cached-metadata {
+    links: list<link-cache>,
+    embeds: list<link-cache>,
+    tags: list<tag-cache>,
+    headings: list<heading-cache>,
+    sections: list<section-cache>,
+    list-items: list<list-item-cache>,
+    blocks: list<block-cache>,
+    frontmatter: option<string>,
+    frontmatter-position: option<loc>,
+    frontmatter-links: list<frontmatter-link-cache>,
+    footnotes: list<footnote-cache>,
+    footnote-refs: list<footnote-cache>,
+  }
+}
 interface vault {
+  use types.{file-stat};
   read: func(path: string) -> result<string, string>;
   modify: func(path: string, text: string) -> result<_, string>;
+  /// Every file the vault lists, sorted by path. Needs `readVault`.
+  files: func() -> result<list<file-stat>, string>;
+}
+interface metadata {
+  use types.{cached-metadata};
+  /// The metadata cache's record of a note, or none for a file that is not
+  /// a note of the vault. Needs `readVault`.
+  file: func(path: string) -> result<option<cached-metadata>, string>;
+  /// The file a link's text resolves to from the note at `source`, by
+  /// Obsidian's rules (`getFirstLinkpathDest`); a `#subpath` or `|alias` is
+  /// ignored. Needs `readVault`.
+  resolve: func(linktext: string, source: string) -> result<option<string>, string>;
 }
 interface workspace {
   notice: func(message: string);
 }
-interface types {
-  record command { id: string, name: string, has-check: bool }
-}
 world plugin {
   use types.{command};
   import vault;
+  import metadata;
   import workspace;
   export commands: func() -> list<command>;
   export check: func(id: string, active-path: option<string>) -> bool;

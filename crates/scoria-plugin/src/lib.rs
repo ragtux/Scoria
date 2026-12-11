@@ -1,7 +1,8 @@
 //! Experimental capability-limited component host. No WASI, direct guest
 //! filesystem access, network, subprocesses or native artifact loading.
+use scoria_cache::CachedMetadata;
 use scoria_text::FileText;
-use scoria_vault::Vault;
+use scoria_vault::{Vault, VaultFile};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
@@ -115,6 +116,12 @@ pub trait Access: Send + Sync {
     fn read_path(&self, path: &str) -> PathBuf;
     /// Where a write to `path` may go: [`Vault::write_path`].
     fn write_path(&self, path: &str) -> Result<PathBuf, String>;
+    /// Every file the vault lists, sorted by path.
+    fn files(&self) -> Vec<VaultFile>;
+    /// The metadata cache's record of the note at `path`.
+    fn metadata(&self, path: &str) -> Option<CachedMetadata>;
+    /// The file `linktext` resolves to from the note at `source`.
+    fn resolve(&self, linktext: &str, source: &str) -> Option<String>;
 }
 
 /// A vault on its own, with no app around it: what the tests and a headless
@@ -130,6 +137,22 @@ impl Access for Vault {
     }
     fn write_path(&self, path: &str) -> Result<PathBuf, String> {
         Vault::write_path(self, path).map_err(|e| e.to_string())
+    }
+    fn files(&self) -> Vec<VaultFile> {
+        Vault::files(self).to_vec()
+    }
+    /// Indexed from the file as it is now: a vault alone keeps no cache.
+    fn metadata(&self, path: &str) -> Option<CachedMetadata> {
+        let file = Vault::files(self)
+            .iter()
+            .find(|f| f.path == path && f.kind == scoria_formats::FileKind::Markdown)?;
+        let text = std::fs::read_to_string(self.absolute(&file.path)).ok()?;
+        Some(scoria_cache::index_markdown(&text))
+    }
+    fn resolve(&self, linktext: &str, source: &str) -> Option<String> {
+        self.link_resolver()
+            .resolve(linktext, source)
+            .map(str::to_string)
     }
 }
 
@@ -268,6 +291,19 @@ impl scoria::plugin::vault::Host for Host {
         }
         Ok(FileText::parse(&call.disk(&path)?).text)
     }
+    fn files(&mut self) -> Result<Vec<wit::FileStat>, String> {
+        Ok(self
+            .vault_to_read()?
+            .files()
+            .into_iter()
+            .map(|f| wit::FileStat {
+                path: f.path,
+                size: f.size,
+                ctime: f.ctime,
+                mtime: f.mtime,
+            })
+            .collect())
+    }
     fn modify(&mut self, path: String, text: String) -> Result<(), String> {
         let p = &self.permissions;
         let (vault, active) = (p.write_vault, p.write_active_note);
@@ -299,10 +335,166 @@ impl scoria::plugin::vault::Host for Host {
         Ok(())
     }
 }
+impl Host {
+    /// The vault, for a call `readVault` gates.
+    fn vault_to_read(&self) -> Result<Arc<dyn Access>, String> {
+        let call = self.call.as_ref().filter(|_| self.permissions.read_vault);
+        let call = call.ok_or("vault read permission denied")?;
+        call.access.clone().ok_or_else(|| "no vault is open".into())
+    }
+}
+impl scoria::plugin::metadata::Host for Host {
+    fn file(&mut self, path: String) -> Result<Option<wit::CachedMetadata>, String> {
+        Ok(self
+            .vault_to_read()?
+            .metadata(&path)
+            .map(|m| wit::metadata(&m)))
+    }
+    fn resolve(&mut self, linktext: String, source: String) -> Result<Option<String>, String> {
+        Ok(self.vault_to_read()?.resolve(&linktext, &source))
+    }
+}
 impl scoria::plugin::workspace::Host for Host {
     fn notice(&mut self, message: String) {
         if self.call.is_some() && self.notices.len() < 8 && message.len() <= 4096 {
             self.notices.push(message);
+        }
+    }
+}
+
+/// The cache's records in the world's shapes.
+mod wit {
+    pub use super::scoria::plugin::types::{
+        BlockCache, CachedMetadata, FileStat, FootnoteCache, FrontmatterLinkCache, HeadingCache,
+        LinkCache, ListItemCache, Loc, Pos, SectionCache, TagCache,
+    };
+    use scoria_cache as cache;
+
+    fn pos(p: cache::Pos) -> Pos {
+        Pos {
+            line: p.line,
+            col: p.col,
+            offset: p.offset as u64,
+        }
+    }
+    fn loc(l: cache::Loc) -> Loc {
+        Loc {
+            start: pos(l.start),
+            end: pos(l.end),
+        }
+    }
+    fn link(l: &cache::LinkCache) -> LinkCache {
+        LinkCache {
+            link: l.link.clone(),
+            original: l.original.clone(),
+            display_text: l.display_text.clone(),
+            position: loc(l.position),
+        }
+    }
+    fn footnote(f: &cache::FootnoteCache) -> FootnoteCache {
+        FootnoteCache {
+            id: f.id.clone(),
+            position: loc(f.position),
+        }
+    }
+
+    /// YAML as JSON, the way Obsidian hands frontmatter to a plugin: a key
+    /// that is not a string is written as one, a tag is dropped for its value.
+    fn json(value: &serde_yaml::Value) -> serde_json::Value {
+        use serde_yaml::Value as Y;
+        match value {
+            Y::Null => serde_json::Value::Null,
+            Y::Bool(b) => (*b).into(),
+            Y::Number(n) => match (n.as_i64(), n.as_u64(), n.as_f64()) {
+                (Some(i), _, _) => i.into(),
+                (_, Some(u), _) => u.into(),
+                (_, _, Some(f)) => serde_json::Number::from_f64(f)
+                    .map(serde_json::Value::Number)
+                    .unwrap_or(serde_json::Value::Null),
+                _ => serde_json::Value::Null,
+            },
+            Y::String(s) => s.clone().into(),
+            Y::Sequence(items) => items.iter().map(json).collect(),
+            Y::Mapping(map) => map
+                .iter()
+                .map(|(k, v)| {
+                    let key = match k {
+                        Y::String(s) => s.clone(),
+                        other => match json(other) {
+                            serde_json::Value::String(s) => s,
+                            other => other.to_string(),
+                        },
+                    };
+                    (key, json(v))
+                })
+                .collect::<serde_json::Map<_, _>>()
+                .into(),
+            Y::Tagged(tagged) => json(&tagged.value),
+        }
+    }
+
+    pub fn metadata(m: &cache::CachedMetadata) -> CachedMetadata {
+        CachedMetadata {
+            links: m.links.iter().map(link).collect(),
+            embeds: m.embeds.iter().map(link).collect(),
+            tags: m
+                .tags
+                .iter()
+                .map(|t| TagCache {
+                    tag: t.tag.clone(),
+                    position: loc(t.position),
+                })
+                .collect(),
+            headings: m
+                .headings
+                .iter()
+                .map(|h| HeadingCache {
+                    heading: h.heading.clone(),
+                    level: h.level,
+                    position: loc(h.position),
+                })
+                .collect(),
+            sections: m
+                .sections
+                .iter()
+                .map(|s| SectionCache {
+                    type_: s.kind.as_str().to_string(),
+                    id: s.id.clone(),
+                    position: loc(s.position),
+                })
+                .collect(),
+            list_items: m
+                .list_items
+                .iter()
+                .map(|i| ListItemCache {
+                    parent: i.parent,
+                    task: i.task,
+                    id: i.id.clone(),
+                    position: loc(i.position),
+                })
+                .collect(),
+            blocks: m
+                .blocks
+                .values()
+                .map(|b| BlockCache {
+                    id: b.id.clone(),
+                    position: loc(b.position),
+                })
+                .collect(),
+            frontmatter: m.frontmatter.as_ref().map(|f| json(f).to_string()),
+            frontmatter_position: m.frontmatter_position.map(loc),
+            frontmatter_links: m
+                .frontmatter_links
+                .iter()
+                .map(|l| FrontmatterLinkCache {
+                    key: l.key.clone(),
+                    link: l.link.clone(),
+                    original: l.original.clone(),
+                    display_text: l.display_text.clone(),
+                })
+                .collect(),
+            footnotes: m.footnotes.iter().map(footnote).collect(),
+            footnote_refs: m.footnote_refs.iter().map(footnote).collect(),
         }
     }
 }
