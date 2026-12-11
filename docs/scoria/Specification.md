@@ -12695,3 +12695,146 @@ line with text stays source, which Obsidian was not asked about.
 - Whether a canvas nothing links to is a node (both of the vault's are embedded in a note).
 - What the Outgoing links pane shows for these notes: the hand run read the backlinks block
   instead.
+
+## Observed on the Parity gate's day 3, Obsidian 1.15
+
+### The status bar's counts
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/word-count.mjs` (results
+`2026-12-07-word-count.json`), after day 2 found `Data Architecture` at 431 words and 3,241
+characters in Obsidian against Scoria's 477 and 3304 (D26). With the rule below Scoria reads 431
+and 3,241.
+
+**The items.** For a note the bar holds, left to right: `plugin-backlink` ("0 backlinks"),
+`plugin-properties` ("2 properties", "1 property"), `plugin-editor-status` (an icon, its label the
+mode), `plugin-word-count` (two spans, "3 words" and "16 characters", "1 word", "1 character") and
+`plugin-sync`. The properties item is hidden for a note with no properties, an empty block
+(`---\n---\n`) included, and its number is the block's top-level keys (`a:` with two nested keys
+and `d: [1, 2]` read 2). Source mode, Live Preview and reading view read the same numbers. On the
+empty tab every item of 1.15.1 was hidden and empty, where 1.14.5 read `0 properties`, `0 words`,
+`0 characters` ([[#The empty tab]]); Scoria still shows the zeros.
+
+**What is counted.** The note's text without its properties block, both fences and the newline
+after the closing one left out (`---\na: 1\n---\n\nbody\n` is 6 characters). A block that is never
+closed, or that does not start the file, is text. Nothing else is left out: a link's target, a
+URL, a code block with its fences, a comment, an HTML tag and a table's pipes and rule are counted
+as written.
+
+**Characters** are UTF-16 code units of that text, every space, tab and newline one: `ab\n` 3,
+`a\r\nb\r\n` 6, 😀 2, `é` 1 composed and 2 decomposed.
+
+**Words.** A word is a run of letters, the digits `0`-`9`, `-`, `'` and `’`. A `.` or a `,`
+between two of those digits stays in the run and nowhere else:
+
+| Text | Words | | Text | Words |
+| --- | --- | --- | --- | --- |
+| `well-known` | 1 | | `snake_case` | 2 |
+| `-` , `--`, `---` | 1 each | | `don't`, `'`, `''` | 1 each |
+| `1,000,000.50` | 1 | | `1,,2`, `1..2` | 2 each |
+| `v1.2`, `1.5a`, `1.5-2.5` | 1 each | | `a.5`, `1.a`, `-.5` | 2 each |
+| `3rd`, `foo123bar`, `2026-12-07` | 1 each | | `15:30`, `a/b`, `e.g.` | 2 each |
+| `https://example.com/a-b?x=1&y=two#frag` | 9 | | `\| --- \| --- \|` | 2 |
+
+A letter is a letter (general category L) of the Basic Multilingual Plane as Unicode 8 had it: the
+sweep of `s06` found every letter added since (Armenian U+0560, Georgian Mtavruli, U+9FD6 and
+above, some 250 in all) counted as nothing, and U+1885 and U+1886, letters then and marks now, as
+letters. A mark is not a letter, so `café` decomposed is 2 words and Thai and Devanagari words
+break at their vowel signs (`สวัสดี ครับ` 4). No digit but `0`-`9` counts (`１２３` and `٣` are no
+word), nor a letter outside the plane (`𝐀`, U+20000), nor an emoji.
+
+Three blocks are apart. A letter of Hiragana and Katakana (U+3040-30FF), of the unified
+ideographs (U+4E00-9FD5) or of Tibetan (U+0F00, U+0F40-0F6C, U+0F88-0F8C) is a word by itself and
+ends a run on both sides: `日本語のテキスト` is 8, `abc日本def` 4, `日-本` 3. The punctuation of those
+blocks (`・`, `゛`, `゠`) is nothing. Hangul, halfwidth katakana, Extension A (U+3400) and the
+compatibility ideographs run into words like any letter (`한국어 텍스트` 2). And every code point of
+the Tamil block (U+0B80-0BFF), marks, digits and unassigned ones included, runs into words.
+
+Scoria takes the letters from the current Unicode table, so a letter newer than Unicode 8 is
+counted where Obsidian leaves it out. That is the one known difference.
+
+**A selection** is counted in the note's place, by the same rule on the selected text (`Fir` of
+`First` is 1 word, 3 characters; a lone space 0 words, 1 character). With two ranges the bar read
+the first alone. It follows the text within 400 ms of typing. What reading view's bar does with a
+selection there was not read: the run's selection was not a person's.
+
+**Not settled.** Opening the table case in Live Preview left the bar at 60 characters where Source
+mode read 52: the table had been rewritten with padded cells, by the open or by the caret landing
+in it. What triggers that rewrite, and whether it reaches the disk unasked, was not looked at.
+
+### The type icon's menu
+
+Read on Obsidian 1.15.1 by `tools/obsidian-probe/property-menu.mjs` (results
+`2026-12-07-property-menu.json`) and by hand on the gate vault. It settles what
+[[#Observed properties behavior, Obsidian 1.14.4]] left open about the submenu and Remove.
+
+A click on a row's type icon opens a menu of **Property type** (`lucide-info`, `has-submenu`),
+then **Cut** (`lucide-scissors`), **Copy** (`lucide-copy`) and **Paste** (`lucide-clipboard-check`),
+all three `data-section="clipboard"`, two separators, and **Remove** (`lucide-trash-2`,
+`is-warning`, `data-section="danger"`).
+
+**Property type** lists Automatic, Checkbox, Date, Date & time, List, Number, Text, in that order.
+The type `types.json` gives the key is checked. A key the file does not name has Automatic checked,
+and the row then reads "Automatic (Text)", naming the type the value gave it.
+
+| Pick | `types.json` | The note |
+| --- | --- | --- |
+| Automatic, on `count` typed `number` | the key is removed | unchanged |
+| Text, then Number, on `count: 3` | `"count": "text"`, then `"count": "number"`, appended last | unchanged both times, `count: 3` |
+| Checkbox, on `title: Some title` | `"title": "checkbox"` | unchanged; the row keeps its text and a warning |
+| Remove, on `list` | unchanged, the key stays | the entry's lines are gone |
+
+So a type is a fact about `types.json` alone. The first write of the file also adds `aliases`,
+`cssclasses` and `tags` where they were missing, as recorded before. On the gate vault a Number
+changed to Text read `d3number: "42"` in the end, in both apps: Obsidian quotes it when the block
+is next written, Scoria at the retype.
+
+**Copy** puts the entry on the clipboard as text, key and value as written and a final newline
+(`due: 2026-12-07\n`; `list:\n  - a\n  - b\n`), beside a format of its own, `obsidian/properties`.
+**Cut** does the same and removes the entry. **Paste** appends the property after the last entry
+(`done: true` cut from the middle came back at the end). With plain text on the clipboard,
+`just words` or the YAML `extra: 5`, Paste did nothing: it reads its own format. A paste of a key
+the note already has, with the same value, changed nothing; with another value it was not tried.
+
+Scoria's Paste takes the clipboard only while it holds what Scoria's own Cut or Copy put there,
+which keeps plain text out as Obsidian does and leaves out a property copied in Obsidian.
+
+### Properties by hand, day 3
+
+On the gate vault, Obsidian 1.15.1, a new note:
+
+- **Enter after a property's name** goes to that row's value, for a row being added and for a
+  rename; after the rename the value was selected and a list of the values other notes give that
+  key opened under it ("Type [[ to link note"). Enter in a value leaves the row focused.
+- **A Checkbox property with no value** is drawn as a box with a dash, and one click checks it
+  (`d3check: true`).
+- **Date & time** is edited through a calendar with a time column and shown in the system's
+  format (`12/07/2026, 03:30 PM`); 15:30 was written `d3datetime: 2026-12-07T15:30:00`. Scoria
+  takes the text typed and adds `:00` to a time given to the minute.
+- **The bytes otherwise** were Scoria's: a renamed key stays in its place, a list is written a
+  line an item, `d3number: "42"`. Obsidian rewrote `types.json` during its half and the file
+  was byte-identical to the one Scoria had left: the same five keys in the same order, with
+  `d3check` kept after its property was removed and no entry for the renamed text key.
+- **All properties** lists by count, then by name; a key `types.json` names and no note has
+  reads 0. Its sort menu's rows were not read.
+- **File recovery** names a snapshot `Mon, Dec 7, 2026 6:45 PM` with its size under it
+  (`145 B`), offers Copy and Restore, and with Show changes on folds the lines that did not
+  change ("8 lines folded") and paints a removed line red and an added one green.
+
+### Unlinked mentions: a name inside a longer name
+
+`tools/obsidian-probe/outgoing-rows.mjs` on a copy of the gate vault. With notes `Tech` and
+`Tech Stack`, the line "Reopen and type Tech. Tech Stack is now the top match." gave the Outgoing
+links pane three rows: `Tech`, `Tech` and `Tech Stack`. The words "Tech Stack" are a mention of
+both notes, the shorter name listed first. That is the whole of the 22 unlinked mentions Obsidian
+read against Scoria's 19 on `d1_obsidian_quick_switcher_notes`: three lines hold "Tech Stack".
+Scoria now lists each name that starts where a longer one does, and goes on looking inside the
+longer one.
+
+### Not settled: day 3
+
+- What reading view's status bar counts while text is selected there.
+- What Paste writes over a key the note has with another value, and what `obsidian/properties`
+  holds.
+- Whether Ctrl+A selects a property's name: the hand run's press came after Enter had moved on.
+- The rows of the All properties pane's sort menu.
+- Which gesture pads a table's cells in Live Preview ([[#The status bar's counts]]).

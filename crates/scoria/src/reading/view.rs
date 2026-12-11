@@ -585,10 +585,25 @@ pub enum PropertyAction {
     },
     /// Open an unnamed row at the end of the block.
     AddRow,
-    /// Show the type menu for a row.
+    /// Show the menu of a row's type icon.
     OpenTypeMenu {
         key: String,
     },
+    /// Open or close that menu's "Property type" submenu.
+    OpenTypeSubmenu,
+    /// "Automatic": drop the key's assigned type.
+    Automatic {
+        key: String,
+    },
+    /// The menu's clipboard rows. Paste takes no key: the property goes
+    /// to the end of the block whichever row's menu it was picked from.
+    Copy {
+        key: String,
+    },
+    Cut {
+        key: String,
+    },
+    Paste,
 }
 
 /// Lets the properties block be edited. The reading view passes `None` and
@@ -606,8 +621,13 @@ pub(crate) struct PropertiesHost {
     pub selected_pill: Option<usize>,
     /// `propertiesInDocument`: `Hidden` draws nothing at all.
     pub mode: PropertiesInDocument,
-    /// The key whose type menu is open, if any.
+    /// The key whose menu is open, if any.
     pub menu: Option<String>,
+    /// Whether that menu's "Property type" submenu is open.
+    pub menu_types: bool,
+    /// Whether `types.json` assigns that key a type. Unassigned, the
+    /// submenu checks "Automatic" and names the type the value gave.
+    pub menu_assigned: bool,
     /// Whether the foldable "Properties" heading is drawn. The File
     /// properties pane draws the rows without it, and never folds.
     pub heading: bool,
@@ -3735,11 +3755,13 @@ impl<'a> Renderer<'a> {
                     .gap_2()
                     .text_color(t.tokens.text_muted)
                     .child({
-                        let glyph = div()
-                            .w(px(base))
-                            .flex_shrink_0()
-                            .text_color(t.tokens.text_faint)
-                            .child(SharedString::from(crate::properties::type_glyph(row.ty)));
+                        // Obsidian's own icon for the type, the one the
+                        // All properties pane draws.
+                        let glyph = div().w(px(base)).flex_shrink_0().child(crate::assets::icon(
+                            crate::panes::property_icon(Some(row.ty)),
+                            base,
+                            t.tokens.text_faint,
+                        ));
                         match self.row_actions() {
                             Some(on_action) => {
                                 let key = row.key.clone();
@@ -3843,17 +3865,143 @@ impl<'a> Renderer<'a> {
             .into_any_element()
     }
 
-    /// The type menu Obsidian opens from a row's icon. `tags` and `aliases`
-    /// are reserved for their keys and are not offered.
+    /// The menu Obsidian opens from a row's type icon: Property type with
+    /// its submenu, Cut, Copy and Paste, a separator, and Remove
+    /// ([[Specification#The type icon's menu]]). It is drawn under the row
+    /// rather than floating beside it, and the submenu opens inside it, so
+    /// the File properties pane's narrow column can hold both.
     fn property_type_menu(
         &self,
         row: &crate::properties::Row,
         host: &PropertiesHost,
     ) -> AnyElement {
         let t = self.theme;
+        let size = t.base_font_size;
+        let entry = |id: usize, icon: &'static str, label: SharedString, action: PropertyAction| {
+            let on_action = host.on_action.clone();
+            div()
+                .id(("property-menu-row", row.id * 32 + id))
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py_0p5()
+                .cursor_pointer()
+                .hover(|d| d.bg(t.tokens.background_modifier_hover))
+                .child(crate::assets::icon(icon, size, t.tokens.text_muted))
+                .child(div().flex_1().child(label))
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                    on_action(action.clone(), window, cx);
+                })
+        };
+        let key = row.key.clone();
+        let mut rows: Vec<AnyElement> = vec![entry(
+            0,
+            "info",
+            "Property type".into(),
+            PropertyAction::OpenTypeSubmenu,
+        )
+        .child(crate::assets::icon(
+            if host.menu_types {
+                "chevron-down"
+            } else {
+                "chevron-right"
+            },
+            size,
+            t.tokens.text_faint,
+        ))
+        .into_any_element()];
+        if host.menu_types {
+            let tick = |on: bool| {
+                div().w(px(size)).flex_shrink_0().when(on, |d| {
+                    d.child(crate::assets::icon("check", size, t.tokens.text_muted))
+                })
+            };
+            let automatic: SharedString = match host.menu_assigned {
+                true => "Automatic".into(),
+                false => format!("Automatic ({})", row.ty.label()).into(),
+            };
+            rows.push(
+                entry(
+                    1,
+                    "loader",
+                    automatic,
+                    PropertyAction::Automatic { key: key.clone() },
+                )
+                .pl(px(24.))
+                .child(tick(!host.menu_assigned))
+                .into_any_element(),
+            );
+            for (i, ty) in PropertyType::menu_order().iter().copied().enumerate() {
+                rows.push(
+                    entry(
+                        2 + i,
+                        crate::panes::property_icon(Some(ty)),
+                        ty.label().into(),
+                        PropertyAction::Retype {
+                            key: key.clone(),
+                            ty,
+                        },
+                    )
+                    .pl(px(24.))
+                    .child(tick(host.menu_assigned && ty == row.ty))
+                    .into_any_element(),
+                );
+            }
+        }
+        rows.push(
+            entry(
+                10,
+                "scissors",
+                "Cut".into(),
+                PropertyAction::Cut { key: key.clone() },
+            )
+            .into_any_element(),
+        );
+        rows.push(
+            entry(
+                11,
+                "copy",
+                "Copy".into(),
+                PropertyAction::Copy { key: key.clone() },
+            )
+            .into_any_element(),
+        );
+        rows.push(
+            entry(12, "clipboard-check", "Paste".into(), PropertyAction::Paste).into_any_element(),
+        );
+        rows.push(
+            div()
+                .my_1()
+                .h(px(1.))
+                .bg(t.tokens.background_modifier_border)
+                .into_any_element(),
+        );
+        rows.push({
+            let on_action = host.on_action.clone();
+            div()
+                .id(("property-menu-row", row.id * 32 + 13))
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py_0p5()
+                .cursor_pointer()
+                .text_color(t.tokens.text_error)
+                .hover(|d| d.bg(t.tokens.background_modifier_hover))
+                .child(crate::assets::icon("trash-2", size, t.tokens.text_error))
+                .child(SharedString::from("Remove"))
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                    on_action(PropertyAction::Remove { key: key.clone() }, window, cx);
+                })
+                .into_any_element()
+        });
         div()
             .ml(px(24.))
             .mb_1()
+            .max_w(px(280.))
             .flex()
             .flex_col()
             .border_1()
@@ -3861,33 +4009,7 @@ impl<'a> Renderer<'a> {
             .rounded_md()
             .bg(t.tokens.background_secondary)
             .py_1()
-            .children(PropertyType::selectable().iter().copied().map(|ty| {
-                let on_action = host.on_action.clone();
-                let key = row.key.clone();
-                div()
-                    .id(("property-type-option", row.id * 16 + ty as usize))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_0p5()
-                    .cursor_pointer()
-                    .when(ty == row.ty, |d| d.text_color(t.tokens.interactive_accent))
-                    .hover(|d| d.bg(t.tokens.background_modifier_hover))
-                    .child(SharedString::from(crate::properties::type_glyph(ty)))
-                    .child(SharedString::from(ty.label()))
-                    .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
-                        on_action(
-                            PropertyAction::Retype {
-                                key: key.clone(),
-                                ty,
-                            },
-                            window,
-                            cx,
-                        );
-                    })
-            }))
+            .children(rows)
             .into_any_element()
     }
 
@@ -3929,7 +4051,14 @@ impl<'a> Renderer<'a> {
         let Some(on_action) = host.filter(|h| h.edits_rows).map(|h| h.on_action.clone()) else {
             return self.property_value(row);
         };
-        if let crate::properties::Display::Checkbox(checked) = row.value {
+        // A checkbox with no value yet is a box too: one click checks it.
+        let blank_checkbox = row.ty == PropertyType::Checkbox && row.is_blank();
+        let checked = match row.value {
+            crate::properties::Display::Checkbox(checked) => Some(checked),
+            _ if blank_checkbox => Some(false),
+            _ => None,
+        };
+        if let Some(checked) = checked {
             let key = row.key.clone();
             let on_toggle = on_action.clone();
             return div()
@@ -4019,6 +4148,32 @@ impl<'a> Renderer<'a> {
             // `aliases: []` lands here along with a key that has no value:
             // both are blank, and a blank cell that drew nothing would have
             // no height and so take no click at all.
+            // A Checkbox property with nothing written is Obsidian's
+            // indeterminate box, a dash in it, not the word.
+            crate::properties::Display::Empty if row.ty == PropertyType::Checkbox => div()
+                .flex_1()
+                .flex()
+                .flex_row()
+                .items_center()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .w(px(t.base_font_size))
+                        .h(px(t.base_font_size))
+                        .border_1()
+                        .border_color(t.tokens.background_modifier_border)
+                        .rounded_sm()
+                        .child(
+                            div()
+                                .w(px(t.base_font_size * 0.5))
+                                .h(px(2.))
+                                .bg(t.tokens.text_muted),
+                        ),
+                )
+                .into_any_element(),
             crate::properties::Display::Empty | crate::properties::Display::Pills(_) => div()
                 .text_color(t.tokens.text_faint)
                 .child(SharedString::from("Empty"))

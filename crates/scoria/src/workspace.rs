@@ -75,6 +75,7 @@ use scoria_formats::{validate_renamed_file, FileKind};
 use scoria_markdown::Subpath;
 use scoria_search::ExcludeFilters;
 use scoria_templates as templates;
+use scoria_text::count::{grouped, Counts};
 use scoria_text::table::TableCommand;
 use scoria_text::{BlockInsert, LinePrefix, LinkSyntax};
 use scoria_vault::{FileChange, TrashOption, Vault, VaultError, VaultRegistry};
@@ -1037,12 +1038,15 @@ impl VaultState {
         };
         types.seed_defaults();
         types.types.insert(to.to_string(), ty);
+        // Replaced, not merged: a merge keeps every key the file had, the
+        // one just taken out included. Unknown keys ride in `extra`.
         self.vault()
-            .write_config("types.json", &*types)
+            .replace_config("types.json", &*types)
             .map_err(|e| e.to_string())
     }
 
-    /// A property deleted everywhere leaves `types.json` too.
+    /// A property deleted everywhere leaves `types.json` too, and so does
+    /// one set back to "Automatic". The file is replaced, as in a rename.
     pub fn remove_property_type(&self, key: &str) -> Result<(), String> {
         let mut types = self.property_types.write().expect("property types lock");
         if types.types.shift_remove(key).is_none() {
@@ -1050,7 +1054,7 @@ impl VaultState {
         }
         types.seed_defaults();
         self.vault()
-            .write_config("types.json", &*types)
+            .replace_config("types.json", &*types)
             .map_err(|e| e.to_string())
     }
 
@@ -2484,6 +2488,8 @@ struct TabGroup {
     detached: Option<SharedString>,
     words: usize,
     chars: usize,
+    /// The open note's property count, for the status bar's item.
+    properties: usize,
     editor: Entity<Editor>,
     reading: Entity<ReadingView>,
     canvas: Entity<CanvasView>,
@@ -2523,6 +2529,7 @@ impl TabGroup {
             detached: None,
             words: 0,
             chars: 0,
+            properties: 0,
             editor,
             reading,
             canvas,
@@ -3029,6 +3036,11 @@ fn renamed_path(from: &str, value: &str, is_folder: bool) -> Result<String, Stri
 /// [[Specification#The empty tab]]) -- and the graph has its own toggle.
 fn header_shows_mode_switch(current: &Option<String>, mode: ViewMode) -> bool {
     current.is_some() && mode != ViewMode::Graph
+}
+
+/// How many properties a note's text has: the keys of its block.
+fn property_count(text: &str) -> usize {
+    scoria_cache::note_properties(text).map_or(0, |block| block.entries.len())
 }
 
 /// What the status bar reads while an empty tab is active, item by item.
@@ -3899,6 +3911,8 @@ pub struct Workspace {
     notices: Notices,
     words: usize,
     chars: usize,
+    /// The open note's property count, for the status bar's item.
+    properties: usize,
     _watcher: Option<watch::Watcher>,
     /// Pending autosave, two seconds after the last edit.
     save_task: Option<Task<()>>,
@@ -4070,6 +4084,7 @@ fn view_subscriptions(
                 EditorEvent::PropertyTypeAssigned { key, ty } => {
                     this.assign_property_type(key.clone(), *ty, cx)
                 }
+                EditorEvent::PropertyTypeCleared { key } => this.clear_property_type(key, cx),
                 EditorEvent::ContextMenu {
                     position,
                     selection,
@@ -4806,6 +4821,7 @@ impl Workspace {
             notices: Notices::default(),
             words: 0,
             chars: 0,
+            properties: 0,
             _watcher: None,
             save_task: None,
             started: false,
@@ -4899,6 +4915,27 @@ impl Workspace {
 
     /// Records a property type in the vault's `types.json` and redraws the
     /// views from the new table.
+    /// The property menu's "Automatic": the key leaves `types.json`, and
+    /// the views take the table without it.
+    fn clear_property_type(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        match state.remove_property_type(key) {
+            Ok(()) => {
+                let types = state.property_types().clone();
+                self.reading
+                    .update(cx, |r, _| r.set_property_types(types.clone()));
+                self.editor.update(cx, |e, _| e.set_property_types(types));
+                self.refresh_property_rows(&state);
+                cx.notify();
+            }
+            Err(err) => {
+                self.report(format!("types.json could not be written: {err}"), cx);
+            }
+        }
+    }
+
     fn assign_property_type(
         &mut self,
         key: String,
@@ -8027,8 +8064,7 @@ impl Workspace {
             },
             FileKind::Markdown => match std::fs::read_to_string(state.vault().absolute(path)) {
                 Ok(text) => {
-                    self.words = text.split_whitespace().count();
-                    self.chars = text.chars().count();
+                    self.count_note(&text);
                     // A leaf renders the view it is showing: in an editing
                     // mode the reading model waits until something reads it
                     // -- the switch to reading view, a fold sync, the state
@@ -8240,6 +8276,7 @@ impl Workspace {
             .update(cx, |e, cx| e.set_text("", String::new(), cx));
         self.words = 0;
         self.chars = 0;
+        self.properties = 0;
     }
 
     /// Lets go of the open note: nothing may write the buffer back, and no
@@ -9619,8 +9656,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let text = self.editor.read(cx).text().to_string();
-        self.words = text.split_whitespace().count();
-        self.chars = text.chars().count();
+        self.count_note(&text);
         let model = reading::build_with(path, &text, state, state.build_options());
         self.reading
             .update(cx, |r, cx| r.set_note(Some(path.to_string()), model, cx));
@@ -13099,6 +13135,7 @@ impl Workspace {
         group.detached = self.detached.clone();
         group.words = self.words;
         group.chars = self.chars;
+        group.properties = self.properties;
     }
 
     /// Makes group `ix` the live one. Nothing is reloaded — its views still
@@ -13117,6 +13154,7 @@ impl Workspace {
         self.detached = group.detached.clone();
         self.words = group.words;
         self.chars = group.chars;
+        self.properties = group.properties;
         self.editor = group.editor.clone();
         self.reading = group.reading.clone();
         self.canvas = group.canvas.clone();
@@ -17313,12 +17351,22 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The words, characters and properties of a note's text, as the
+    /// status bar reads them while no editor holds it.
+    fn count_note(&mut self, text: &str) {
+        let counts = scoria_text::count::count_note(text);
+        self.words = counts.words;
+        self.chars = counts.chars;
+        self.properties = property_count(text);
+    }
+
     /// The status bar's items, left to right, for what a leaf holds.
     ///
     /// Obsidian's default status bar is right-aligned only and holds the
-    /// Backlinks item and the Word count item, in that order. Both belong
+    /// Backlinks item, the Properties item and the Word count item, in that
+    /// order ([[Specification#The status bar's counts]]). They belong
     /// to the open Markdown view, so a canvas tab and a base tab show
-    /// neither. An **empty** tab is not a blank status bar, though: with
+    /// none. The Properties item is there only for a note that has some. An **empty** tab is not a blank status bar, though: with
     /// one active Obsidian's reads `0 properties`, `0 words`,
     /// `0 characters` (see [[Specification#The empty tab]]), so the items
     /// stay and read as zero. The caret position is Scoria's own and sits
@@ -17328,8 +17376,8 @@ impl Workspace {
         current: Option<&str>,
         caret: &str,
         backlinks: usize,
-        words: usize,
-        chars: usize,
+        properties: usize,
+        counts: Counts,
     ) -> Vec<String> {
         let Some(path) = current else {
             return EMPTY_TAB_STATUS
@@ -17340,9 +17388,20 @@ impl Workspace {
         if matches!(FileKind::from_path(path), FileKind::Canvas | FileKind::Base) {
             return Vec::new();
         }
+        let properties = match properties {
+            0 => String::new(),
+            1 => "1 property  ·  ".to_string(),
+            n => format!("{} properties  ·  ", grouped(n)),
+        };
+        let Counts { words, chars } = counts;
         vec![format!(
-            "{caret}{backlinks} backlink{}  ·  {words} words, {chars} characters",
-            plural(backlinks)
+            "{caret}{} backlink{}  ·  {properties}{} word{}, {} character{}",
+            grouped(backlinks),
+            plural(backlinks),
+            grouped(words),
+            plural(words),
+            grouped(chars),
+            plural(chars),
         )]
     }
 
@@ -17360,13 +17419,13 @@ impl Workspace {
                     .state
                     .as_ref()
                     .and_then(|s| s.texts().get(&path).cloned());
-                let (words, chars) = text
-                    .map(|t| (t.split_whitespace().count(), t.chars().count()))
-                    .unwrap_or((0, 0));
-                return Self::status_items(Some(&path), "", backlinks, words, chars);
+                let (properties, counts) = text
+                    .map(|t| (property_count(&t), scoria_text::count::count_note(&t)))
+                    .unwrap_or_default();
+                return Self::status_items(Some(&path), "", backlinks, properties, counts);
             }
         }
-        let (caret, words, chars) = if self.mode.is_editing() {
+        let (caret, properties, counts) = if self.mode.is_editing() {
             let editor = self.editor.read(cx);
             let cursor = editor.cursor();
             let cursors = match editor.cursor_count() {
@@ -17389,13 +17448,34 @@ impl Workspace {
                     cursor.line + 1,
                     cursor.col + 1
                 ),
-                editor.stats.words,
-                editor.stats.chars,
+                editor.stats.properties,
+                // A selection is counted in the note's place, the primary
+                // one when there are several.
+                match editor.selected_text() {
+                    "" => Counts {
+                        words: editor.stats.words,
+                        chars: editor.stats.chars,
+                    },
+                    selected => scoria_text::count::count(selected),
+                },
             )
         } else {
-            (String::new(), self.words, self.chars)
+            (
+                String::new(),
+                self.properties,
+                Counts {
+                    words: self.words,
+                    chars: self.chars,
+                },
+            )
         };
-        Self::status_items(self.current.as_deref(), &caret, backlinks, words, chars)
+        Self::status_items(
+            self.current.as_deref(),
+            &caret,
+            backlinks,
+            properties,
+            counts,
+        )
     }
 
     /// The same items as one string, for the socket's state dump: the
@@ -23097,15 +23177,46 @@ mod tests {
     #[test]
     fn an_empty_tabs_status_bar_reads_zero_rather_than_nothing() {
         assert_eq!(
-            Workspace::status_items(None, "", 0, 0, 0),
+            Workspace::status_items(None, "", 0, 0, Counts::default()),
             ["0 properties", "0 words", "0 characters"]
         );
-        assert!(Workspace::status_items(Some("Board.canvas"), "", 0, 0, 0).is_empty());
-        assert!(Workspace::status_items(Some("Table.base"), "", 0, 0, 0).is_empty());
+        let none = Counts::default();
+        assert!(Workspace::status_items(Some("Board.canvas"), "", 0, 0, none).is_empty());
+        assert!(Workspace::status_items(Some("Table.base"), "", 0, 0, none).is_empty());
+        let counts = Counts {
+            words: 12,
+            chars: 60,
+        };
         assert_eq!(
-            Workspace::status_items(Some("Note.md"), "Ln 1, Col 1  ·  ", 1, 12, 60),
+            Workspace::status_items(Some("Note.md"), "Ln 1, Col 1  ·  ", 1, 0, counts),
             ["Ln 1, Col 1  ·  1 backlink  ·  12 words, 60 characters"]
         );
+    }
+
+    /// Obsidian's bar names the properties of a note that has some, says
+    /// "1 word" and "1 character", and groups a long count in threes
+    /// (`431 words`, `3,241 characters` on the gate's `Data Architecture`).
+    #[test]
+    fn the_status_bar_names_properties_and_writes_counts_as_obsidian_does() {
+        let item = |properties, words, chars| {
+            Workspace::status_items(Some("Note.md"), "", 14, properties, Counts { words, chars })
+                .remove(0)
+        };
+        assert_eq!(
+            item(2, 431, 3241),
+            "14 backlinks  ·  2 properties  ·  431 words, 3,241 characters"
+        );
+        assert_eq!(
+            item(1, 1, 1),
+            "14 backlinks  ·  1 property  ·  1 word, 1 character"
+        );
+        assert_eq!(item(0, 0, 0), "14 backlinks  ·  0 words, 0 characters");
+        assert_eq!(
+            property_count("---\na:\n  b: 1\n  c: 2\nd: [1, 2]\n---\nbody\n"),
+            2
+        );
+        assert_eq!(property_count("---\n---\nbody\n"), 0);
+        assert_eq!(property_count("body\n"), 0);
     }
 
     /// The empty tab's header carries the two navigation buttons and no
@@ -23151,8 +23262,8 @@ mod tests {
                 MainView::Empty
             );
             assert_eq!(
-                Workspace::status_items(closed.path.as_deref(), "", 0, 0, 0),
-                Workspace::status_items(fresh.path.as_deref(), "", 0, 0, 0)
+                Workspace::status_items(closed.path.as_deref(), "", 0, 0, Counts::default()),
+                Workspace::status_items(fresh.path.as_deref(), "", 0, 0, Counts::default())
             );
             assert!(!header_shows_mode_switch(&closed.path, closed.mode));
         }

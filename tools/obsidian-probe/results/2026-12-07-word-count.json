@@ -1,0 +1,7690 @@
+{
+ "run": {
+  "startedAt": "2026-12-07T23:30:36.658Z",
+  "steps": {
+   "s00": {
+    "version": "1.15.1",
+    "plugins": [
+     "backlink",
+     "bases",
+     "bookmarks",
+     "canvas",
+     "command-palette",
+     "daily-notes",
+     "editor-status",
+     "file-explorer",
+     "file-recovery",
+     "global-search",
+     "graph",
+     "note-composer",
+     "outgoing-link",
+     "outline",
+     "page-preview",
+     "properties",
+     "switcher",
+     "sync",
+     "tag-pane",
+     "templates",
+     "word-count"
+    ],
+    "emptyTab": [
+     {
+      "cls": "status-bar-item plugin-backlink mod-clickable",
+      "text": "",
+      "shown": false
+     },
+     {
+      "cls": "status-bar-item plugin-properties mod-clickable",
+      "text": "",
+      "shown": false
+     },
+     {
+      "cls": "status-bar-item plugin-editor-status mod-clickable",
+      "text": "",
+      "shown": false
+     },
+     {
+      "cls": "status-bar-item plugin-word-count",
+      "text": "",
+      "shown": false
+     },
+     {
+      "cls": "status-bar-item plugin-sync",
+      "text": "",
+      "shown": true
+     }
+    ]
+   },
+   "s01": {
+    "c01 two letters": {
+     "text": "ab",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word2 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word2 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c02 a space": {
+     "text": "a b",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words3 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words3 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c03 two spaces": {
+     "text": "a  b",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words4 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words4 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c04 a tab": {
+     "text": "a\tb",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words3 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words3 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c05 a newline": {
+     "text": "a\nb",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words3 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words3 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c06 a blank line": {
+     "text": "a\n\nb",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words4 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words4 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c07 final newline": {
+     "text": "ab\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word3 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word3 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c08 two final newlines": {
+     "text": "ab\n\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word4 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word4 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c09 leading and trailing space": {
+     "text": " ab ",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word4 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word4 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c10 crlf": {
+     "text": "a\r\nb\r\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words6 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words6 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c11 an astral emoji": {
+     "text": "😀",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 0 words2 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "0 words2 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c12 a skin tone emoji": {
+     "text": "👍🏽",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 0 words4 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "0 words4 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c13 e acute composed": {
+     "text": "é",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word1 character",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word1 character",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c14 e acute decomposed": {
+     "text": "é",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word2 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word2 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c15 a nbsp": {
+     "text": "a b",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words3 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words3 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c16 empty": {
+     "text": "",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 0 words0 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "0 words0 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "c17 only a newline": {
+     "text": "\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 0 words1 character",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "0 words1 character",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w01 three words": {
+     "text": "one two three",
+     "line": "backlink mod-clickable: 2 backlinks | word-count: 3 words13 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "2 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words13 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w02 punctuation": {
+     "text": "one, two. three! (four) \"five\" [six]",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words36 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words36 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w03 hyphen": {
+     "text": "well-known up-to-date - -- --- -a a-",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 7 words36 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "7 words36 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w04 apostrophes": {
+     "text": "don't it's 'quoted' rock 'n' roll",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words33 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words33 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w05 curly apostrophe": {
+     "text": "don’t it’s ‘quoted’",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words19 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words19 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w06 underscore": {
+     "text": "snake_case _lead trail_ a_b_c __",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 7 words32 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "7 words32 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w07 digits": {
+     "text": "1 22 333 007",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 4 words12 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "4 words12 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w08 decimals": {
+     "text": "3.5 1,000 1.000,5 1,2,3 1. .5 5. 1..2 1,,2",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 11 words42 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "11 words42 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w09 digits and letters": {
+     "text": "3rd v2 foo123bar 12abc a1b2 1a 2026-12-07 15:30",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 9 words47 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "9 words47 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w10 signs and units": {
+     "text": "-5 +5 $5.00 50% 5kg 5km/h #5 5x5 1e10 0x1F",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 11 words42 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "11 words42 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w11 symbols alone": {
+     "text": "| = ~ * # $ % & + / \\ < > ^ @ ! ?",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 0 words33 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "0 words33 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w12 a path": {
+     "text": "/home/user/big_data/file.txt",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words28 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words28 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w13 a url": {
+     "text": "https://example.com/a-b?x=1&y=two#frag",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 9 words38 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "9 words38 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w14 an email": {
+     "text": "someone@example.com",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words19 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words19 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w15 dots and slashes": {
+     "text": "e.g. i.e. a.b a/b and/or C++ C# .NET node.js",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 15 words44 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "15 words44 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w16 dashes": {
+     "text": "a—b a–b a — b wait… what",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 8 words24 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "8 words24 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w17 accents": {
+     "text": "café naïve Ünïcödé å ñ ß æ œ ø",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 9 words30 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "9 words30 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w18 decomposed accent": {
+     "text": "café naïve",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words12 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words12 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w19 caps and case": {
+     "text": "ONE Two tHREE",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words13 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words13 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "w20 single letters": {
+     "text": "a b c I",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 4 words7 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "4 words7 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x01 japanese": {
+     "text": "日本語のテキスト",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 8 words8 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "8 words8 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x02 chinese": {
+     "text": "中文字符",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 4 words4 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "4 words4 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x03 cjk with a space": {
+     "text": "日本語のテキスト 中文字符",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 12 words13 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "12 words13 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x04 korean": {
+     "text": "한국어 텍스트",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words7 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words7 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x05 latin in cjk": {
+     "text": "abc日本def 日本abc",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 7 words14 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "7 words14 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x06 cyrillic": {
+     "text": "привет мир",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words10 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words10 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x07 greek": {
+     "text": "γεια σου",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words8 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words8 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x08 arabic": {
+     "text": "مرحبا بك",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words8 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words8 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x09 hebrew": {
+     "text": "שלום עולם",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words9 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words9 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x10 thai": {
+     "text": "สวัสดี ครับ",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 4 words11 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "4 words11 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x11 devanagari": {
+     "text": "नमस्ते दुनिया",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 5 words13 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "5 words13 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x12 emoji among words": {
+     "text": "😀 hello 👍 world😀",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words19 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words19 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x13 cjk punctuation": {
+     "text": "日本、語。「引用」",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 5 words9 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "5 words9 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x14 fullwidth": {
+     "text": "ＡＢＣ １２３",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word7 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word7 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x15 katakana halfwidth": {
+     "text": "ﾃｷｽﾄ テキスト ー",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words11 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words11 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "x16 vietnamese": {
+     "text": "Tiếng Việt",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words10 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "2 words10 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m01 heading": {
+     "text": "# Heading one\n\n## Second heading\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 4 words33 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "4 words33 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m02 emphasis": {
+     "text": "*one* **two** ~~three~~ ==four== _five_",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 5 words39 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "5 words39 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m03 a wikilink": {
+     "text": "A [[Target Note|shown text]] here",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words33 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words33 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m04 a bare wikilink": {
+     "text": "[[Target Note]] and [[Target Note#Heading one]]",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 7 words47 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "7 words47 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m05 a markdown link": {
+     "text": "a [web link](https://example.com/a-b) here",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 8 words42 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "8 words42 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m06 an embed": {
+     "text": "![[image.png]] ![alt text](pic.png)",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words35 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words35 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m07 inline code": {
+     "text": "with `inline code` here",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 4 words23 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "4 words23 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m08 a code block": {
+     "text": "```rust\nfn main() { println!(\"hi\"); }\n```\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 5 words42 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "5 words42 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m09 a table": {
+     "text": "| Col A | Col B |\n| --- | --- |\n| one two | three |\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 9 words52 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "9 words52 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m10 a list": {
+     "text": "- one\n- [ ] two\n- [x] three\n1. four\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 9 words36 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "9 words36 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m11 a quote and callout": {
+     "text": "> quoted words\n\n> [!note] Title here\n> body text\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 7 words49 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "7 words49 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m12 a comment": {
+     "text": "seen %%hidden words%% seen\n\n%%\nblock hidden\n%%\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words47 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words47 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m13 html": {
+     "text": "<b>bold</b> <!-- gone away --> <span class=\"x\">in span</span>",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 13 words61 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "13 words61 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m14 a tag": {
+     "text": "text #tag/nested more",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 4 words21 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "4 words21 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m15 math": {
+     "text": "inline $x + y$ and\n\n$$\na = b\n$$\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words32 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words32 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m16 a footnote": {
+     "text": "text[^1] more\n\n[^1]: the note\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 6 words30 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "6 words30 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m17 a rule": {
+     "text": "above\n\n---\n\nbelow\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words18 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words18 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "m18 a block id": {
+     "text": "a paragraph ^block-id\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words22 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words22 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p01 front matter and body": {
+     "text": "---\ntitle: Some title here\ntags:\n  - one\n  - two\n---\nbody words here\n",
+     "line": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 2 properties | word-count: 3 words16 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "2 properties",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words16 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p02 front matter only": {
+     "text": "---\ntitle: Some title here\n---\n",
+     "line": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 1 property | word-count: 0 words0 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "1 property",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "0 words0 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p03 front matter no final newline": {
+     "text": "---\ntitle: Some title here\n---",
+     "line": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 1 property | word-count: 0 words0 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "1 property",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "0 words0 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p04 one property": {
+     "text": "---\ntitle: T\n---\nbody\n",
+     "line": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 1 property | word-count: 1 word5 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "1 property",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word5 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p05 empty front matter": {
+     "text": "---\n---\nbody\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word5 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word5 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p06 blank line after": {
+     "text": "---\na: 1\nb: 2\nc: 3\n---\n\nbody\n",
+     "line": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 3 properties | word-count: 1 word6 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "3 properties",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word6 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p07 not front matter": {
+     "text": "text\n---\ntitle: x\n---\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 5 words22 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "5 words22 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p08 unclosed front matter": {
+     "text": "---\ntitle: x\nbody words\n",
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 5 words24 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "5 words24 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    },
+    "p09 a nested property": {
+     "text": "---\na:\n  b: 1\n  c: 2\nd: [1, 2]\n---\nbody\n",
+     "line": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 2 properties | word-count: 1 word5 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "0 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "2 properties",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "1 word5 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    }
+   },
+   "s02": {
+    "w01 three words": {
+     "live": "backlink mod-clickable: 2 backlinks | word-count: 3 words13 characters",
+     "reading": "backlink mod-clickable: 2 backlinks | word-count: 3 words13 characters"
+    },
+    "m03 a wikilink": {
+     "live": "backlink mod-clickable: 0 backlinks | word-count: 6 words33 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | word-count: 6 words33 characters"
+    },
+    "m05 a markdown link": {
+     "live": "backlink mod-clickable: 0 backlinks | word-count: 8 words42 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | word-count: 8 words42 characters"
+    },
+    "m08 a code block": {
+     "live": "backlink mod-clickable: 0 backlinks | word-count: 5 words42 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | word-count: 5 words42 characters"
+    },
+    "m09 a table": {
+     "live": "backlink mod-clickable: 0 backlinks | word-count: 9 words60 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | word-count: 9 words60 characters"
+    },
+    "m12 a comment": {
+     "live": "backlink mod-clickable: 0 backlinks | word-count: 6 words47 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | word-count: 6 words47 characters"
+    },
+    "m13 html": {
+     "live": "backlink mod-clickable: 0 backlinks | word-count: 13 words61 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | word-count: 13 words61 characters"
+    },
+    "p01 front matter and body": {
+     "live": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 2 properties | word-count: 3 words16 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 2 properties | word-count: 3 words16 characters"
+    },
+    "p02 front matter only": {
+     "live": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 1 property | word-count: 0 words0 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | properties mod-clickable: 1 property | word-count: 0 words0 characters"
+    },
+    "x03 cjk with a space": {
+     "live": "backlink mod-clickable: 0 backlinks | word-count: 12 words13 characters",
+     "reading": "backlink mod-clickable: 0 backlinks | word-count: 12 words13 characters"
+    },
+    "Linker (links twice to w01)": "backlink mod-clickable: 0 backlinks | word-count: 10 words59 characters",
+    "w01 once linked to": {
+     "line": "backlink mod-clickable: 2 backlinks | word-count: 3 words13 characters",
+     "items": [
+      {
+       "cls": "plugin-backlink mod-clickable",
+       "text": "2 backlinks",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-properties mod-clickable",
+       "text": "0 properties",
+       "shown": false,
+       "aria": null
+      },
+      {
+       "cls": "plugin-editor-status mod-clickable",
+       "text": "",
+       "shown": true,
+       "aria": "Source mode"
+      },
+      {
+       "cls": "plugin-word-count",
+       "text": "3 words13 characters",
+       "shown": true,
+       "aria": null
+      },
+      {
+       "cls": "plugin-sync",
+       "text": "",
+       "shown": true,
+       "aria": "Uninitialized"
+      }
+     ]
+    }
+   },
+   "s03": {
+    "none": "backlink mod-clickable: 0 backlinks | word-count: 26 words133 characters",
+    "one word \"First\"": {
+     "selected": [
+      "First"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word5 characters"
+    },
+    "two words \"First line\"": {
+     "selected": [
+      "First line"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words10 characters"
+    },
+    "half a word \"Fir\"": {
+     "selected": [
+      "Fir"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word3 characters"
+    },
+    "the first line with its newline": {
+     "selected": [
+      "First line has five words.\n"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 5 words27 characters"
+    },
+    "a line and a half": {
+     "selected": [
+      "First line has five words.\nSecond line, "
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 7 words40 characters"
+    },
+    "the link \"[[a link|shown]]\"": {
+     "selected": [
+      "[[a link|shown]]"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words16 characters"
+    },
+    "the table": {
+     "selected": [
+      "| a | b |\n| --- | --- |\n| c d | e |\n"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 7 words36 characters"
+    },
+    "the cjk \"日本語\"": {
+     "selected": [
+      "日本語"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 3 words3 characters"
+    },
+    "backwards \"First line\"": {
+     "selected": [
+      "First line"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 2 words10 characters"
+    },
+    "two ranges \"First\" and \"Second\"": {
+     "selected": [
+      "First",
+      "Second"
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 1 word5 characters"
+    },
+    "collapsed again": {
+     "selected": [
+      ""
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 26 words133 characters"
+    },
+    "only a space": {
+     "selected": [
+      " "
+     ],
+     "line": "backlink mod-clickable: 0 backlinks | word-count: 0 words1 character"
+    },
+    "readingNone": "backlink mod-clickable: 0 backlinks | word-count: 0 words1 character",
+    "readingFirstParagraph": "backlink mod-clickable: 0 backlinks | word-count: 0 words1 character"
+   },
+   "s04": {
+    "before": "backlink mod-clickable: 0 backlinks | word-count: 0 words0 characters",
+    "after +100 ms": "backlink mod-clickable: 0 backlinks | word-count: 0 words0 characters",
+    "after +300 ms": "backlink mod-clickable: 0 backlinks | word-count: 3 words17 characters",
+    "after +1100 ms": "backlink mod-clickable: 0 backlinks | word-count: 3 words17 characters",
+    "emptiedAgain": "backlink mod-clickable: 0 backlinks | word-count: 0 words0 characters"
+   },
+   "s05": {
+    "class": {
+     "U+0027": {
+      "text": "a'b",
+      "counts": "1 word3 characters"
+     },
+     "U+2019": {
+      "text": "a’b",
+      "counts": "1 word3 characters"
+     },
+     "U+02BC": {
+      "text": "aʼb",
+      "counts": "1 word3 characters"
+     },
+     "U+0060": {
+      "text": "a`b",
+      "counts": "2 words3 characters"
+     },
+     "U+005F": {
+      "text": "a_b",
+      "counts": "2 words3 characters"
+     },
+     "U+002D": {
+      "text": "a-b",
+      "counts": "1 word3 characters"
+     },
+     "U+2010": {
+      "text": "a‐b",
+      "counts": "2 words3 characters"
+     },
+     "U+2011": {
+      "text": "a‑b",
+      "counts": "2 words3 characters"
+     },
+     "U+2013": {
+      "text": "a–b",
+      "counts": "2 words3 characters"
+     },
+     "U+002E": {
+      "text": "a.b",
+      "counts": "2 words3 characters"
+     },
+     "U+002C": {
+      "text": "a,b",
+      "counts": "2 words3 characters"
+     },
+     "U+003A": {
+      "text": "a:b",
+      "counts": "2 words3 characters"
+     },
+     "U+0035": {
+      "text": "a5b",
+      "counts": "1 word3 characters"
+     },
+     "U+0663": {
+      "text": "a٣b",
+      "counts": "2 words3 characters"
+     },
+     "U+2163": {
+      "text": "aⅣb",
+      "counts": "2 words3 characters"
+     },
+     "U+00B2": {
+      "text": "a²b",
+      "counts": "2 words3 characters"
+     },
+     "U+00BD": {
+      "text": "a½b",
+      "counts": "2 words3 characters"
+     },
+     "U+00AA": {
+      "text": "aªb",
+      "counts": "1 word3 characters"
+     },
+     "U+00B5": {
+      "text": "aµb",
+      "counts": "1 word3 characters"
+     },
+     "U+00BA": {
+      "text": "aºb",
+      "counts": "1 word3 characters"
+     },
+     "U+02B0": {
+      "text": "aʰb",
+      "counts": "1 word3 characters"
+     },
+     "U+02C8": {
+      "text": "aˈb",
+      "counts": "1 word3 characters"
+     },
+     "U+0301": {
+      "text": "áb",
+      "counts": "2 words3 characters"
+     },
+     "U+3400": {
+      "text": "a㐀b",
+      "counts": "1 word3 characters"
+     },
+     "U+4DBF": {
+      "text": "a䶿b",
+      "counts": "2 words3 characters"
+     },
+     "U+4E00": {
+      "text": "a一b",
+      "counts": "3 words3 characters"
+     },
+     "U+9FA5": {
+      "text": "a龥b",
+      "counts": "3 words3 characters"
+     },
+     "U+9FA6": {
+      "text": "a龦b",
+      "counts": "3 words3 characters"
+     },
+     "U+9FFF": {
+      "text": "a鿿b",
+      "counts": "2 words3 characters"
+     },
+     "U+F900": {
+      "text": "a豈b",
+      "counts": "1 word3 characters"
+     },
+     "U+20000": {
+      "text": "a𠀀b",
+      "counts": "2 words4 characters"
+     },
+     "U+3105": {
+      "text": "aㄅb",
+      "counts": "1 word3 characters"
+     },
+     "U+1100": {
+      "text": "aᄀb",
+      "counts": "1 word3 characters"
+     },
+     "U+3131": {
+      "text": "aㄱb",
+      "counts": "1 word3 characters"
+     },
+     "U+D55C": {
+      "text": "a한b",
+      "counts": "1 word3 characters"
+     },
+     "U+3005": {
+      "text": "a々b",
+      "counts": "1 word3 characters"
+     },
+     "U+3006": {
+      "text": "a〆b",
+      "counts": "1 word3 characters"
+     },
+     "U+3007": {
+      "text": "a〇b",
+      "counts": "2 words3 characters"
+     },
+     "U+309D": {
+      "text": "aゝb",
+      "counts": "3 words3 characters"
+     },
+     "U+30FB": {
+      "text": "a・b",
+      "counts": "2 words3 characters"
+     },
+     "U+309B": {
+      "text": "a゛b",
+      "counts": "2 words3 characters"
+     },
+     "U+30FC": {
+      "text": "aーb",
+      "counts": "3 words3 characters"
+     },
+     "U+30FD": {
+      "text": "aヽb",
+      "counts": "3 words3 characters"
+     },
+     "U+3040": {
+      "text": "a぀b",
+      "counts": "2 words3 characters"
+     },
+     "U+3041": {
+      "text": "aぁb",
+      "counts": "3 words3 characters"
+     },
+     "U+3097": {
+      "text": "a゗b",
+      "counts": "2 words3 characters"
+     },
+     "U+309F": {
+      "text": "aゟb",
+      "counts": "3 words3 characters"
+     },
+     "U+30A0": {
+      "text": "a゠b",
+      "counts": "2 words3 characters"
+     },
+     "U+30FF": {
+      "text": "aヿb",
+      "counts": "3 words3 characters"
+     },
+     "U+31F0": {
+      "text": "aㇰb",
+      "counts": "1 word3 characters"
+     },
+     "U+32D0": {
+      "text": "a㋐b",
+      "counts": "2 words3 characters"
+     },
+     "U+FF71": {
+      "text": "aｱb",
+      "counts": "1 word3 characters"
+     },
+     "U+FF9F": {
+      "text": "aﾟb",
+      "counts": "1 word3 characters"
+     },
+     "U+FF70": {
+      "text": "aｰb",
+      "counts": "1 word3 characters"
+     },
+     "U+FF11": {
+      "text": "a１b",
+      "counts": "2 words3 characters"
+     },
+     "U+FF21": {
+      "text": "aＡb",
+      "counts": "1 word3 characters"
+     },
+     "U+1D400": {
+      "text": "a𝐀b",
+      "counts": "2 words4 characters"
+     },
+     "U+01C5": {
+      "text": "aǅb",
+      "counts": "1 word3 characters"
+     },
+     "U+00AD": {
+      "text": "a­b",
+      "counts": "2 words3 characters"
+     },
+     "U+200B": {
+      "text": "a​b",
+      "counts": "2 words3 characters"
+     },
+     "U+200D": {
+      "text": "a‍b",
+      "counts": "2 words3 characters"
+     },
+     "U+FB01": {
+      "text": "aﬁb",
+      "counts": "1 word3 characters"
+     },
+     "U+2116": {
+      "text": "a№b",
+      "counts": "2 words3 characters"
+     },
+     "U+00A9": {
+      "text": "a©b",
+      "counts": "2 words3 characters"
+     },
+     "U+20AC": {
+      "text": "a€b",
+      "counts": "2 words3 characters"
+     },
+     "U+00B0": {
+      "text": "a°b",
+      "counts": "2 words3 characters"
+     },
+     "U+0E31": {
+      "text": "aัb",
+      "counts": "2 words3 characters"
+     },
+     "U+093E": {
+      "text": "aाb",
+      "counts": "2 words3 characters"
+     },
+     "U+0640": {
+      "text": "aـb",
+      "counts": "1 word3 characters"
+     },
+     "U+05F3": {
+      "text": "a׳b",
+      "counts": "2 words3 characters"
+     },
+     "U+05B4": {
+      "text": "aִb",
+      "counts": "2 words3 characters"
+     },
+     "U+00DF": {
+      "text": "aßb",
+      "counts": "1 word3 characters"
+     },
+     "U+0131": {
+      "text": "aıb",
+      "counts": "1 word3 characters"
+     },
+     "U+00D7": {
+      "text": "a×b",
+      "counts": "2 words3 characters"
+     },
+     "U+00F7": {
+      "text": "a÷b",
+      "counts": "2 words3 characters"
+     },
+     "U+3000": {
+      "text": "a　b",
+      "counts": "2 words3 characters"
+     },
+     "U+2028": {
+      "text": "a b",
+      "counts": "2 words3 characters"
+     },
+     "U+0085": {
+      "text": "ab",
+      "counts": "2 words3 characters"
+     },
+     "U+FEFF": {
+      "text": "a﻿b",
+      "counts": "2 words3 characters"
+     },
+     "U+1E9E": {
+      "text": "aẞb",
+      "counts": "1 word3 characters"
+     },
+     "U+0E01": {
+      "text": "aกb",
+      "counts": "1 word3 characters"
+     },
+     "U+0915": {
+      "text": "aकb",
+      "counts": "1 word3 characters"
+     },
+     "U+10D0": {
+      "text": "aაb",
+      "counts": "1 word3 characters"
+     },
+     "U+0561": {
+      "text": "aաb",
+      "counts": "1 word3 characters"
+     },
+     "U+1780": {
+      "text": "aកb",
+      "counts": "1 word3 characters"
+     },
+     "U+1000": {
+      "text": "aကb",
+      "counts": "1 word3 characters"
+     },
+     "U+0F40": {
+      "text": "aཀb",
+      "counts": "3 words3 characters"
+     },
+     "U+12A0": {
+      "text": "aአb",
+      "counts": "1 word3 characters"
+     }
+    },
+    "join": {
+     "v1.2": {
+      "hex": "U+0076 U+0031 U+002E U+0032",
+      "counts": "1 word4 characters"
+     },
+     "a.5": {
+      "hex": "U+0061 U+002E U+0035",
+      "counts": "2 words3 characters"
+     },
+     "a,5": {
+      "hex": "U+0061 U+002C U+0035",
+      "counts": "2 words3 characters"
+     },
+     "1.a": {
+      "hex": "U+0031 U+002E U+0061",
+      "counts": "2 words3 characters"
+     },
+     "1,a": {
+      "hex": "U+0031 U+002C U+0061",
+      "counts": "2 words3 characters"
+     },
+     "1.2.3": {
+      "hex": "U+0031 U+002E U+0032 U+002E U+0033",
+      "counts": "1 word5 characters"
+     },
+     "1.2,3": {
+      "hex": "U+0031 U+002E U+0032 U+002C U+0033",
+      "counts": "1 word5 characters"
+     },
+     "-.5": {
+      "hex": "U+002D U+002E U+0035",
+      "counts": "2 words3 characters"
+     },
+     "a-.5": {
+      "hex": "U+0061 U+002D U+002E U+0035",
+      "counts": "2 words4 characters"
+     },
+     "1.5-2.5": {
+      "hex": "U+0031 U+002E U+0035 U+002D U+0032 U+002E U+0035",
+      "counts": "1 word7 characters"
+     },
+     "'": {
+      "hex": "U+0027",
+      "counts": "1 word1 character"
+     },
+     "’": {
+      "hex": "U+2019",
+      "counts": "1 word1 character"
+     },
+     "''": {
+      "hex": "U+0027 U+0027",
+      "counts": "1 word2 characters"
+     },
+     "'a'": {
+      "hex": "U+0027 U+0061 U+0027",
+      "counts": "1 word3 characters"
+     },
+     "a''b": {
+      "hex": "U+0061 U+0027 U+0027 U+0062",
+      "counts": "1 word4 characters"
+     },
+     "5'": {
+      "hex": "U+0035 U+0027",
+      "counts": "1 word2 characters"
+     },
+     "'5": {
+      "hex": "U+0027 U+0035",
+      "counts": "1 word2 characters"
+     },
+     "a'5": {
+      "hex": "U+0061 U+0027 U+0035",
+      "counts": "1 word3 characters"
+     },
+     "5'a": {
+      "hex": "U+0035 U+0027 U+0061",
+      "counts": "1 word3 characters"
+     },
+     "٣.٣": {
+      "hex": "U+0663 U+002E U+0663",
+      "counts": "0 words3 characters"
+     },
+     "1.٣": {
+      "hex": "U+0031 U+002E U+0663",
+      "counts": "1 word3 characters"
+     },
+     "a.b.5": {
+      "hex": "U+0061 U+002E U+0062 U+002E U+0035",
+      "counts": "3 words5 characters"
+     },
+     "1.5a": {
+      "hex": "U+0031 U+002E U+0035 U+0061",
+      "counts": "1 word4 characters"
+     },
+     "1.5.a": {
+      "hex": "U+0031 U+002E U+0035 U+002E U+0061",
+      "counts": "2 words5 characters"
+     },
+     "a-": {
+      "hex": "U+0061 U+002D",
+      "counts": "1 word2 characters"
+     },
+     "-": {
+      "hex": "U+002D",
+      "counts": "1 word1 character"
+     },
+     "--a--": {
+      "hex": "U+002D U+002D U+0061 U+002D U+002D",
+      "counts": "1 word5 characters"
+     },
+     "'-'": {
+      "hex": "U+0027 U+002D U+0027",
+      "counts": "1 word3 characters"
+     },
+     "1,": {
+      "hex": "U+0031 U+002C",
+      "counts": "1 word2 characters"
+     },
+     ",1": {
+      "hex": "U+002C U+0031",
+      "counts": "1 word2 characters"
+     },
+     "1,000,000.50": {
+      "hex": "U+0031 U+002C U+0030 U+0030 U+0030 U+002C U+0030 U+0030 U+0030 U+002E U+0035 U+0030",
+      "counts": "1 word12 characters"
+     },
+     "1.2.": {
+      "hex": "U+0031 U+002E U+0032 U+002E",
+      "counts": "1 word4 characters"
+     },
+     "x²": {
+      "hex": "U+0078 U+00B2",
+      "counts": "1 word2 characters"
+     },
+     "áb ć": {
+      "hex": "U+0061 U+0301 U+0062 U+0020 U+0063 U+0301",
+      "counts": "3 words6 characters"
+     },
+     "日.5": {
+      "hex": "U+65E5 U+002E U+0035",
+      "counts": "2 words3 characters"
+     },
+     "5.日": {
+      "hex": "U+0035 U+002E U+65E5",
+      "counts": "2 words3 characters"
+     },
+     "日'本": {
+      "hex": "U+65E5 U+0027 U+672C",
+      "counts": "3 words3 characters"
+     },
+     "日-本": {
+      "hex": "U+65E5 U+002D U+672C",
+      "counts": "3 words3 characters"
+     },
+     "-日-": {
+      "hex": "U+002D U+65E5 U+002D",
+      "counts": "3 words3 characters"
+     },
+     "한日한": {
+      "hex": "U+D55C U+65E5 U+D55C",
+      "counts": "3 words3 characters"
+     }
+    }
+   },
+   "s06": {
+    "blocks": {
+     "U+0000": "as the model",
+     "U+0100": "as the model",
+     "U+0200": "as the model",
+     "U+0300": "as the model",
+     "U+0400": "as the model",
+     "U+0500": {
+      "got": {
+       "single": 156,
+       "paired": 156
+      },
+      "model": {
+       "single": 159,
+       "paired": 159
+      }
+     },
+     "U+0600": "as the model",
+     "U+0700": "as the model",
+     "U+0800": {
+      "got": {
+       "single": 71,
+       "paired": 71
+      },
+      "model": {
+       "single": 134,
+       "paired": 134
+      }
+     },
+     "U+0900": {
+      "got": {
+       "single": 135,
+       "paired": 135
+      },
+      "model": {
+       "single": 136,
+       "paired": 136
+      }
+     },
+     "U+0A00": "as the model",
+     "U+0B00": {
+      "got": {
+       "single": 181,
+       "paired": 181
+      },
+      "model": {
+       "single": 90,
+       "paired": 90
+      }
+     },
+     "U+0C00": {
+      "got": {
+       "single": 111,
+       "paired": 111
+      },
+      "model": {
+       "single": 116,
+       "paired": 116
+      }
+     },
+     "U+0D00": {
+      "got": {
+       "single": 122,
+       "paired": 122
+      },
+      "model": {
+       "single": 126,
+       "paired": 126
+      }
+     },
+     "U+0E00": {
+      "got": {
+       "single": 99,
+       "paired": 99
+      },
+      "model": {
+       "single": 113,
+       "paired": 113
+      }
+     },
+     "U+0F00": {
+      "got": {
+       "single": 50,
+       "paired": 100
+      },
+      "model": {
+       "single": 50,
+       "paired": 50
+      }
+     },
+     "U+1000": "as the model",
+     "U+1100": "as the model",
+     "U+1200": "as the model",
+     "U+1300": "as the model",
+     "U+1400": "as the model",
+     "U+1500": "as the model",
+     "U+1600": "as the model",
+     "U+1700": {
+      "got": {
+       "single": 123,
+       "paired": 123
+      },
+      "model": {
+       "single": 125,
+       "paired": 125
+      }
+     },
+     "U+1800": {
+      "got": {
+       "single": 200,
+       "paired": 200
+      },
+      "model": {
+       "single": 199,
+       "paired": 199
+      }
+     },
+     "U+1900": "as the model",
+     "U+1A00": "as the model",
+     "U+1B00": {
+      "got": {
+       "single": 130,
+       "paired": 130
+      },
+      "model": {
+       "single": 131,
+       "paired": 131
+      }
+     },
+     "U+1C00": {
+      "got": {
+       "single": 85,
+       "paired": 85
+      },
+      "model": {
+       "single": 145,
+       "paired": 145
+      }
+     },
+     "U+1D00": "as the model",
+     "U+1E00": "as the model",
+     "U+1F00": "as the model",
+     "U+2000": "as the model",
+     "U+2100": "as the model",
+     "U+2200": "as the model",
+     "U+2300": "as the model",
+     "U+2400": "as the model",
+     "U+2500": "as the model",
+     "U+2600": "as the model",
+     "U+2700": "as the model",
+     "U+2800": "as the model",
+     "U+2900": "as the model",
+     "U+2A00": "as the model",
+     "U+2B00": "as the model",
+     "U+2C00": {
+      "got": {
+       "single": 233,
+       "paired": 233
+      },
+      "model": {
+       "single": 235,
+       "paired": 235
+      }
+     },
+     "U+2D00": "as the model",
+     "U+2E00": "as the model",
+     "U+2F00": "as the model",
+     "U+3000": "as the model",
+     "U+3100": {
+      "got": {
+       "single": 178,
+       "paired": 178
+      },
+      "model": {
+       "single": 185,
+       "paired": 185
+      }
+     },
+     "U+3200": "as the model",
+     "U+3300": "as the model",
+     "U+3400": "as the model",
+     "U+3500": "as the model",
+     "U+3600": "as the model",
+     "U+3700": "as the model",
+     "U+3800": "as the model",
+     "U+3900": "as the model",
+     "U+3A00": "as the model",
+     "U+3B00": "as the model",
+     "U+3C00": "as the model",
+     "U+3D00": "as the model",
+     "U+3E00": "as the model",
+     "U+3F00": "as the model",
+     "U+4000": "as the model",
+     "U+4100": "as the model",
+     "U+4200": "as the model",
+     "U+4300": "as the model",
+     "U+4400": "as the model",
+     "U+4500": "as the model",
+     "U+4600": "as the model",
+     "U+4700": "as the model",
+     "U+4800": "as the model",
+     "U+4900": "as the model",
+     "U+4A00": "as the model",
+     "U+4B00": "as the model",
+     "U+4C00": "as the model",
+     "U+4D00": {
+      "got": {
+       "single": 182,
+       "paired": 182
+      },
+      "model": {
+       "single": 192,
+       "paired": 192
+      }
+     },
+     "U+4E00": "as the model",
+     "U+4F00": "as the model",
+     "U+5000": "as the model",
+     "U+5100": "as the model",
+     "U+5200": "as the model",
+     "U+5300": "as the model",
+     "U+5400": "as the model",
+     "U+5500": "as the model",
+     "U+5600": "as the model",
+     "U+5700": "as the model",
+     "U+5800": "as the model",
+     "U+5900": "as the model",
+     "U+5A00": "as the model",
+     "U+5B00": "as the model",
+     "U+5C00": "as the model",
+     "U+5D00": "as the model",
+     "U+5E00": "as the model",
+     "U+5F00": "as the model",
+     "U+6000": "as the model",
+     "U+6100": "as the model",
+     "U+6200": "as the model",
+     "U+6300": "as the model",
+     "U+6400": "as the model",
+     "U+6500": "as the model",
+     "U+6600": "as the model",
+     "U+6700": "as the model",
+     "U+6800": "as the model",
+     "U+6900": "as the model",
+     "U+6A00": "as the model",
+     "U+6B00": "as the model",
+     "U+6C00": "as the model",
+     "U+6D00": "as the model",
+     "U+6E00": "as the model",
+     "U+6F00": "as the model",
+     "U+7000": "as the model",
+     "U+7100": "as the model",
+     "U+7200": "as the model",
+     "U+7300": "as the model",
+     "U+7400": "as the model",
+     "U+7500": "as the model",
+     "U+7600": "as the model",
+     "U+7700": "as the model",
+     "U+7800": "as the model",
+     "U+7900": "as the model",
+     "U+7A00": "as the model",
+     "U+7B00": "as the model",
+     "U+7C00": "as the model",
+     "U+7D00": "as the model",
+     "U+7E00": "as the model",
+     "U+7F00": "as the model",
+     "U+8000": "as the model",
+     "U+8100": "as the model",
+     "U+8200": "as the model",
+     "U+8300": "as the model",
+     "U+8400": "as the model",
+     "U+8500": "as the model",
+     "U+8600": "as the model",
+     "U+8700": "as the model",
+     "U+8800": "as the model",
+     "U+8900": "as the model",
+     "U+8A00": "as the model",
+     "U+8B00": "as the model",
+     "U+8C00": "as the model",
+     "U+8D00": "as the model",
+     "U+8E00": "as the model",
+     "U+8F00": "as the model",
+     "U+9000": "as the model",
+     "U+9100": "as the model",
+     "U+9200": "as the model",
+     "U+9300": "as the model",
+     "U+9400": "as the model",
+     "U+9500": "as the model",
+     "U+9600": "as the model",
+     "U+9700": "as the model",
+     "U+9800": "as the model",
+     "U+9900": "as the model",
+     "U+9A00": "as the model",
+     "U+9B00": "as the model",
+     "U+9C00": "as the model",
+     "U+9D00": "as the model",
+     "U+9E00": "as the model",
+     "U+9F00": {
+      "got": {
+       "single": 214,
+       "paired": 428
+      },
+      "model": {
+       "single": 256,
+       "paired": 423
+      }
+     },
+     "U+A000": "as the model",
+     "U+A100": "as the model",
+     "U+A200": "as the model",
+     "U+A300": "as the model",
+     "U+A400": "as the model",
+     "U+A500": "as the model",
+     "U+A600": "as the model",
+     "U+A700": {
+      "got": {
+       "single": 164,
+       "paired": 164
+      },
+      "model": {
+       "single": 209,
+       "paired": 209
+      }
+     },
+     "U+A800": {
+      "got": {
+       "single": 142,
+       "paired": 142
+      },
+      "model": {
+       "single": 143,
+       "paired": 143
+      }
+     },
+     "U+A900": "as the model",
+     "U+AA00": "as the model",
+     "U+AB00": {
+      "got": {
+       "single": 200,
+       "paired": 200
+      },
+      "model": {
+       "single": 204,
+       "paired": 204
+      }
+     },
+     "U+AC00": "as the model",
+     "U+AD00": "as the model",
+     "U+AE00": "as the model",
+     "U+AF00": "as the model",
+     "U+B000": "as the model",
+     "U+B100": "as the model",
+     "U+B200": "as the model",
+     "U+B300": "as the model",
+     "U+B400": "as the model",
+     "U+B500": "as the model",
+     "U+B600": "as the model",
+     "U+B700": "as the model",
+     "U+B800": "as the model",
+     "U+B900": "as the model",
+     "U+BA00": "as the model",
+     "U+BB00": "as the model",
+     "U+BC00": "as the model",
+     "U+BD00": "as the model",
+     "U+BE00": "as the model",
+     "U+BF00": "as the model",
+     "U+C000": "as the model",
+     "U+C100": "as the model",
+     "U+C200": "as the model",
+     "U+C300": "as the model",
+     "U+C400": "as the model",
+     "U+C500": "as the model",
+     "U+C600": "as the model",
+     "U+C700": "as the model",
+     "U+C800": "as the model",
+     "U+C900": "as the model",
+     "U+CA00": "as the model",
+     "U+CB00": "as the model",
+     "U+CC00": "as the model",
+     "U+CD00": "as the model",
+     "U+CE00": "as the model",
+     "U+CF00": "as the model",
+     "U+D000": "as the model",
+     "U+D100": "as the model",
+     "U+D200": "as the model",
+     "U+D300": "as the model",
+     "U+D400": "as the model",
+     "U+D500": "as the model",
+     "U+D600": "as the model",
+     "U+D700": "as the model",
+     "U+E000": "as the model",
+     "U+E100": "as the model",
+     "U+E200": "as the model",
+     "U+E300": "as the model",
+     "U+E400": "as the model",
+     "U+E500": "as the model",
+     "U+E600": "as the model",
+     "U+E700": "as the model",
+     "U+E800": "as the model",
+     "U+E900": "as the model",
+     "U+EA00": "as the model",
+     "U+EB00": "as the model",
+     "U+EC00": "as the model",
+     "U+ED00": "as the model",
+     "U+EE00": "as the model",
+     "U+EF00": "as the model",
+     "U+F000": "as the model",
+     "U+F100": "as the model",
+     "U+F200": "as the model",
+     "U+F300": "as the model",
+     "U+F400": "as the model",
+     "U+F500": "as the model",
+     "U+F600": "as the model",
+     "U+F700": "as the model",
+     "U+F800": "as the model",
+     "U+F900": "as the model",
+     "U+FA00": "as the model",
+     "U+FB00": "as the model",
+     "U+FC00": "as the model",
+     "U+FD00": "as the model",
+     "U+FE00": "as the model",
+     "U+FF00": "as the model"
+    },
+    "differ": {
+     "U+0560": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0588": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+05EF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0860": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0861": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0862": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0863": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0864": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0865": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0866": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0867": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0868": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0869": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+086A": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0870": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0871": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0872": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0873": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0874": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0875": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0876": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0877": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0878": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0879": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+087A": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+087B": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+087C": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+087D": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+087E": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+087F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0880": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0881": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0882": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0883": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0884": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0885": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0886": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0887": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0889": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+088A": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+088B": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+088C": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+088D": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+088E": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+088F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08B5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08B6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08B7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08B8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08B9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08BA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08BB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08BC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08BD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08BE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08BF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+08C9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+09FC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0B80": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B81": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B82": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B84": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B8B": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B8C": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B8D": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B91": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B96": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B97": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B98": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B9B": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0B9D": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BA0": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BA1": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BA2": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BA5": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BA6": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BA7": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BAB": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BAC": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BAD": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BBA": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BBB": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BBC": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BBD": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BBE": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BBF": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC0": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC1": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC2": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC3": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC4": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC5": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC6": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC7": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC8": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BC9": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BCA": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BCB": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BCC": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BCD": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BCE": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BCF": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD1": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD2": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD3": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD4": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD5": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD6": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD7": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD8": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BD9": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BDA": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BDB": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BDC": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BDD": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BDE": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BDF": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE0": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE1": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE2": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE3": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE4": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE5": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE6": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE7": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE8": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BE9": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BEA": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BEB": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BEC": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BED": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BEE": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BEF": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF0": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF1": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF2": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF3": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF4": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF5": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF6": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF7": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF8": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BF9": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BFA": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BFB": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BFC": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BFD": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BFE": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0BFF": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+0C5C": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0C5D": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0C80": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0CDC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0CDD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0D04": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0D54": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0D55": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0D56": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E86": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E89": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E8C": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E8E": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E8F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E90": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E91": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E92": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E93": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0E98": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0EA0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0EA8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0EA9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0EAC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+0F00": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F40": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F41": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F42": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F43": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F44": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F45": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F46": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F47": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F49": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F4A": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F4B": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F4C": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F4D": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F4E": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F4F": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F50": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F51": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F52": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F53": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F54": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F55": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F56": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F57": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F58": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F59": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F5A": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F5B": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F5C": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F5D": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F5E": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F5F": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F60": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F61": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F62": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F63": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F64": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F65": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F66": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F67": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F68": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F69": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F6A": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F6B": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F6C": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F88": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F89": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F8A": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F8B": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+0F8C": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+170D": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+171F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1878": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1885": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+1886": {
+      "got": "runs into words",
+      "model": "no word",
+      "raw": {
+       "single": 1,
+       "paired": 1
+      }
+     },
+     "U+1B4C": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C80": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C81": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C82": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C83": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C84": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C85": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C86": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C87": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C88": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C89": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C8A": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C90": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C91": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C92": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C93": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C94": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C95": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C96": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C97": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C98": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C99": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C9A": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C9B": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C9C": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C9D": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C9E": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1C9F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CA9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CAA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CAB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CAC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CAD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CAE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CAF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CB9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CBA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CBD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CBE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CBF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CF2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CF3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+1CFA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+2C2F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+2C5F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+312E": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+312F": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+31BB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+31BC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+31BD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+31BE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+31BF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DB6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DB7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DB8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DB9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DBA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DBB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DBC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DBD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DBE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+4DBF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FA7": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FA8": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FA9": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FAA": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FAB": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FAC": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FAD": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FAE": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FAF": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB0": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB1": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB2": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB3": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB4": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB5": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB6": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB7": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB8": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FB9": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FBA": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FBB": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FBC": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FBD": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FBE": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FBF": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC0": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC1": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC2": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC3": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC4": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC5": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC6": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC7": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC8": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FC9": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FCA": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FCB": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FCC": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FCD": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FCE": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FCF": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FD0": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FD1": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FD2": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FD3": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FD4": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FD5": {
+      "got": "a word of its own",
+      "model": "runs into words",
+      "raw": {
+       "single": 1,
+       "paired": 2
+      }
+     },
+     "U+9FD6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FD7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FD8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FD9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FDA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FDB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FDC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FDD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FDE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FDF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FE9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FEA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FEB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FEC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FED": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FEE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FEF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FF9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FFA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FFB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FFC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FFD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FFE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+9FFF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7AE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7AF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7B8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7B9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7BA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7BB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7BC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7BD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7BE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7BF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7C9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7CA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7CB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7CC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7CD": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7CE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7CF": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D0": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D7": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D8": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7D9": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7DA": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7DB": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7DC": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7F1": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7F2": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7F3": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7F4": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7F5": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A7F6": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+A8FE": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+AB66": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+AB67": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+AB68": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     },
+     "U+AB69": {
+      "got": "no word",
+      "model": "runs into words",
+      "raw": {
+       "single": 0,
+       "paired": 0
+      }
+     }
+    }
+   }
+  },
+  "finishedAt": "2026-12-07T23:32:26.216Z",
+  "note": "s00-s04 from the first run, s05 (ONLY=s05) and s06 (ONLY=s06) from two more the same day"
+ }
+}

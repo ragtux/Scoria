@@ -102,6 +102,19 @@ impl PropertyType {
 
     /// The types the properties menu offers, in Obsidian's menu order. `tags`
     /// and `aliases` are reserved for their keys and never offered.
+    /// The same types as the "Property type" submenu lists them, by name,
+    /// under its "Automatic" row.
+    pub fn menu_order() -> &'static [PropertyType] {
+        &[
+            PropertyType::Checkbox,
+            PropertyType::Date,
+            PropertyType::DateTime,
+            PropertyType::MultiText,
+            PropertyType::Number,
+            PropertyType::Text,
+        ]
+    }
+
     pub fn selectable() -> &'static [PropertyType] {
         &[
             PropertyType::Text,
@@ -223,9 +236,26 @@ impl Value {
                 other => Value::Text(other.to_string()),
             },
             _ if text.is_empty() => Value::Empty,
+            // A time typed to the minute is written to the second, as
+            // Obsidian's field writes it: `2026-12-07T15:30:00`.
+            PropertyType::DateTime if is_minute_datetime(trimmed) => {
+                Value::Text(format!("{trimmed}:00"))
+            }
             _ => Value::Text(text.to_string()),
         }
     }
+}
+
+/// `YYYY-MM-DDTHH:MM`: a date and a time with no seconds.
+fn is_minute_datetime(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 16
+        && s.is_ascii()
+        && is_date(&s[..10])
+        && b[10] == b'T'
+        && b[13] == b':'
+        && b[11..13].iter().all(u8::is_ascii_digit)
+        && b[14..].iter().all(u8::is_ascii_digit)
 }
 
 /// `YYYY-MM-DD`, the one string shape Obsidian infers as `date`.
@@ -1333,6 +1363,27 @@ mod tests {
             Value::List(vec!["a".into(), "b".into(), "c".into()])
         );
         assert_eq!(Value::parse_as("", PropertyType::Text), Value::Empty);
+        // Obsidian wrote `d3datetime: 2026-12-07T15:30:00` for 15:30
+        // (Parity gate day 3): a time to the minute gains its seconds.
+        assert_eq!(
+            Value::parse_as("2026-12-07T15:30", PropertyType::DateTime),
+            Value::Text("2026-12-07T15:30:00".into())
+        );
+        for kept in [
+            "2026-12-07T15:30:45",
+            "2026-12-07",
+            "next week",
+            "2026-12-07 15:30",
+        ] {
+            assert_eq!(
+                Value::parse_as(kept, PropertyType::DateTime),
+                Value::Text(kept.into())
+            );
+        }
+        assert_eq!(
+            Value::parse_as("2026-12-07T15:30", PropertyType::Text),
+            Value::Text("2026-12-07T15:30".into())
+        );
     }
 
     #[test]

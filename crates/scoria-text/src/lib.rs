@@ -16,6 +16,7 @@
 pub mod autopair;
 pub mod bidi;
 mod buffer;
+pub mod count;
 pub mod find;
 pub mod format;
 pub mod gutter;

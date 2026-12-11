@@ -1466,6 +1466,37 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), broken, "bytes changed");
     }
 
+    /// A key taken out of `types.json` (a property set back to Automatic,
+    /// renamed or deleted everywhere) has to leave the file, which a merging
+    /// write cannot do: it keeps every key the file had. The whole-file
+    /// write drops it and still carries a key the type does not know.
+    #[test]
+    fn a_type_taken_out_of_types_json_leaves_the_file() {
+        let dir = sample_vault();
+        let path = dir.path().join(".obsidian/types.json");
+        fs::write(
+            &path,
+            "{\n  \"types\": {\n    \"count\": \"number\",\n    \"due\": \"date\"\n  },\n  \"later\": 1\n}",
+        )
+        .unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let mut types: PropertyTypes =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        types.types.shift_remove("count");
+
+        vault.write_config("types.json", &types).unwrap();
+        assert!(
+            fs::read_to_string(&path).unwrap().contains("count"),
+            "a merge keeps it"
+        );
+
+        vault.replace_config("types.json", &types).unwrap();
+        let written = fs::read_to_string(&path).unwrap();
+        assert!(!written.contains("count"), "{written}");
+        assert!(written.contains("\"due\": \"date\""), "{written}");
+        assert!(written.contains("\"later\": 1"), "{written}");
+    }
+
     /// A file that is valid JSON but not the shape the type expects is a
     /// different case: nothing is lost by writing it, because the merge
     /// keeps every key it did not change.
