@@ -500,6 +500,64 @@ No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-10b`.
 day. **You**, in Obsidian, by hand. `app.json`, `appearance.json` and `core-plugins.json` were
 rewritten byte-identical by that launch. The snapshot after it is `snapshot-2026-12-10c`.
 
+## Day 6, 2026-12-10 — Bases
+
+**Morning check.** Release build of HEAD `6c50707` (day 5's fixes, `09f8af1` and `bf7eddb`),
+harness 16/16, no file moved since `snapshot-2026-12-10c`.
+
+**The Scoria half** was a script driven over the control socket, on the desktop under X11,
+23:16, proven twice on a copy first: every step checks the app's state or the bytes on disk and
+stops at the first that is not as expected. It wrote the day's fixtures, six notes
+`D6/Item 1.md` to `Item 6.md` with `state`, `score`, `due`, `done`, `owner` and a tag, items 1
+to 3 for Scoria's edits and 4 to 6 for Obsidian's. **The Obsidian half** was done by hand,
+23:23–23:42, from a list of 8 items, with three screenshots kept outside the vault. Obsidian's
+base was then opened in Scoria on a copy of the vault.
+
+What Scoria showed in its half:
+
+- **`D6 Scoria.base`**, made by `bases:new-file` and renamed, then through the toolbar: the
+  filter `file.inFolder("D6")` (typed in the row's advanced mode), the five property columns, a
+  formula `score * 2` shown as `double`, a sort by `score` descending, a group by `state`, a
+  Sum on `score`, and views Cards, List and Kanban.
+- **A cell edit.** `score` of `Item 1` from 3 to 11: the note changed in that value only.
+- **A range paste.** The `due` cells of `Item 3` and `Item 6` copied onto those of `Item 2` and
+  `Item 5` wrote both notes, and one Ctrl+Z put both back byte-identical.
+- **The embed.** `D6 Base embed.md` draws both bases as live tables with their toolbars.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 6, Obsidian 1.15]].
+The kinds were agreed on 2026-12-10: D51 to D54 fixed, D55 accepted. The fixes were built to
+`tools/obsidian-probe/gate-day6.mjs`, run on Obsidian 1.15.1 that night.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D51 | A formula's name: Obsidian 1.15 names the formula (`formulas: double: score * 2`, `formula.double`); Scoria wrote `Untitled` and a `displayName`, as 1.14.5 did | **fixed** ([[Specification#A formula is named, not given a display name]]; tests in `scoria_bases::layout`); read back: the day's script, run again from scratch, writes `formulas:\n  double: score * 2` and `- formula.double` |
+| D52 | The simple filter row for `file`: Obsidian offers *links to*, *in folder*, *has tag*, *has property* and their negatives; Scoria offered the text operators and wrote `file == ""` | **fixed**: the bare `file` is the file before it is anyone's note property ([[Specification#The file property's filter row]]); read back: picking `file` gives *links to* |
+| D53 | A grouped table's headings: Obsidian writes the property's name and the value (`state` **blocked**) with a fold chevron and puts the notes with no value last, as **None**; Scoria wrote the value and a count and put them first, as `Empty` | **fixed**, with the fold ([[Specification#A grouped table's groups, headings and folds]]; tests in `scoria-bases/tests/table.rs`); read back in a screenshot |
+| D54 | A summary on a grouped table: Obsidian adds a row at the foot for the whole table and writes `Empty` where there is nothing to sum; Scoria had neither, and its Average, Unique and rounding differed | **fixed** ([[Specification#Summaries]]; tests in `scoria_bases::summary` with the probe's tables); read back: `Sum 10`, `16`, `14` and a foot `Sum 40` on a fresh copy |
+| D55 | A date cell: Obsidian draws a calendar icon and the system's format (`12/13/2026`); Scoria the ISO text | accepted, as D36 is for the Properties block |
+| — | Ctrl+Z after the paste, by hand in Obsidian | did nothing, and the two notes kept the pasted dates; the 2026-11-16 probe undid a paste in one step with the keys on the table, so this is taken as focus elsewhere, not a difference |
+
+**Matched.** The two `.base` files key for key, the formula's name apart; `D6 Scoria.base` in
+Obsidian (six results, three groups, `double`, the four views) and `D6 Obsidian.base` in Scoria
+(79 rows, the seven columns, no error); the bytes a cell edit leaves in a note; a two-cell paste
+writing two notes.
+
+**Not read.** Scoria's **New**, the Cards, List and Kanban views on screen
+([[Specification#Not settled: day 6]]).
+
+**Bytes.** Every change since `snapshot-2026-12-10c` has an author:
+
+- **Scoria, 2026-12-10:** `D6/Item 1.md` to `Item 6.md`, new; `Item 1`'s `score: 11`;
+  `D6 Scoria.base` and `D6 Base embed.md`, new. Its paste into `Item 2` and `Item 5` was undone
+  to the bytes they had.
+- **Obsidian, 2026-12-10:** `D6 Obsidian.base`, new; `D6/Item 4.md`, `score: 14`; `D6/Item 2.md`
+  and `Item 5.md`, the pasted `due` dates, not undone; `Untitled 1.md` and `Untitled 2.md`, two
+  presses of the base's **New** that were not on the list; `app.json`, `appearance.json` and
+  `core-plugins.json` (23:23, its launch) rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-10d`.
+
 ## The verdict
 
 Not run yet.
@@ -514,3 +572,4 @@ Not run yet.
 | 3 | 2026-12-07 | socket, headless sway | by hand | D26–D37: 8 fixed (D26–D33), 4 accepted (D34–D37), 1 listed; day 2's Outgoing links read; see [[#Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-07b` | passed |
 | 4 | 2026-12-10 | socket, on the desktop | by hand | D38–D43: 4 fixed (D38–D40, D43), 2 accepted (D41, D42); previous and next daily note read by a probe; day 3's two unread items read; see [[#Day 4, 2026-12-10 — Daily notes, Templates, Note composer]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10` | passed |
 | 5 | 2026-12-10 | socket, on the desktop under X11 | by hand | D44–D50: all 7 fixed (D49 and D50 found by the probe); the five Canvas settings read by Scoria; see [[#Day 5, 2026-12-10 — Canvas]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10c`, after your removal of the two pasted cards | passed |
+| 6 | 2026-12-10 | a script over the socket, on the desktop under X11 | by hand | D51–D55: 4 fixed (D51–D54), 1 accepted (D55); each base opened in the other app; see [[#Day 6, 2026-12-10 — Bases]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10d` | passed |
