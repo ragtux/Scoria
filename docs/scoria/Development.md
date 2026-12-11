@@ -4268,6 +4268,40 @@ self-healing rather than broken. macOS needs the open-URLs Apple Event
 before `scoria://` works from a browser there; a URI on the command line
 works on all three platforms today, and the handover does too.
 
+### The last window closed on macOS, 2026-12-11
+
+GitHub issue #63: on macOS, closing the window left Scoria running with no window, and launching it
+again did nothing. Both ways back were missing. gpui's `QuitMode::Default` quits on the last
+window's close everywhere but macOS, so the process stayed, as macOS apps do; but nothing listened
+for `Application::on_reopen`, which is how the Dock icon and the Finder reach a running app (macOS
+starts no second process for it), and the handover socket was still bound, so a second `scoria`
+from a terminal connected, and every call after `ping` failed on the closed window's handle
+("window not found", after `wait_loaded` had waited out its 15 s), because the handle was
+captured once at startup in `main.rs` and `control::start`.
+
+`crate::main_window` now owns the main window's handle and the `Opener` that `main` builds (the
+window options, the workspace, the `theme: "system"` check), and remembers the vault the window
+last showed as the workspace is released. `ensure` reopens the window when it is gone and arranges
+it as a flagless launch does (default mode and first note unless `workspace.json` restored the
+tabs, then `mark_started`, so `wait_loaded` answers for it). It is called from `on_reopen`, and
+by the control socket before every call `scoria_control::reopens_window` names: the handover
+calls that show the person something, not `ping` or `protocol`, and nothing a `--control` driver
+sends. The control socket and the Quit action read the handle at each use instead of holding the
+first one. Nothing is `cfg(target_os = "macos")`: on Linux and Windows the window and the process
+still end together, and gpui never fires `on_reopen` there.
+
+Checked on Linux in a headless sway with a build that gave gpui macOS's lifetime
+(`QuitMode::Explicit`, not committed): the window killed from sway left the process running with
+no window; `scoria <vault> --note Second` exited 0 and the window came back showing Second; killed
+again, a bare `scoria` brought it back on the restored layout; a run while it was open opened
+nothing new. The unmodified build still exits when its window is killed. **The macOS path itself
+is unverified**: no Mac, and no `aarch64-apple-darwin` standard library here. To check on a Mac:
+open a vault, close the window with the red button (the Dock icon keeps its dot); click the Dock
+icon, and the window should come back on that vault; close it again and run
+`Scoria.app/Contents/MacOS/scoria <vault> --note <name>` from a terminal, which should exit 0 and
+bring the window back on that note; then quit from the Dock's menu and check the process is gone
+and the socket under `$TMPDIR/scoria` removed.
+
 ### The theme registry, 2026-11-02
 
 Step 1 of [[Theming]], first half: the vocabulary, with the call sites still
