@@ -92,7 +92,7 @@ The gaps, honestly — none of these are in reading view today:
 | MathJax-only syntax | The source, in red; the common TeX that KaTeX also takes is typeset |
 | Most of an inline `style` attribute | The element with only its [color, background, weight, slant and line](/docs/format/basic/#html-in-notes) |
 | `<iframe>`, `<form>` and other tags Scoria has no drawing for | Their source |
-| Editing a property | A value's pill can be removed here and, after 0.7.0, **Add alias** types a new alias; edit the rest in [Live Preview](/docs/app/editing/) or in the [File properties pane](/docs/format/properties/#editing-properties), which edits in reading view too |
+| Editing a property | A value's pill can be removed here and **Add alias** types a new alias; edit the rest in [Live Preview](/docs/app/editing/) or in the [File properties pane](/docs/format/properties/#editing-properties), which edits in reading view too |
 
 Frontmatter edge cases match Obsidian: a `<script>` in a note is removed, unknown HTML
 elements are unwrapped, and a raw `<a>` gains `target` and `rel`.

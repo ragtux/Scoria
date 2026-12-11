@@ -9,47 +9,9 @@ Three kinds of difference, kept apart because they mean different things: **not 
 **deliberately different**, and **not ever**.
 
 If you are deciding whether Scoria can be your daily editor, this is the page to read.
-It describes the development branch, which has changed since 0.7.0. If you use the download,
-read [Since 0.7.0](#since-070) first. The [release notes](/releases/) say what each release
-added. The comparison of core plugins with Obsidian is still in progress, so this list may
-grow.
-
-## Since 0.7.0
-
-These came after 0.7.0, so **they are not in the download yet**. The lists below describe
-Scoria with them included.
-
-- **Search** reads the text cards of canvases.
-- **Audio player:** the volume slider, playback speed, Space to play and pause, and a separate
-  player for each embed.
-- **Tabs and graph:** **Link with tab**, **Open linked view**, and the local graph as a linked
-  tab or a pane in the right sidebar.
-- **Bases:** undo and redo for edits to table cells.
-- **Canvas:** the Canvas plugin's settings take effect. 0.7.0 saves them but does not act on
-  them.
-- **Text size** is kept after you quit. In 0.7.0 a size set by the font-size commands lasts
-  until then.
-- **Backlinks at the bottom of a note:** the sort menu and filter.
-- **Files:** **New folder** creates *Untitled* and lets you rename it in the list, where 0.7.0
-  asks for a name first. The list also updates when an empty folder is renamed, moved or
-  deleted.
-- **Quick switcher:** `Shift + Enter` creates a note, or opens the one that already has that
-  name.
-- **Template pickers** list files in Obsidian's order and match a full path, `.md` included.
-- **Add alias** works in reading view.
-- **Copy path** opens Obsidian's submenu of three on more file menus, including Search results.
-- **Status bar:** words and characters are counted as Obsidian counts them, without the
-  properties, with a selection counted on its own, and a note's properties are named.
-- **Properties:** the type icon opens Obsidian's menu (**Property type**, **Cut**, **Copy**,
-  **Paste**, **Remove**), `Enter` after a property's name goes on to its value, an empty
-  checkbox is a box, and a time typed to the minute is written with its seconds.
-- **Outgoing links:** a note's name inside a longer note's name is an unlinked mention too.
-- **Backlinks:** a canvas that links to a note, through a file card or a link in a text card, is
-  counted in the status bar and listed in the Backlinks pane, and the graph joins the two.
-- **CSS snippets:** a rule written for both themes at once (`.theme-dark, .theme-light`) applies
-  in both. 0.7.0 applies it in the dark theme only.
-- **Quick switcher settings:** the first change writes all three options, as Obsidian's does.
-  0.7.0 writes only the one changed, which Obsidian then reads as **Show attachments** off.
+It describes version 0.8.0. The [release notes](/releases/) say what each release added.
+Obsidian's core plugins were compared with Scoria's side by side on a real vault, and what
+that found and was not fixed is on this page.
 
 ## Not yet
 

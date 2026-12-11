@@ -89,7 +89,7 @@ To unpack and start the Linux download in a terminal:
 
 ```shell
 tar xf scoria-linux-x86_64.tar.gz
-cd scoria-v0.7.0-x86_64-unknown-linux-gnu
+cd scoria-v0.8.0-x86_64-unknown-linux-gnu
 ./scoria ~/notes
 ```
 
@@ -161,8 +161,7 @@ URI whose `vault` names a different vault is refused rather than opened.
 
 With **no argument**, if Scoria is already running with a vault open, it brings the most
 recently opened vault's window forward. Otherwise it opens a window with no vault; [open a
-vault](/docs/open-a-vault/#choose-your-vault) says how to choose one from there. (In 0.7.0,
-`--help` says this opens the vault manager. It does not.)
+vault](/docs/open-a-vault/#choose-your-vault) says how to choose one from there.
 
 ### One window per vault
 

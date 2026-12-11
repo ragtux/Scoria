@@ -19,13 +19,12 @@ hardest to get right, so the rules are spelled out rather than summarised.
 
 A new note from a key or the Files view is created first and then asks for its name. Rename
 from the Files view is typed on the row; from a note, it opens a small prompt. Move opens the
-folder picker, and a copy is made without asking. After 0.7.0, New folder makes an `Untitled`
+folder picker, and a copy is made without asking. New folder makes an `Untitled`
 folder at once and opens its name on the Files row (see
-[Files](/docs/app/files/#the-right-click-menu)); in 0.7.0 it asks for the name first.
+[Files](/docs/app/files/#the-right-click-menu)).
 
 The Files tree, the panes and the graph are brought up to date as part of each operation,
-without waiting for the file watcher. The exception in 0.7.0 is [an empty
-folder](/docs/app/files/), whose old row can stay in the tree.
+without waiting for the file watcher.
 
 ## Creating a note
 
@@ -42,7 +41,7 @@ A link with a folder in it creates the folders: clicking `[[reference/formats/DN
 none of that exists creates `reference/`, `reference/formats/` and the note.
 
 Creating a note over a path that already exists fails with Obsidian's own message,
-*"File already exists."* After 0.7.0, creating one from the [quick
+*"File already exists."* Creating one from the [quick
 switcher](/docs/app/switcher/) opens the existing note instead.
 
 ## Renaming and moving: what happens to your links

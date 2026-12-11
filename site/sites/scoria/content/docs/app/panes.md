@@ -53,7 +53,7 @@ startup and written back in place.
 **Toggle backlinks in document** (`backlink:toggle-backlinks-in-document`) shows the same two
 sections below the note you are in; **Settings → Backlinks → Show backlinks at the bottom of
 notes** does it for every note. The block keeps its own folds, separate from the pane's.
-After 0.7.0 its **Change sort order** and **Show search filter** buttons work too, and what
+Its **Change sort order** and **Show search filter** buttons work too, and what
 you choose there is also kept for that tab alone.
 
 ## Outgoing links
@@ -146,8 +146,6 @@ docks written for it, so nothing is lost on quit.
 
 ## Linked views
 
-> **Note** Linked views came after 0.7.0. In 0.7.0 the commands below open the side panes.
-
 Backlinks, Outgoing links, File properties and Outline can also be opened in the main area,
 beside a note and about that note only. Right-click the tab of the note in front and choose
 **Open linked view**: on a note it offers **Open local graph**, **Open backlinks**, **Open
@@ -189,7 +187,7 @@ link counts, because a note appearing can make a link elsewhere resolve.
 
 - Dragging a row.
 - Per-match "Show more context" chevrons in the Outgoing links pane.
-- Dragging a tab into the sidebar. After 0.7.0 Scoria shows a [local
+- Dragging a tab into the sidebar. Scoria shows a [local
   graph](/docs/app/graph/#the-local-graph) that Obsidian put there, but cannot put one there
   itself.
 

@@ -79,7 +79,8 @@ your other devices.
 > understood. The week also found bugs, which were fixed. It was one vault and one week, so
 > keep a backup even if you only make small edits.
 
-A separate comparison of Obsidian's core plugins is in progress and has not passed yet.
+A separate comparison of Obsidian's core plugins, side by side on the same vault, passed on
+11 December 2026. What it found and did not fix is on [what differs](/docs/reference/differences/).
 
 ## Running both on one folder
 

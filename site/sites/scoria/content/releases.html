@@ -1,10 +1,10 @@
 ---
 title: Releases
 layout: page
-description: Every tagged release of Scoria, what landed in each, and the permanent addresses the archives live at. 0.7.0 is current: every row of the core-plugin table done, Mermaid, spellcheck, paste and drop, Excluded files, and ranges of cells in a base.
+description: Every tagged release of Scoria, what landed in each, and the permanent addresses the archives live at. 0.8.0 is current: the side-by-side test of the core plugins against Obsidian passed, with linked tabs and views, canvases counted as backlinks, Canvas settings that act, and undo in a base's cells.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">Current: v0.7.0 · 16 November 2026 · MIT</span>
+  <span class="badge pre">Current: v0.8.0 · 11 December 2026 · MIT</span>
   <h1>Releases</h1>
   <p class="lede">
     A <code>v*</code> tag builds the <code>scoria</code> binary on both forges and publishes one
@@ -26,64 +26,72 @@ description: Every tagged release of Scoria, what landed in each, and the perman
 </section>
 
 <section class="band">
-  <h2>0.7.0 — the corners of the core plugins</h2>
+  <h2>0.8.0 — side by side with Obsidian</h2>
   <p class="lede">
-    Released 16 November 2026. Every row of phase 4's table is now done: 210 of the 244 command
-    ids run, and the 34 left are services Scoria does not have and ids Obsidian does not register
-    on desktop. As before, each piece was watched in Obsidian 1.15 first and written to what it
-    did.
+    Released 11 December 2026. The second test passed: over seven days, each core plugin a real
+    vault turns on was used the same way in Scoria and in Obsidian 1.15.1, and every difference
+    a person would notice was written down. 63 were found. Each is fixed with a test, or listed
+    on <a href="/docs/reference/differences/">what differs</a>. The vault's files were compared
+    throughout, and nothing changed that nobody edited.
   </p>
   <div class="grid">
     <div class="card">
-      <span class="k">Rendering</span>
-      <h3>Mermaid, and the HTML that was missing</h3>
-      <p>Mermaid diagrams are laid out as Obsidian's own Pele lays them out, through a Rust port,
-      and painted in the reading view, Live Preview, embeds, previews and PDF export.
-      Superscript, subscript and small HTML tags draw at their size and baseline, an inline <code>style</code>'s colours and weights apply, and a raw table
-      keeps its <code>colspan</code>, <code>rowspan</code> and caption.</p>
+      <span class="k">Tabs and panes</span>
+      <h3>Linked tabs, linked views, a local graph beside the note</h3>
+      <p><em>Link with tab</em> keeps two tabs on one file, and <em>Open linked view</em> opens a
+      note's backlinks, outgoing links, outline or local graph in the main area, following the
+      note. <em>Open local graph</em> splits the main area, and the local graph has a pane of its
+      own in the right sidebar. A heading dragged in the Outline moves its section.</p>
     </div>
     <div class="card">
-      <span class="k">Files</span>
-      <h3>PDFs, canvases, audio</h3>
-      <p>A PDF's text selects and copies, with <code>#selection=</code> links, two-page spreads,
-      Adapt to theme and the password prompt. An embedded canvas is its minimap, as Obsidian
-      draws it. Audio plays in a tab and embedded; a video is a card that opens in the default
-      app.</p>
+      <span class="k">Links</span>
+      <h3>Backlinks counted as Obsidian counts them</h3>
+      <p>A canvas that links to a note, through a file card or a link in a text card, is counted
+      in the status bar, listed in the Backlinks pane and joined to the note in the graph. Two
+      links on one line are one row counted twice. The backlinks at the bottom of a note have
+      their sort menu and filter, and a note's name inside a longer name is an unlinked mention
+      too.</p>
     </div>
     <div class="card">
-      <span class="k">Editing</span>
-      <h3>Spelling, pasting, line numbers</h3>
-      <p>Spellcheck on Hunspell dictionaries, with corrections and Add to dictionary in the
-      editor menu. Copied HTML pastes as Markdown, and images and files from the clipboard or
-      a file manager are saved as attachments. Line numbers, indentation guides and
-      right-to-left text.</p>
+      <span class="k">Canvas and search</span>
+      <h3>Canvas settings that act, and search inside cards</h3>
+      <p>The Canvas plugin's settings take effect: snapping, the wheel, Ctrl + drag, card names,
+      the zoom threshold and where a new canvas goes. A paste lands in the middle of the view, a
+      link in a card is followed once the card is selected, and a connector dropped on empty
+      space offers a new card or a note. Search reads the text cards of canvases.</p>
     </div>
     <div class="card">
-      <span class="k">Panes and bases</span>
-      <h3>Ranges of cells, an editable File properties</h3>
-      <p>A base's table selects ranges of cells with Shift and Ctrl+A, copies them as
-      tab-separated text, pastes over them and empties them. The File properties pane edits,
-      closes and previews, in every view. Search results have their right-click menus.</p>
+      <span class="k">Bases</span>
+      <h3>Undo in cells, named formulas, grouped tables</h3>
+      <p>Edits to a table's cells undo and redo. A formula is named as Obsidian 1.15 names it,
+      the filter row for <code>file</code> offers <em>links to</em>, <em>in folder</em>,
+      <em>has tag</em> and <em>has property</em>, a grouped table's headings fold, and a
+      summary has its row at the foot of the table.</p>
     </div>
     <div class="card">
-      <span class="k">Settings</span>
-      <h3>Excluded files, and rows that act</h3>
-      <p>Excluded files are matched as Obsidian matches them, hidden from search, the graph,
-      unlinked mentions, tags and bases, ranked last in the switcher and autocompletion, and
-      edited on their own Settings page. Show tab title bar and Always focus new tabs take
-      effect, File recovery's View and Clear work, and template rows pick a file.</p>
+      <span class="k">Notes and properties</span>
+      <h3>Counts, properties, daily notes and templates</h3>
+      <p>The status bar counts words and characters by Obsidian's rule, without the properties,
+      and counts a selection on its own. The property type icon opens Obsidian's menu,
+      <code>Enter</code> after a name goes on to the value, and <em>Add alias</em> works in
+      reading view. Template pickers list files in Obsidian's order, a daily note's
+      <code>{{time}}</code> uses its own format, and extracting a heading rewrites the links
+      other notes had into it.</p>
     </div>
     <div class="card">
-      <span class="k">Window and app</span>
-      <h3>Zoom, always on top, reload</h3>
-      <p>The window zooms with Ctrl+=, Ctrl+- and Ctrl+0, stays on top where the platform lets
-      it, and <em>Reload app without saving</em> reads the vault and its configuration again.
-      Ctrl+Enter in an extraction prompt makes a new note. And the plugin runtime for phase 5
-      is chosen: WebAssembly components on wasmtime, measured on Linux and Windows.</p>
+      <span class="k">Files, switcher and settings</span>
+      <h3>The small things you meet every day</h3>
+      <p><em>New folder</em> makes <em>Untitled</em> and renames it in the list, and
+      <em>Copy path</em> opens Obsidian's submenu of three. <code>Shift + Enter</code> in the
+      quick switcher creates the note, or opens the one that has that name. The text size is
+      kept after you quit. The audio player has a volume slider, playback speed and
+      <code>Space</code>. A snippet rule written for both themes applies in both, and the first
+      change to the quick switcher's settings writes all three options, so Obsidian reads the
+      file as Scoria meant it.</p>
     </div>
   </div>
   <p class="dim small" style="margin-top:18px">
-    <a href="https://github.com/ragtux/scoria/releases/tag/v0.7.0">The commit-level notes for 0.7.0 →</a>
+    <a href="https://github.com/ragtux/scoria/releases/tag/v0.8.0">The commit-level notes for 0.8.0 →</a>
   </p>
 </section>
 
@@ -99,6 +107,15 @@ description: Every tagged release of Scoria, what landed in each, and the perman
         <tr><th>Version</th><th>Date</th><th>What it was</th><th>Notes</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td><strong>0.7.0</strong></td>
+          <td>16 Nov 2026</td>
+          <td>The corners of the core plugins: every row of the core-plugin table done and 210 of
+          the 244 command ids running — Mermaid diagrams, spellcheck, paste and drop, Excluded
+          files, PDF text selection, audio, ranges of cells in a base, the window zoom, and the
+          plugin runtime chosen.</td>
+          <td><a href="https://github.com/ragtux/scoria/releases/tag/v0.7.0">v0.7.0</a></td>
+        </tr>
         <tr>
           <td><strong>0.6.0</strong></td>
           <td>11 Nov 2026</td>
@@ -183,8 +200,8 @@ description: Every tagged release of Scoria, what landed in each, and the perman
   </div>
   <p class="dim small" style="margin-top:18px">
     Scoria is before 1.0 and the minor number is where the work shows: 0.2 was writing, 0.3 was
-    the shell and the other platforms, 0.4 is the file types and the look, 0.5 the Writer gate, 0.6 the core plugins, 0.7 their corners. A tag with a hyphen in
-    it — <code>v0.7.0-rc1</code> — is published as a prerelease and is not what the addresses
+    the shell and the other platforms, 0.4 is the file types and the look, 0.5 the Writer gate, 0.6 the core plugins, 0.7 their corners, 0.8 the test beside Obsidian. A tag with a hyphen in
+    it — <code>v0.8.0-rc1</code> — is published as a prerelease and is not what the addresses
     above resolve to. Releases before 0.3.2 carry their archives under the tagged names only.
   </p>
 </section>

@@ -65,11 +65,11 @@ on it again.
 Right-click a tab's header for its menu: **Close**, **Close others**, **Close tabs after**
 and **Close all** (the others only when the group has more than one tab, and Close tabs
 after only when there is a tab to its right), **Pin** or **Unpin**, **Link with tab...** or
-**Unlink tab** (after 0.7.0), and **Move to new window**. On the tab in front the menu goes on
+**Unlink tab**, and **Move to new window**. On the tab in front the menu goes on
 with **Split right**, **Split down** and
 **Open in new window**, then the tab's file rows — Rename, Move, Bookmark, Copy path,
 Delete and the rest of the [file menu](/docs/app/files/#the-right-click-menu), plus **Add
-file property**, **Find...** and **Replace...** on a note, and **Open linked view** (after 0.7.0), whose
+file property**, **Find...** and **Replace...** on a note, and **Open linked view**, whose
 rows open a [linked view](/docs/app/panes/#linked-views) of the tab's file beside it. The
 right click does not bring the tab to the front. The view header's **More options** offers the same split and window
 rows.
@@ -80,8 +80,6 @@ a new tab, `Ctrl + W` unpins it rather than closing it, and Close others and Clo
 leave it open. **Toggle pin** in the command palette pins and unpins the tab in front.
 
 ### Linked tabs
-
-> **Note** Linking tabs came after 0.7.0.
 
 **Link with tab...** links a tab with another, as Obsidian does. Choose it and move the pointer:
 the tab group under it lights up in the accent, and a click there links your tab with the tab
@@ -234,10 +232,10 @@ Scoria uses the custom properties a theme or snippet sets, such as its colors, a
 other CSS rules; see [what a theme can
 change](/docs/reference/compatibility/#tier-3-themes).
 
-The interface, text and monospace fonts are chosen there too. After 0.7.0, the font size you
+The interface, text and monospace fonts are chosen there too. The font size you
 set with the slider, the two font size commands or `Ctrl` + the mouse wheel is kept for the
 vault in Scoria's own folder, beside the zoom. `baseFontSize` in `appearance.json` is the
-starting size, read only until Scoria has kept one. In 0.7.0 the slider writes `baseFontSize`.
+starting size, read only until Scoria has kept one.
 
 > **Note** The default text and interface font is Inter, which comes with Scoria. Scoria
 > cannot pick weights out of a variable font, so a font installed as a single variable file

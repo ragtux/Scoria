@@ -128,8 +128,8 @@ Quote it in your shell: `#` starts a comment in most of them.
 
 ## Not yet
 
-- Searching inside PDFs or other attachments. In 0.7.0, search covers note text. After 0.7.0
-  it also covers the text cards of a canvas: each card is searched as a document of its own,
+- Searching inside PDFs or other attachments. Search covers note text and
+  the text cards of a canvas: each card is searched as a document of its own,
   so terms that must match together have to be in the same card, while `file:` and `path:` read
   the canvas's own name and path.
 

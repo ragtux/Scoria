@@ -64,7 +64,7 @@ computer, and explains what they do and do not show.
 
 ## Who it is for, today
 
-At version 0.7.0:
+At version 0.8.0:
 
 - **Good fit now:** reading and searching a vault you keep in Obsidian, or helping to test a
   second app for it.
@@ -76,8 +76,8 @@ At version 0.7.0:
   Web viewer, math that only Obsidian's MathJax understands, or highlighting for code
   languages outside the 85 Scoria supports.
 
-A second test, comparing Obsidian's core plugins side by side on a real vault, is in progress.
-It has not passed yet; its first day has.
+A second test, comparing Obsidian's core plugins side by side on a real vault, passed on
+11 December 2026. It also covered one vault, over seven days.
 
 ## How it is made
 

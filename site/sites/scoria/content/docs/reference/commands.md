@@ -22,8 +22,8 @@ Those four numbers are different things and the difference is the point:
   `hotkeys.json` binds.
 
 Some of the 210 are runnable only in the right place, which is also how Obsidian treats
-them. In 0.7.0, **63** need an editor on screen with the keyboard in it, so they leave the
-palette in a reading leaf. After 0.7.0 it is **62**: *Add alias* also runs in reading view, with
+them. **62** need an editor on screen with the keyboard in it, so they leave the
+palette in a reading leaf. *Add alias* is not one of them: it also runs in reading view, with
 the keyboard in the note. The **fifteen table commands** that act on an existing table are
 offered only while the cursor is in one. `graph:open-local` and the five commands on the active file
 (the two copy-path commands, `workspace:copy-url` and the two `open-with-default-app`

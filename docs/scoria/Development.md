@@ -833,6 +833,21 @@ the corpus at 1,008 of 1,009 and CommonMark at 652 of 652, `cargo fmt --check` a
 times before noticing. Nothing in the repo was touched, but a scratch vault was. Give each
 agent a scratch folder named after itself from the start.
 
+### 0.8.0, 2026-12-11
+
+Cut from `main` at `7313be3`, the merge that closed the gate ([[Parity gate run#The verdict]]):
+53 commits since `v0.7.0`, the linked tabs and views, the canvas and Bases work and every fix
+of the gate's seven days among them. The release branch changes no behaviour but one line of
+`--help`, which said a run with no vault opens the vault manager; it raises the window of the
+vault opened last, or opens a window with none.
+
+The manual had marked what came after 0.7.0 ("after 0.7.0", "in 0.7.0 it ..."). Those marks are
+gone and the pages state what 0.8.0 does; the differences page's *Since 0.7.0* list became the
+release's notes on the site's releases page, which is also what *Show release notes* draws.
+
+The gate on the branch: 80 test binaries and 2,001 tests passed, `cargo fmt --check` and
+`just clippy-ci` clean, and the site built with every link resolving.
+
 ### Bases cell undo, 2026-11-16
 
 A paste over a range of a base's cells, or a Delete emptying one, could not be undone: the

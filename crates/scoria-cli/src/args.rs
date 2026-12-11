@@ -523,9 +523,10 @@ pub fn usage() -> String {
          \u{20}                                      nearest folder above it holding .obsidian\n\
          \u{20} scoria [options] obsidian://open?file=Note\n\
          \n\
-         With no vault Scoria opens the vault manager, which is also where \"Open folder as vault\"\n\
-         is. A second run on a vault that is already open hands it the note, file or URI and raises\n\
-         its window instead of starting again; --new-window opts out.\n",
+         With no vault Scoria raises the window of the vault opened last, if it is running, and\n\
+         otherwise opens a window with no vault to choose one from. A second run on a vault that\n\
+         is already open hands it the note, file or URI and raises its window instead of starting\n\
+         again; --new-window opts out.\n",
         version()
     );
     let mut section = "";

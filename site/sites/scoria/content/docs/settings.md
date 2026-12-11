@@ -15,8 +15,8 @@ families, the installed themes and the CSS snippets. A write merges into the fil
 so only the key you changed moves and keys Scoria does not know about are left where they are.
 
 A few choices belong to this computer rather than the vault, and are kept in Scoria's own
-folder: the window frame style, the custom app icon, the spellcheck languages and, after
-0.7.0, the font size.
+folder: the window frame style, the custom app icon, the spellcheck languages and the
+font size.
 
 A few rows are read-only: the vault name, vault folder, config folder and language, the
 pinned commands on the Command palette tab, and the Web viewer's homepage and saved page folder. Scoria does not
@@ -70,7 +70,7 @@ are the ones that change how Scoria behaves:
 | Base color scheme, accent color | `theme`, `accentColor` | The window's colors |
 | Themes, CSS snippets | `cssTheme`, `enabledCssSnippets` | The custom properties they set, such as colors; their other rules are ignored |
 | Fonts | `interfaceFontFamily`, `textFontFamily`, `monospaceFontFamily` | Typography |
-| Font size | `baseFontSize` | The text size. After 0.7.0 it is only the starting size, and the one you set is kept in [Scoria's own folder](/docs/app/window/) |
+| Font size | `baseFontSize` | The text size. It is only the starting size, and the one you set is kept in [Scoria's own folder](/docs/app/window/) |
 
 So are auto-pairing of brackets and of Markdown (`autoPairBrackets`, `autoPairMarkdown`),
 which take effect on the next keystroke without reopening the note.
@@ -105,17 +105,16 @@ switcher's and **New tab**'s tabs always come to the front, which is what Obsidi
 
 The **Template file location** rows of Daily notes, Note composer and Unique note creator are
 file pickers, as in Obsidian: a click lists the vault's notes (every file, for the Unique note
-creator) under a **Search...** box, in Obsidian's order after 0.7.0 — a note made, moved or renamed
+creator) under a **Search...** box, in Obsidian's order — a note made, moved or renamed
 since the vault opened first in its folder; type to filter, then `Enter` or a click picks, and the path
 is stored with its extension. The × clears it, and a path naming no file is marked with a
-question-mark icon. After 0.7.0 you can also type a full path with its `.md`, such as
+question-mark icon. You can also type a full path with its `.md`, such as
 `folder/note.md`.
 
-The **Canvas** tab's settings are acted on after 0.7.0, and a change reaches an open canvas at
+The **Canvas** tab's settings are acted on, and a change reaches an open canvas at
 once: where a new canvas goes, what the mouse wheel and `Ctrl` + drag do, when card names show,
 snapping to the grid and to other cards, and the zoom at which card content is hidden. *Add
 web page* does nothing as a `Ctrl` + drag choice, because Scoria cannot make web page cards.
-In 0.7.0 these settings are not acted on.
 
 File recovery's **View** opens the snapshots with no file chosen, over the main window, since
 Scoria's Settings is a window of its own. **Clear** asks first, as Obsidian does, and then
