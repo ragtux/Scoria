@@ -71,6 +71,7 @@ uses, and Obsidian's own syntax. These pages are the syntax reference.
 |---|---|
 | [Settings](/docs/settings/) | The tabs Scoria shows, where each value comes from, which controls write |
 | [Hotkeys](/docs/hotkeys/) | How `hotkeys.json` is applied, rebinding, unbinding |
+| [Scoria plugins](/docs/plugins/) | The experimental plugins of Scoria's own: installing one, what it may do, building one |
 
 ## Reference
 

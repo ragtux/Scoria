@@ -65,7 +65,8 @@
       "title": "Settings",
       "items": [
         { "text": "Settings", "url": "/docs/settings/" },
-        { "text": "Hotkeys", "url": "/docs/hotkeys/" }
+        { "text": "Hotkeys", "url": "/docs/hotkeys/" },
+        { "text": "Scoria plugins", "url": "/docs/plugins/" }
       ]
     },
     {
