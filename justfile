@@ -26,6 +26,17 @@ test-lib:
 roundtrip vault:
     SCORIA_ROUNDTRIP_VAULT="{{vault}}" cargo test -p scoria-text --test writer_roundtrip
 
+# The same over a throwaway copy of the vault, so your own is only ever read by `cp`
+roundtrip-copy vault:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ -d "{{vault}}" ] || { echo "roundtrip-copy: no folder at {{vault}}" >&2; exit 1; }
+    copy="$(mktemp -d)"
+    trap 'rm -rf -- "$copy"' EXIT
+    cp -a -- "{{vault}}/." "$copy/"
+    echo "round-tripping a copy of {{vault}} in $copy"
+    SCORIA_ROUNDTRIP_VAULT="$copy" cargo test -p scoria-text --test writer_roundtrip
+
 # Read with a default: just evaluates every variable on every run, so a required
 # env() here would break all the other recipes when the gate vault is not set.
 gate_vault := env("SCORIA_GATE_VAULT", "")

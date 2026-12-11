@@ -7437,6 +7437,24 @@ Not covered here, by design: link rewriting on rename
 (`scoria-cache/tests/properties_corpus.rs`) have their own corpus ratchets;
 this harness drives the writer's path into them rather than their internals.
 
+**Running it over your own vault.** `just roundtrip <vault>` reads the
+vault in place and writes nothing to it; `just roundtrip-copy <vault>`
+copies it to a temporary folder first and runs over the copy, which is the
+one to use on a vault you care about. Either way, a failure names the file
+and the bytes; open an issue with the smallest file that still fails
+(issue #4). Since 2026-12-11 the harness also walks `docs/scoria-demo` and
+a fixture vault of the shapes no repository vault has — a byte order mark
+with each ending, CRLF, mixed endings, no final newline, hand-written YAML,
+links and embeds to missing files — and holds every `.obsidian` file the
+app writes, `command-palette.json` included, to its bytes in eight layouts
+Obsidian never writes. That run found four writers moving bytes: a config
+write that changed nothing still reformatted a file not in Obsidian's own
+layout (every file, every non-Obsidian layout; `hotkeys.json` and
+`types.json` even in Obsidian's, by reordering keys); `hotkeys.json` and
+`graph.json`'s colors dropped keys inside a binding or a color on the next
+whole write; and setting a property dropped the comment after its value.
+All four are fixed, each with a test.
+
 ### Properties, 2026-10-18
 
 The frontmatter block is now a typed, editable properties table in Live
