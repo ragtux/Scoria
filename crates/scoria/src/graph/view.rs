@@ -15,7 +15,7 @@ use crate::workspace::VaultState;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, Context, DispatchPhase,
     Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, ScrollWheelEvent,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, ScrollEvent,
     SharedString, Subscription, Task, TextAlign, Window,
 };
 use scoria_formats::config::{GraphColor, GraphColorGroup, GraphConfig};
@@ -1100,7 +1100,8 @@ impl GraphView {
                 if let Some(node) = self.nodes.get(ix) {
                     if matches!(node.kind, NodeKind::Note | NodeKind::Attachment) {
                         let path = node.id.clone();
-                        cx.emit(if event.modifiers.secondary() {
+                        let new_tab = event.modifiers.secondary(cx);
+                        cx.emit(if new_tab {
                             GraphEvent::OpenInNewTab(path)
                         } else {
                             GraphEvent::Open(path)
@@ -1112,7 +1113,7 @@ impl GraphView {
         cx.notify();
     }
 
-    fn scroll(&mut self, event: &ScrollWheelEvent, line_height: Pixels, cx: &mut Context<Self>) {
+    fn scroll(&mut self, event: &ScrollEvent, line_height: Pixels, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(line_height);
         self.zoom_at(wheel_zoom_factor(f32::from(delta.y)), event.position, cx);
     }
@@ -2719,15 +2720,12 @@ impl Render for GraphView {
                             }
                         });
                         let e = paint_entity.clone();
-                        window.on_mouse_event(
-                            move |event: &ScrollWheelEvent, phase, window, cx| {
-                                if phase == DispatchPhase::Bubble
-                                    && hitbox.should_handle_scroll(window)
-                                {
-                                    e.update(cx, |v, cx| v.scroll(event, line_height, cx));
-                                }
-                            },
-                        );
+                        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                            if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window)
+                            {
+                                e.update(cx, |v, cx| v.scroll(event, line_height, cx));
+                            }
+                        });
                     },
                 )
                 .size_full(),

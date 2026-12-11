@@ -68,9 +68,9 @@ On the Mac, `build.build-dir` in `~/.cargo/config.toml` keeps intermediate artif
 smbfs has no fcntl locks, which incremental compilation needs. If the share is ever mounted with the
 quarantine flag again, binaries written there make Gatekeeper prompt; point `CARGO_TARGET_DIR` at a
 local directory then.
-gpui is a git dependency pinned to a Zed release commit (see the note in `Cargo.toml`); the crates.io
-release is stale and crashes on NVIDIA. Bump the pin on its own, one release at a time, and run the
-app on a real GPU before committing.
+gpui is pinned to an exact crates.io release from its own repository, zed-industries/gpui (see the
+note in `Cargo.toml`). Bump the pin on its own, one release at a time, and run the app on a real GPU
+before committing.
 
 ```
 cargo test --workspace            # all library tests (fast)

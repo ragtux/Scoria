@@ -55,8 +55,8 @@ use gpui::{
     actions, anchored, canvas, deferred, div, img, point, prelude::*, px, Anchor, AnyElement, App,
     Bounds, BoxShadow, ClickEvent, ClipboardItem, Context, Entity, EventEmitter, FocusHandle,
     Focusable, Hsla, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ObjectFit, Pixels, Point, Render, ScrollHandle, ScrollWheelEvent, SharedString,
-    Size, Subscription, Task, Window,
+    MouseUpEvent, ObjectFit, Pixels, Point, Render, ScrollEvent, ScrollHandle, SharedString, Size,
+    Subscription, Task, Window,
 };
 use scoria_pdf::{OutlineItem, PageSize, Selection, TextItem, Theming};
 use serde_json::{json, Value};
@@ -1357,7 +1357,7 @@ impl PdfView {
     /// The wheel over the pages: scrolls, or under Ctrl zooms about the
     /// pointer one step per [`WHEEL_STEP`] pixels (observed: 100 px of wheel
     /// is three steps, about the pointer).
-    fn wheel(&mut self, event: &ScrollWheelEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(window.line_height());
         let (mut dx, mut dy) = (f32::from(delta.x), f32::from(delta.y));
         if event.modifiers.control || event.modifiers.platform {
@@ -2059,6 +2059,7 @@ impl PdfView {
                             offset: point(px(0.), px(0.)),
                             blur_radius: px(0.),
                             spread_radius: px(2.),
+                            inset: false,
                         }])
                     })
                     .child(self.find_input.clone())
@@ -2414,7 +2415,7 @@ impl PdfView {
             .h_full()
             .overflow_hidden()
             .bg(theme.tokens.pdf_background)
-            .on_scroll_wheel(cx.listener(|this, event, window, cx| this.wheel(event, window, cx)))
+            .on_scroll(cx.listener(|this, event, window, cx| this.wheel(event, window, cx)))
             .child(
                 canvas(
                     move |bounds, window, cx| {

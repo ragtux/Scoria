@@ -275,7 +275,7 @@ pub fn set_font_size(size: f32, cx: &mut gpui::App) {
 /// Ctrl+wheel over a note with "Quick font size adjustment" on: steps the
 /// theme's size and says so, so the caller stops the wheel from scrolling
 /// too. `false` (nothing done) when the setting is off or Ctrl is not held.
-pub fn quick_wheel(event: &gpui::ScrollWheelEvent, cx: &mut gpui::App) -> bool {
+pub fn quick_wheel(event: &gpui::ScrollEvent, cx: &mut gpui::App) -> bool {
     let theme = cx.global::<super::Theme>();
     if !theme.quick_font_size || !event.modifiers.control {
         return false;
@@ -311,7 +311,7 @@ pub fn quick_size_layer() -> impl gpui::IntoElement {
     gpui::canvas(
         |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal),
         |_, hitbox, window, _| {
-            window.on_mouse_event(move |event: &gpui::ScrollWheelEvent, phase, window, cx| {
+            window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, window, cx| {
                 if phase == gpui::DispatchPhase::Capture
                     && hitbox.should_handle_scroll(window)
                     && quick_wheel(event, cx)

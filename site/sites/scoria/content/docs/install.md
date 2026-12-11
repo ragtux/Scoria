@@ -112,11 +112,9 @@ cargo test --workspace            # library suites, including the conformance ra
 ./target/release/scoria ~/notes
 ```
 
-> **Note** `gpui` and `gpui_platform` are git dependencies pinned to a Zed release commit,
-> because the crates.io release is stale and crashes on NVIDIA. `libc` is pinned too, for an
-> old `xattr` in gpui's tree. Both pins are explained in the root `Cargo.toml`. This is why
-> `--locked` matters: resolving the dependencies freshly can get you a build that does not
-> run.
+> **Note** `gpui` and `gpui_platform` are pinned to an exact release, bumped one release at a
+> time after a run on a real GPU; the root `Cargo.toml` explains the pin. This is why
+> `--locked` matters: resolving the dependencies freshly can get you a build nobody has run.
 
 Use a release build. The editor reparses the whole note after each edit, on a background
 thread, and without the compiler's optimizations that takes much longer.

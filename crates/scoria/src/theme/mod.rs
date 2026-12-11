@@ -494,6 +494,7 @@ pub fn box_shadows(layers: &[value::ShadowLayer]) -> Vec<gpui::BoxShadow> {
             offset: gpui::point(gpui::px(l.x), gpui::px(l.y)),
             blur_radius: gpui::px(l.blur),
             spread_radius: gpui::px(l.spread),
+            inset: false,
         })
         .collect()
 }

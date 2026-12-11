@@ -9,7 +9,7 @@ tags:
 The reference development machine runs NixOS on Wayland with an NVIDIA GPU. The GPUI app links libxcb and libxkbcommon and loads Wayland, Vulkan, and GL at run time, so run cargo commands that touch the `scoria` crate inside `nix-shell` (see `shell.nix` at the repository root).
 
 >[!warning] Pinned dependencies
-> `gpui` and `gpui_platform` are git dependencies pinned to a Zed release commit; the crates.io release crashes on NVIDIA. `libc` is pinned in `Cargo.lock` because an old `xattr` in gpui's tree needs a constant newer libc removed. Both pins are explained in the root `Cargo.toml`.
+> `gpui`, `gpui_platform` and `gpui_http_client` are pinned to an exact crates.io release from gpui's own repository, zed-industries/gpui; the root `Cargo.toml` says why and what was run on it. Bump them together, one release at a time, and run the app on a real GPU before committing.
 
 ## Commands
 
@@ -118,7 +118,7 @@ builds the x86_64 Linux archive and creates the release through the instance API
 Forgejo Actions injects for the run. Release notes on both are the commit subjects since the
 previous tag. A tag with a hyphen in it, `v0.2.0-rc1`, is published as a prerelease.
 
-Both builds pass `--locked`, so the pinned `gpui` revision and `libc` come from `Cargo.lock`.
+Both builds pass `--locked`, so `gpui` and everything under it come from `Cargo.lock`.
 
 Both workflows sign `SHA256SUMS` with GPG when the repository holds the maintainer's key as the
 secrets `GPG_SIGNING_KEY` and `GPG_PASSPHRASE`; without them the release is published unsigned and

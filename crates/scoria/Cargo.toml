@@ -3,7 +3,9 @@ name = "scoria"
 description = "Scoria: a native Rust/GPUI knowledge base compatible with Obsidian vaults"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# Newer than the workspace's: gpui 0.3.0's `gpui-macros` calls `str::trim_prefix`, which
+# rustc 1.99 still calls unstable (checked 1.95 to 1.99 on 2026-12-11; 1.100 builds).
+rust-version = "1.100"
 repository.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -41,7 +43,6 @@ scoria-canvas.workspace = true
 scoria-pdf.workspace = true
 scoria-math.workspace = true
 scoria-mermaid.workspace = true
-lyon.workspace = true
 scoria-export.workspace = true
 scoria-audio.workspace = true
 scoria-paste.workspace = true

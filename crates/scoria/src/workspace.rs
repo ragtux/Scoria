@@ -500,15 +500,31 @@ pub const RUNNABLE: &[&str] = &[
 /// reading view's scrolling keys in its own; call once at startup with the
 /// registry that has `hotkeys.json` applied.
 pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
-    let ctx = Some("Workspace");
+    // gpui 0.3.0's `KeyBinding::new` takes a `&'static str` and no longer
+    // resolves `secondary-`; a binding built at run time goes through
+    // `KeyBinding::load`, which parses against the host OS.
+    let workspace_ctx = std::rc::Rc::new(
+        gpui::KeyBindingContextPredicate::parse("Workspace").expect("a valid context"),
+    );
+    let load = |keys: &str, id: &str, cx: &App| {
+        KeyBinding::load(
+            keys,
+            Box::new(RunCommand { id: id.into() }),
+            Some(workspace_ctx.clone()),
+            false,
+            None,
+            cx,
+        )
+        .ok()
+    };
     let bindings: Vec<KeyBinding> = registry
         .iter()
         .filter(|c| RUNNABLE.contains(&c.id.as_str()) || registry.is_community(&c.id))
         .flat_map(|c| {
-            c.hotkeys.iter().filter_map(|h| {
-                let keys = keystroke(h)?;
-                Some(KeyBinding::new(&keys, RunCommand { id: c.id.clone() }, ctx))
-            })
+            c.hotkeys
+                .iter()
+                .filter_map(|h| load(&keystroke(h)?, &c.id, cx))
+                .collect::<Vec<_>>()
         })
         .collect();
     cx.bind_keys(bindings);
@@ -519,13 +535,16 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
     // Bound here, not in `hotkeys.json`'s table, so the Hotkeys tab shows
     // the commands unbound, as Obsidian's does; a canvas or a graph keeps
     // these keys for its own zoom.
-    let zoom = |key: &str, id: &str| KeyBinding::new(key, RunCommand { id: id.into() }, ctx);
-    cx.bind_keys([
-        zoom("secondary-=", "window:zoom-in"),
-        zoom("secondary-shift-=", "window:zoom-in"),
-        zoom("secondary--", "window:zoom-out"),
-        zoom("secondary-0", "window:reset-zoom"),
-    ]);
+    let zoom: Vec<KeyBinding> = [
+        ("secondary-=", "window:zoom-in"),
+        ("secondary-shift-=", "window:zoom-in"),
+        ("secondary--", "window:zoom-out"),
+        ("secondary-0", "window:reset-zoom"),
+    ]
+    .into_iter()
+    .filter_map(|(key, id)| load(key, id, cx))
+    .collect();
+    cx.bind_keys(zoom);
     // The Tags, All properties and Outline trees, while one has the
     // keyboard: the arrows walk and fold, Enter and Space do what a click
     // does. Home, End, Escape, F2 and Delete are not theirs (2026-11-04).
@@ -3385,6 +3404,7 @@ pub(crate) fn client_frame(
                                 blur_radius: FRAME_SHADOW_BLUR,
                                 spread_radius: px(0.),
                                 offset: point(px(0.), FRAME_SHADOW_OFFSET),
+                                inset: false,
                             }])
                         })
                 })
@@ -3686,6 +3706,13 @@ pub struct Workspace {
     /// window rather than a modal, so the vault behind it stays live; the
     /// panel inside it is `settings`, which the workspace keeps either way.
     settings_window: Option<gpui::WindowHandle<SettingsWindow>>,
+    /// The Help, vault manager and Settings windows while gpui opens them:
+    /// `open_window` answers with a task, and the handle above is set when
+    /// it is done. A second command in that gap finds the task here and
+    /// opens no second window; dropping it would cancel the window.
+    help_opening: Option<Task<()>>,
+    vault_opening: Option<Task<()>>,
+    settings_opening: Option<Task<()>>,
     loading: Option<SharedString>,
     explorer: Entity<FileExplorer>,
     search: Entity<SearchPane>,
@@ -4758,6 +4785,9 @@ impl Workspace {
             help_window: None,
             vault_window: None,
             settings_window: None,
+            help_opening: None,
+            vault_opening: None,
+            settings_opening: None,
             loading: None,
             explorer,
             search,
@@ -6422,11 +6452,22 @@ impl Workspace {
                 return;
             }
         }
-        match SettingsWindow::open(view, tab, cx.weak_entity(), cx) {
-            Ok(handle) => self.settings_window = Some(handle),
-            Err(err) => self.report(format!("Could not open Settings: {err}"), cx),
+        if self.settings_opening.is_some() {
+            return;
         }
-        cx.notify();
+        let opening = SettingsWindow::open(view, tab, cx.weak_entity(), cx);
+        self.settings_opening = Some(cx.spawn(async move |this, cx| {
+            let opened = opening.await;
+            this.update(cx, |ws, cx| {
+                ws.settings_opening = None;
+                match opened {
+                    Ok(handle) => ws.settings_window = Some(handle),
+                    Err(err) => ws.report(format!("Could not open Settings: {err}"), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
     }
 
     /// Takes the Settings window down, from its own Escape or its ×.
@@ -7279,11 +7320,22 @@ impl Workspace {
             }
         }
         let main = window.window_handle();
-        match VaultManager::open(cx.weak_entity(), main, cx) {
-            Ok(handle) => self.vault_window = Some(handle),
-            Err(err) => self.report(format!("Could not open the vault manager: {err}"), cx),
+        if self.vault_opening.is_some() {
+            return;
         }
-        cx.notify();
+        let opening = VaultManager::open(cx.weak_entity(), main, cx);
+        self.vault_opening = Some(cx.spawn(async move |this, cx| {
+            let opened = opening.await;
+            this.update(cx, |ws, cx| {
+                ws.vault_opening = None;
+                match opened {
+                    Ok(handle) => ws.vault_window = Some(handle),
+                    Err(err) => ws.report(format!("Could not open the vault manager: {err}"), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
     }
 
     /// "Open help": the Help window, brought forward if it is already up.
@@ -7297,10 +7349,21 @@ impl Workspace {
             }
         }
         let main = window.window_handle();
-        match HelpWindow::open(cx.weak_entity(), main, cx) {
-            Ok(handle) => self.help_window = Some(handle),
-            Err(err) => self.report(format!("Could not open the Help window: {err}"), cx),
+        if self.help_opening.is_some() {
+            return;
         }
+        let opening = HelpWindow::open(cx.weak_entity(), main, cx);
+        self.help_opening = Some(cx.spawn(async move |this, cx| {
+            let opened = opening.await;
+            this.update(cx, |ws, cx| {
+                ws.help_opening = None;
+                match opened {
+                    Ok(handle) => ws.help_window = Some(handle),
+                    Err(err) => ws.report(format!("Could not open the Help window: {err}"), cx),
+                }
+            })
+            .ok();
+        }));
     }
 
     /// "Open sandbox vault": a fresh folder under the temporary directory
@@ -14027,14 +14090,16 @@ impl Workspace {
         self.load_group(ix, cx);
         self.load_tab(cx);
         self.refocus_main = true;
-        self.show_popout(window_id, None, cx);
+        self.show_popout(window_id, None, cx).detach();
         cx.notify();
         Some(window_id)
     }
 
-    /// Opens the gpui window for popout `window_id`, after this update:
-    /// a window's first frame is drawn inside `open_window` and reads the
-    /// workspace, which is being updated here. `recorded` is the place
+    /// Opens the gpui window for popout `window_id`, in the task this
+    /// returns: gpui opens a window from a task of its own, after this
+    /// update, so its first frame (drawn while it opens) can read the
+    /// workspace. Dropping the task before it is done cancels the window;
+    /// a caller with nothing to wait for detaches it. `recorded` is the place
     /// `workspace.json` gave the window and whether it was maximized; a
     /// new window, or one recorded off every display, opens centered. A
     /// desktop that gives no window is reported, and the groups the window
@@ -14044,7 +14109,7 @@ impl Workspace {
         window_id: u64,
         recorded: Option<(WindowBounds, bool)>,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Task<()> {
         if let Some(w) = self.windows.iter_mut().find(|w| w.id == window_id) {
             let (width, height) = crate::popout::INNER_SIZE;
             w.opened_for = Some(
@@ -14053,10 +14118,10 @@ impl Workspace {
                     .map_or((width as i32, height as i32), |(b, _)| (b.width, b.height)),
             );
         }
-        let this = cx.entity();
-        cx.defer(move |cx| {
-            let bounds = popout_placement(recorded, cx);
-            let opened = PopoutWindow::open(this.clone(), window_id, bounds, cx);
+        let bounds = popout_placement(recorded, cx);
+        let opening = PopoutWindow::open(cx.entity(), window_id, bounds, cx);
+        cx.spawn(async move |this, cx| {
+            let opened = opening.await;
             this.update(cx, |ws, cx| match opened {
                 Ok(handle) => {
                     if let Some(w) = ws.windows.iter_mut().find(|w| w.id == window_id) {
@@ -14068,8 +14133,9 @@ impl Workspace {
                     ws.report(format!("Could not open a window: {err}"), cx);
                     ws.drop_popout(window_id, cx);
                 }
-            });
-        });
+            })
+            .ok();
+        })
     }
 
     /// Reopens the popouts `workspace.json` recorded, at their recorded
@@ -14096,16 +14162,25 @@ impl Workspace {
             return;
         }
         order.sort_by_key(|(id, _)| Some(*id) == active);
-        for (id, recorded) in order {
-            self.show_popout(id, recorded, cx);
-        }
-        if active.is_none() {
-            let main = self.main_window;
-            cx.defer(move |cx| {
-                main.update(cx, |_, window, _| window.activate_window())
-                    .ok();
-            });
-        }
+        let opening: Vec<Task<()>> = order
+            .into_iter()
+            .map(|(id, recorded)| self.show_popout(id, recorded, cx))
+            .collect();
+        // The vault window is raised once the popouts are up, which with
+        // gpui opening each in a task of its own is after these finish.
+        let raise_main = active.is_none().then_some(self.main_window);
+        cx.spawn(async move |_, cx| {
+            for task in opening {
+                task.await;
+            }
+            if let Some(main) = raise_main {
+                cx.update(|cx| {
+                    main.update(cx, |_, window, _| window.activate_window())
+                        .ok();
+                });
+            }
+        })
+        .detach();
     }
 
     /// Closes popout `id`'s groups, which takes its node with the last
@@ -15610,7 +15685,7 @@ impl Workspace {
                     .h(px(34.))
                     .w(px(200.))
                     .min_w(px(60.))
-                    .flex_shrink()
+                    .flex_shrink(1.)
                     .pt(px(1.))
                     .px(px(4.))
                     .pb(px(4.))

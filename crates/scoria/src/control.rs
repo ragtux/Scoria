@@ -26,7 +26,7 @@ use crate::workspace::{context_names, ViewMode, Workspace};
 use gpui::{
     point, prelude::*, px, size, AnyWindowHandle, App, AsyncApp, Keystroke, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, ScrollDelta,
-    ScrollWheelEvent, TouchPhase, Window, WindowHandle,
+    ScrollEvent, ScrollSource, TouchPhase, Window, WindowHandle,
 };
 use scoria_control::net::{UnixListener, UnixStream};
 use scoria_control::{Request, Response};
@@ -470,11 +470,17 @@ fn handle(
         }
         "keys" => {
             let names = request.str_list("keys")?;
-            let strokes = names
-                .iter()
-                .map(|name| Keystroke::parse(name).map_err(|error| error.to_string()))
-                .collect::<Result<Vec<_>, String>>()?;
             ctl.input(request.opt_str("window"), |window, cx| {
+                // gpui 0.3.0's `Keystroke::parse` wants a `&'static str` and
+                // refuses `secondary-`; `parse_with_os` takes a borrow and
+                // resolves it for the host, as the old `parse` did.
+                let os = cx.platform_info().os;
+                let strokes = names
+                    .iter()
+                    .map(|name| {
+                        Keystroke::parse_with_os(name, os).map_err(|error| error.to_string())
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
                 let handled = strokes
                     .into_iter()
                     .map(|stroke| window.dispatch_keystroke(stroke, cx))
@@ -635,11 +641,14 @@ fn handle(
             let modifiers = modifiers(request)?;
             ctl.input(request.opt_str("window"), |window, cx| {
                 window.dispatch_event(
-                    PlatformInput::ScrollWheel(ScrollWheelEvent {
+                    PlatformInput::Scroll(ScrollEvent {
                         position,
                         delta,
                         modifiers,
                         touch_phase: TouchPhase::Moved,
+                        // What the platform reports for a mouse wheel (or a
+                        // trackpad); `Touch` is gpui's own touchscreen pan.
+                        source: ScrollSource::Pointer,
                     }),
                     cx,
                 );

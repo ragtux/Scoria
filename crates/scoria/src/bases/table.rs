@@ -326,7 +326,7 @@ impl BasesView {
             // when the pane is shorter, so the foot follows the last row or
             // sits at the pane's bottom; without one it takes the pane.
             let scroller = if footer.is_some() {
-                scroller.h(px(content_height)).flex_shrink()
+                scroller.h(px(content_height)).flex_shrink(1.)
             } else {
                 scroller.flex_1()
             };

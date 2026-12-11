@@ -27,8 +27,8 @@ use crate::workspace::{
 };
 use gpui::{
     actions, anchored, deferred, div, point, prelude::*, px, size, AnyWindowHandle, App, Bounds,
-    Context, FocusHandle, Focusable, FontWeight, KeyBinding, SharedString, WeakEntity, Window,
-    WindowBounds, WindowHandle, WindowOptions,
+    Context, FocusHandle, Focusable, FontWeight, KeyBinding, SharedString, Task, WeakEntity,
+    Window, WindowBounds, WindowHandle, WindowOptions,
 };
 use scoria_vault::VaultRegistry;
 use std::path::PathBuf;
@@ -182,7 +182,7 @@ impl VaultManager {
         workspace: WeakEntity<Workspace>,
         main: AnyWindowHandle,
         cx: &mut App,
-    ) -> anyhow::Result<WindowHandle<VaultManager>> {
+    ) -> Task<anyhow::Result<WindowHandle<VaultManager>>> {
         let (w, h) = WINDOW_SIZE;
         let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
         cx.open_window(

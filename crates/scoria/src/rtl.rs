@@ -16,8 +16,8 @@
 
 use gpui::{
     point, px, relative, App, Bounds, Element, ElementId, GlobalElementId, HighlightStyle,
-    InspectorElementId, IntoElement, LayoutId, LineLayout, Pixels, Point, ShapedLine, SharedString,
-    Style, TextAlign, TextRun, TextStyle, Window, WrappedLine,
+    InspectorElementId, LayoutId, LineLayout, Pixels, Point, ShapedLine, SharedString, Style,
+    TextAlign, TextRun, TextStyle, Window, WrappedLine,
 };
 use std::cell::RefCell;
 use std::ops::Range;
@@ -243,14 +243,6 @@ fn layout_rows(
         .and_then(|lines| lines.into_iter().next())
         .unwrap_or_default();
     rtl_rows(window, text, &line, &runs, size, Some(width))
-}
-
-impl IntoElement for RtlText {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
 }
 
 impl Element for RtlText {

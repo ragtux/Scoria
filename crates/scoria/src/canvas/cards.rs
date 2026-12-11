@@ -950,14 +950,6 @@ impl Scaled {
     }
 }
 
-impl IntoElement for Scaled {
-    type Element = Scaled;
-
-    fn into_element(self) -> Scaled {
-        self
-    }
-}
-
 impl Element for Scaled {
     type RequestLayoutState = DivFrameState;
     type PrepaintState = Option<Hitbox>;

@@ -142,9 +142,9 @@ The interface is [GPUI](https://gpui.rs), the GPU-accelerated toolkit built for 
 editor. The editor and the reading view are custom GPUI elements that shape and paint only
 what is visible.
 
-`gpui` and `gpui_platform` are git dependencies pinned to a Zed release commit, because the
-crates.io release is stale and crashes on NVIDIA. The pin is bumped deliberately, one release
-at a time, and the app is run on a real GPU before the bump is committed.
+`gpui` and `gpui_platform` are pinned to an exact crates.io release from gpui's own
+repository. The pin is bumped deliberately, one release at a time, and the app is run on a real
+GPU before the bump is committed.
 
 ## Where the source is
 

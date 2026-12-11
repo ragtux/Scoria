@@ -159,9 +159,9 @@ cd scoria-v0.8.0-x86_64-unknown-linux-gnu
   <h2>From source</h2>
   <p class="lede">
     The repository builds with a stable toolchain pinned by <code>rust-toolchain.toml</code>.
-    The one thing to know is that <code>gpui</code> is a git dependency pinned to a Zed release
-    commit — the crates.io release is stale and crashes on NVIDIA — so build with
-    <code>--locked</code> and let <code>Cargo.lock</code> decide.
+    The one thing to know is that <code>gpui</code> is pinned to an exact release, bumped one
+    release at a time after a run on a real GPU, so build with <code>--locked</code> and let
+    <code>Cargo.lock</code> decide.
   </p>
   <figure class="code"><span class="code-lang">shell</span><pre><code>git clone https://github.com/ragtux/scoria
 cd scoria

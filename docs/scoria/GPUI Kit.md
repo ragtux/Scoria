@@ -28,7 +28,7 @@ Scoria's success criterion is "indistinguishable from Obsidian, byte-compatible 
 
 **One Markdown parser.** The ground rule in `CLAUDE.md` is that `scoria-markdown` alone feeds the editor, reading view, cache and link rewriting. The kit's two largest components — the Markdown renderer and the code editor — each carry their own tokenizer and would never render OFM (wikilinks, embeds, callouts, block references) against the 1000-note corpus the way Obsidian does. They are the components that look most useful and the ones Scoria is forbidden to use.
 
-**The GPUI pin.** [[Development#Environment]] explains why `gpui` is a git dependency on a Zed release commit: the crates.io release crashed on NVIDIA. The pin is bumped one Zed release at a time and run on a real GPU before it is committed. Adopting the kit means taking its `gpui-pre` snapshot, on its schedule, and giving that control up.
+**The GPUI pin.** [[Development#Environment]] explains the `gpui` pin: an exact crates.io release from gpui's own repository (a Zed release commit until 0.3.0). The pin is bumped one release at a time and run on a real GPU before it is committed. Adopting the kit means taking its `gpui-pre` snapshot, on its schedule, and giving that control up.
 
 A smaller point: every kit component that holds its own state (dock layout, table columns, split sizes) is one more place that is not `workspace.json`, and the vault folder is the only source of truth.
 

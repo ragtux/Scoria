@@ -113,9 +113,6 @@ limu = "=0.2.1"
 # Already in the tree through krilla; scoria-mermaid shapes diagram text with
 # it to measure it as the browser's canvas does (HarfBuzz's own port).
 rustybuzz = "0.20"
-# Already in the tree through gpui, whose PathBuilder takes lyon's stroke
-# options; the app names its caps and joins for Mermaid diagrams' strokes.
-lyon = "1"
 # Rasterizes the KaTeX glyphs for the app to paint as images: gpui's own font
 # database prunes a face with no `m` glyph (every KaTeX size face) and cannot
 # tell the KaTeX italics from the uprights (no italic flag in the files).
@@ -129,18 +126,21 @@ image = "0.25"
 # Already in the tree through gpui; the app needs it for the local civil
 # date a daily note is named after and a template's `{{date}}` renders.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-# gpui is pinned to a Zed release commit rather than the crates.io release: the crates.io 0.2.2
-# bundles blade 0.7.1, whose unconditional ray-tracing request fails vkCreateDevice on NVIDIA.
-# Zed v1.3.6 (2026) is known to run on the development machine and builds with rustc 1.95.
+# gpui is the crates.io release from its own repository, github.com/zed-industries/gpui (tag
+# v0.3.0, published 2026-12-09); Zed's repository no longer carries `crates/gpui`, so the Zed
+# release commit pinned before (v1.3.6) gets no further releases. Pinned exactly: gpui is 0.x and
+# its API moves between releases. It renders with wgpu 31 on Linux (Vulkan, or GLES where there
+# is none), Metal on macOS and Direct3D 11 on Windows. The old crates.io 0.2.2 bundled blade 0.7.1,
+# whose unconditional ray-tracing request failed vkCreateDevice on NVIDIA; 0.3.0 has no blade and
+# ran on the development machine's NVIDIA GPU on 2026-12-11. gpui builds with the toolchain in its
+# own `rust-toolchain.toml` (1.100.0) and promises no MSRV.
 # Bump deliberately, one release at a time, and re-run `cargo run -p scoria` on a real GPU.
-# Cargo.lock also pins libc to 0.2.189: gpui -> http_client -> async-tar -> xattr 0.2.3 reads
-# `libc::ENOATTR`, which libc 0.2.190 removed on Linux. Drop the pin once async-tar moves to xattr 1.x.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "4ce18741ad2ea007cb20a1dd96d2a170d224cc01" }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "4ce18741ad2ea007cb20a1dd96d2a170d224cc01", features = ["font-kit", "wayland", "x11"] }
-# gpui's own HTTP trait, from the same commit: `img()` fetches a URI through whatever client
-# the app sets, and the default one refuses every request. Scoria's client is `crates/scoria/src/
-# remote.rs`, over ureq.
-http_client = { git = "https://github.com/zed-industries/zed", rev = "4ce18741ad2ea007cb20a1dd96d2a170d224cc01" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] }
+# gpui's own HTTP trait, published with it as `gpui_http_client`: `img()` fetches a URI through
+# whatever client the app sets, and the default one refuses every request. Scoria's client is
+# `crates/scoria/src/remote.rs`, over ureq.
+http_client = { package = "gpui_http_client", version = "=0.3.0" }
 # Fetches remote images (`![alt](https://...)`) for gpui's `img()`: blocking, one thread per
 # request, rustls on ring with the webpki roots, so no system TLS library and no cmake.
 ureq = "3"
@@ -155,7 +155,7 @@ raw-window-handle = "0.6"
 smallvec = "1"
 x11rb = { version = "0.13", default-features = false }
 objc2 = "0.6"
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
 # Export to PDF writes its pages with krilla (MIT OR Apache-2.0): a pure Rust
 # PDF writer that embeds and subsets the fonts it is handed. `simple-text` is
 # off: `scoria-export` lays the pages out and hands krilla positioned glyphs.

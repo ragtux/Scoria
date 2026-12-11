@@ -648,13 +648,6 @@ struct Deferred {
     child: Option<AnyElement>,
 }
 
-impl IntoElement for Deferred {
-    type Element = Deferred;
-    fn into_element(self) -> Deferred {
-        self
-    }
-}
-
 impl Element for Deferred {
     type RequestLayoutState = ();
     type PrepaintState = ();

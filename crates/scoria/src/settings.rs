@@ -41,7 +41,7 @@ use gpui::{
     px, size, uniform_list, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
     FontWeight, Hsla, KeyBinding, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba, ScrollHandle, ScrollStrategy, SharedString,
-    Subscription, UniformListScrollHandle, WeakEntity, Window, WindowBounds, WindowHandle,
+    Subscription, Task, UniformListScrollHandle, WeakEntity, Window, WindowBounds, WindowHandle,
     WindowOptions,
 };
 use scoria_commands::{hotkey_label, keystroke, Command};
@@ -7196,15 +7196,18 @@ pub struct SettingsWindow {
 
 impl SettingsWindow {
     /// Opens the window on `tab`, with the workspace's own panel inside it.
+    ///
+    /// gpui opens a window from a task of its own, so the handle comes
+    /// later; dropping the task before it is done cancels the window.
     pub fn open(
         view: Entity<SettingsView>,
         tab: Option<Tab>,
         workspace: WeakEntity<Workspace>,
         cx: &mut App,
-    ) -> anyhow::Result<WindowHandle<SettingsWindow>> {
+    ) -> Task<anyhow::Result<WindowHandle<SettingsWindow>>> {
         let (w, h) = WINDOW_SIZE;
         let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
-        let handle = cx.open_window(
+        cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(640.), px(480.))),
@@ -7224,25 +7227,23 @@ impl SettingsWindow {
                         .ok();
                     true
                 });
+                // Subscribed here, where the window already has its
+                // handle, rather than after `open_window` returned one.
+                let handle = window.window_handle();
+                let gone = workspace.upgrade().map(|workspace| {
+                    cx.observe_release(&workspace, move |_, cx| {
+                        handle
+                            .update(cx, |_, window, _| window.remove_window())
+                            .ok();
+                    })
+                });
                 cx.new(|cx| SettingsWindow {
                     view,
                     focus_handle: cx.focus_handle(),
-                    _workspace_gone: None,
+                    _workspace_gone: gone,
                 })
             },
-        )?;
-        if let Some(workspace) = workspace.upgrade() {
-            let window = handle;
-            let gone = cx.observe_release(&workspace, move |_, cx| {
-                window
-                    .update(cx, |_, window, _| window.remove_window())
-                    .ok();
-            });
-            handle
-                .update(cx, |root, _, _| root._workspace_gone = Some(gone))
-                .ok();
-        }
-        Ok(handle)
+        )
     }
 
     /// Escape with nothing inside the panel focused still closes the
@@ -7286,7 +7287,16 @@ mod tests {
     use super::*;
 
     fn stroke(s: &str) -> Keystroke {
-        Keystroke::parse(s).unwrap()
+        // gpui 0.3: `Keystroke::parse` takes a `&'static str`; a run-time
+        // string goes through `parse_with_os`.
+        let os = if cfg!(target_os = "macos") {
+            gpui::OperatingSystem::Mac
+        } else if cfg!(target_os = "windows") {
+            gpui::OperatingSystem::Windows
+        } else {
+            gpui::OperatingSystem::Linux
+        };
+        Keystroke::parse_with_os(s, os).unwrap()
     }
 
     /// The primary modifier is `Mod` on every platform: Ctrl on Linux and

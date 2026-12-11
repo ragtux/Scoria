@@ -23,7 +23,7 @@
 //! font, gpui having no way to turn text on its side.
 
 use super::*;
-use gpui::{DispatchPhase, ScrollWheelEvent};
+use gpui::{DispatchPhase, ScrollEvent};
 
 /// `--tab-stacked-header-width`.
 pub(super) const HEADER_WIDTH: f32 = 40.;
@@ -335,7 +335,7 @@ impl Workspace {
                             window.on_next_frame(move |_, cx| cx.notify(entity));
                         }
                         let weak = weak.clone();
-                        window.on_mouse_event(move |e: &ScrollWheelEvent, phase, _, cx| {
+                        window.on_mouse_event(move |e: &ScrollEvent, phase, _, cx| {
                             if phase != DispatchPhase::Capture || !b.contains(&e.position) {
                                 return;
                             }
@@ -417,12 +417,14 @@ impl Workspace {
                     blur_radius: px(0.),
                     spread_radius: px(0.),
                     offset: point(px(-1.), px(0.)),
+                    inset: false,
                 },
                 BoxShadow {
                     color: gpui::hsla(0., 0., 0., 0.05),
                     blur_radius: px(8.),
                     spread_radius: px(0.),
                     offset: point(px(-8.), px(0.)),
+                    inset: false,
                 },
             ])
             .cursor_pointer()
@@ -608,6 +610,7 @@ fn vertical_title(title: SharedString, color: Hsla) -> impl IntoElement {
             let top = f32::from(b.origin.y) + TITLE_TOP + TITLE_PAD;
             let bounds = Bounds::new(point(px(left), px(top)), gpui::size(px(w), px(h)));
             let _ = window.paint_image(
+                bounds,
                 bounds,
                 gpui::Corners::default(),
                 image.image.clone(),
