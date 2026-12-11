@@ -41,6 +41,7 @@ mod gutter;
 mod help;
 mod hover_preview;
 mod inline_field;
+mod main_window;
 mod math;
 mod media;
 mod mentions;
@@ -460,11 +461,18 @@ fn main() {
         WindowDecorations::Client
     };
 
-    gpui::Application::with_platform(zoom::ZoomPlatform::wrap(gpui_platform::current_platform(
-        false,
-    )))
-    .with_assets(assets::Assets)
-    .run(move |cx: &mut App| {
+    let app = gpui::Application::with_platform(zoom::ZoomPlatform::wrap(
+        gpui_platform::current_platform(false),
+    ))
+    .with_assets(assets::Assets);
+    // macOS keeps the app running when its last window closes, and then the
+    // Dock icon or the Finder launching it again is this event, not a new
+    // process: it brings the main window back. Only macOS sends it, and only
+    // when no window is open.
+    app.on_reopen(|cx| {
+        main_window::ensure(cx);
+    });
+    app.run(move |cx: &mut App| {
         cx.set_global(theme);
         // Remote images (`![alt](https://...)`) load through gpui's `img()`,
         // which fetches with the app's HTTP client; the default refuses all.
@@ -478,85 +486,96 @@ fn main() {
         cx.set_global(Commands(registry));
 
         let (width, height) = args.size.unwrap_or((1400.0, 900.0));
-        let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
-        let vault = args.vault.clone();
-        let window = cx
-            .open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Scoria".into()),
-                        // What hides the caption on Windows and macOS,
-                        // where `window_decorations` is not read at all:
-                        // the window keeps the system's shadow and resize
-                        // border and loses only the title bar, which is
-                        // the frame Obsidian draws there. macOS keeps its
-                        // traffic lights, at the point Obsidian's window
-                        // options put them; the workspace pads the header
-                        // under them (see `frame_left_space`).
-                        appears_transparent: (cfg!(target_os = "windows")
-                            || cfg!(target_os = "macos"))
-                            && frame != "native",
-                        traffic_light_position: (cfg!(target_os = "macos") && frame != "native")
-                            .then(|| point(px(19.), px(12.))),
-                    }),
-                    // The see-through title bar would otherwise drag
-                    // the window from a press on a tab; see
-                    // `frame_window_options`.
-                    is_movable: !(cfg!(target_os = "macos") && frame != "native"),
-                    // KWin only honours the xdg-activation token that
-                    // `activate_window` asks for when it can tie it to an
-                    // application, which is what this id is for.
-                    app_id: Some("scoria".into()),
-                    window_decorations: Some(decorations),
-                    // A client-drawn frame paints its shadow in a margin
-                    // around the content, which has to be see-through.
-                    // Only Linux draws that margin: Windows keeps the
-                    // system's shadow outside the window, so a
-                    // transparent background there would only show the
-                    // desktop through the app's own rounded corners.
-                    window_background: match decorations {
-                        WindowDecorations::Client if !cfg!(target_os = "windows") => {
-                            WindowBackgroundAppearance::Transparent
-                        }
-                        _ => WindowBackgroundAppearance::Opaque,
+        // `theme: "system"` follows the desktop, which is Obsidian's default
+        // and what a vault with no theme key means; only a window can say
+        // which the desktop is.
+        let follows_system = appearance
+            .as_ref()
+            .is_some_and(|a| !matches!(a.theme.as_deref(), Some("moonstone") | Some("obsidian")));
+        // How a main window is opened: now, and again on macOS after the
+        // last one was closed (see `main_window`).
+        let open: main_window::Opener =
+            std::rc::Rc::new(move |vault: Option<std::path::PathBuf>, cx: &mut App| {
+                let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
+                let window = cx.open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        titlebar: Some(TitlebarOptions {
+                            title: Some("Scoria".into()),
+                            // What hides the caption on Windows and macOS,
+                            // where `window_decorations` is not read at all:
+                            // the window keeps the system's shadow and resize
+                            // border and loses only the title bar, which is
+                            // the frame Obsidian draws there. macOS keeps its
+                            // traffic lights, at the point Obsidian's window
+                            // options put them; the workspace pads the header
+                            // under them (see `frame_left_space`).
+                            appears_transparent: (cfg!(target_os = "windows")
+                                || cfg!(target_os = "macos"))
+                                && frame != "native",
+                            traffic_light_position: (cfg!(target_os = "macos")
+                                && frame != "native")
+                                .then(|| point(px(19.), px(12.))),
+                        }),
+                        // The see-through title bar would otherwise drag
+                        // the window from a press on a tab; see
+                        // `frame_window_options`.
+                        is_movable: !(cfg!(target_os = "macos") && frame != "native"),
+                        // KWin only honours the xdg-activation token that
+                        // `activate_window` asks for when it can tie it to an
+                        // application, which is what this id is for.
+                        app_id: Some("scoria".into()),
+                        window_decorations: Some(decorations),
+                        // A client-drawn frame paints its shadow in a margin
+                        // around the content, which has to be see-through.
+                        // Only Linux draws that margin: Windows keeps the
+                        // system's shadow outside the window, so a
+                        // transparent background there would only show the
+                        // desktop through the app's own rounded corners.
+                        window_background: match decorations {
+                            WindowDecorations::Client if !cfg!(target_os = "windows") => {
+                                WindowBackgroundAppearance::Transparent
+                            }
+                            _ => WindowBackgroundAppearance::Opaque,
+                        },
+                        window_min_size: Some(size(px(480.), px(320.))),
+                        icon: custom_window_icon(),
+                        ..Default::default()
                     },
-                    window_min_size: Some(size(px(480.), px(320.))),
-                    icon: custom_window_icon(),
-                    ..Default::default()
-                },
-                |window, cx| cx.new(|cx| Workspace::new(vault, window, cx)),
-            )
-            .expect("open main window");
-        // Now there is a window to ask: `theme: "system"` follows the
-        // desktop, which is Obsidian's default and what a vault with no
-        // theme key means.
-        if let Some(a) = appearance {
-            let follows_system =
-                !matches!(a.theme.as_deref(), Some("moonstone") | Some("obsidian"));
-            if follows_system {
-                let dark = window
-                    .update(cx, |_, window, _| {
-                        matches!(
-                            window.appearance(),
-                            WindowAppearance::Dark | WindowAppearance::VibrantDark
-                        )
-                    })
-                    .unwrap_or(true);
-                window
-                    .update(cx, |ws, _, cx| ws.set_system_dark(dark, cx))
-                    .ok();
-            }
-        }
+                    |window, cx| cx.new(|cx| Workspace::new(vault, window, cx)),
+                )?;
+                // Now there is a window to ask.
+                if follows_system {
+                    let dark = window
+                        .update(cx, |_, window, _| {
+                            matches!(
+                                window.appearance(),
+                                WindowAppearance::Dark | WindowAppearance::VibrantDark
+                            )
+                        })
+                        .unwrap_or(true);
+                    window
+                        .update(cx, |ws, _, cx| ws.set_system_dark(dark, cx))
+                        .ok();
+                }
+                Ok(window)
+            });
+        let window = main_window::init(args.vault.clone(), open, cx).expect("open main window");
         cx.on_action(move |_: &Quit, cx| {
-            // Save the note and the layout before the window goes away.
-            window.update(cx, |ws, _, cx| ws.on_quit(cx)).ok();
+            // Save the note and the layout before the window goes away. The
+            // window is the main window as it is now: on macOS the one this
+            // run opened may have been closed and another opened since.
+            if let Some(main) = main_window::handle(cx) {
+                main.update(cx, |ws, _, cx| ws.on_quit(cx)).ok();
+            }
             control::cleanup();
             cx.quit();
         });
         // Ctrl+Q is not the only way out: closing the window from the
-        // titlebar quits too, and a socket file left behind makes the next
-        // run look like one that is already listening.
+        // titlebar quits too on Linux and Windows (on macOS the app stays,
+        // as macOS apps do, until it is quit from the Dock), and a socket
+        // file left behind makes the next run look like one that is
+        // already listening.
         cx.on_app_quit(|_| {
             control::cleanup();
             // A recording still being encoded is finished first.
@@ -568,10 +587,10 @@ fn main() {
         // Bound before the startup flags are applied, so `--control`
         // composes with `--note`, `--source` and the rest of them.
         if let Some(path) = args.control.clone() {
-            control::start(path, control::Scope::Full, window, cx);
+            control::start(path, control::Scope::Full, cx);
         }
         if let Some(path) = handover.clone() {
-            control::start(path, control::Scope::Instance, window, cx);
+            control::start(path, control::Scope::Instance, cx);
         }
 
         let note = args.note.clone();
