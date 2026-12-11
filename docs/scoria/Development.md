@@ -143,11 +143,44 @@ confirms the archive came out of this workflow at that commit. Private vulnerabi
 enabled on the GitHub repository, and `SECURITY.md` at the root is the policy.
 
 > [!warning] The macOS binary is untested, and Windows is only smoke-tested
-> CI runs `cargo check -p scoria` on both and the release job is the first thing that links them.
-> Nothing is code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen will both
-> object. Linux x86_64 is the build that runs on the reference machine; see
+> CI builds the app on all three runners and launches it (below), but the runners have no real
+> GPU. Nothing is code-signed or notarized yet, so macOS Gatekeeper and Windows SmartScreen will
+> both object. Linux x86_64 is the build that runs on the reference machine; see
 > [[#Windows smoke test, 2026-10-20]] and [[#Windows smoke test, 2026-10-22]] for what the Windows one was
 > seen to do.
+
+**The launch step.** `ci.yml` builds the app (debug) and `release.yml` the binary that ships,
+and both then run `tools/ci/launch-check.sh` on each runner: `--help` and `--version` must print
+into a redirected stdout (scoria.exe is a GUI-subsystem program, and the step runs under bash,
+which waits for one where PowerShell would not), then
+`crates/scoria-control/examples/launch_check.rs` starts the app on a throwaway vault with
+`--control`, waits for the socket, opens a note, waits for three painted frames, checks `state`
+names the note, and quits it over the socket, failing on a crash, a timeout or a non-zero exit.
+On Linux the app runs on Xvfb with lavapipe and openbox — gpui's X11 backend maps its window but
+never starts drawing without a window manager — and the screen is read back with `xwd` and must
+hold more than 200 colors. Windows draws with WARP and macOS with the runner's virtual GPU, so
+this catches a crash on start, not a fault on real hardware. Run it locally with
+`tools/ci/launch-check.sh target/release/scoria` (on NixOS inside `nix-shell`, with `xvfb`,
+`openbox`, `xwd` and `imagemagick` on the path, or `SCORIA_LAUNCH_DISPLAY=native` to use your own
+display).
+
+**Signing, when the certificates exist** (issue #55). macOS: `tools/macos-app/sign.sh` signs
+`Scoria.app` with the hardened runtime and `tools/macos-app/entitlements.plist`, notarizes it
+with `notarytool` and staples the ticket; the release's Package step runs it after `bundle.sh`,
+and it does nothing unless these repository secrets exist: `APPLE_CERTIFICATE_P12` (the
+Developer ID Application certificate with its key, exported as .p12, base64),
+`APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` (`Developer ID Application: <name>
+(<team id>)`), `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` (an app-specific password).
+The release notes say the macOS app is signed when `APPLE_CERTIFICATE_P12` is set. None of it has
+run: the entitlements (JIT for the plugin host, the microphone for the recorder) are to be
+checked on the first signed build, and `Info.plist.in` still lacks `NSMicrophoneUsageDescription`.
+Windows has no step yet, because how `signtool` gets the key depends on what is bought: since June
+2023 an OV or EV code-signing certificate's key has to live on a hardware token or a cloud HSM,
+so there is no .pfx to put in a secret. Azure Trusted Signing (an account, a certificate profile
+and an app registration whose client id, tenant id and secret become secrets, used through
+`azure/trusted-signing-action` after the build) or a CA's cloud signing service (DigiCert
+KeyLocker, SSL.com eSigner) are the two shapes that work on a hosted runner; either signs
+`scoria.exe` with `/fd SHA256` and an RFC 3161 timestamp before the Package step zips it.
 
 ### Windows smoke test, 2026-10-20
 
