@@ -469,7 +469,8 @@ hand run's reading of the paste, bounded the link rule, and found D49.
 | D46 | A link in a card: Obsidian follows it once the card is selected, in the current tab on a click and a new tab on Ctrl+click; Scoria followed it only on Ctrl+click, selected or not, in the current tab | **fixed** ([[Specification#A link in a card is followed only once the card is selected]]); read back, all four cases |
 | D47 | *Add note from vault*: Obsidian puts the card's corner where the menu was opened and writes it first in `nodes`, under the others; Scoria centred it in the view and wrote it last | **fixed**, and *Add card* takes the menu's point too ([[Specification#Where a new card goes, and where in the array]]; test `a_card_sent_to_the_back_is_first_in_the_array`); read back: (-690, 808) for a menu at (-689.6, 808.2), index 0 of 23 |
 | D48 | Export as image on a display scaled 1.5: Obsidian's estimate and PNG are in device pixels (`3,375px x 2,115px`, the file 3375 by 2235 with the logo); Scoria's estimate was `2,250px x 1,410px` | **fixed** ([[Specification#Export as image is in device pixels]]; test `the_image_is_in_device_pixels`); read back: `3,375px x 2,115px` |
-| D49 | Found by the probe: a connector dragged out and dropped on empty background raises a menu, *Add card* and *Add note from vault*, in Obsidian; Scoria makes a text card at once | open: not built, the kind not agreed |
+| D49 | Found by the probe: a connector dragged out and dropped on empty background raises a menu, *Add card* and *Add note from vault*, in Obsidian; Scoria made a text card at once | **fixed**, built to the probe's `s06` ([[Specification#A connector dot, pressed and not dragged]]; test `a_connected_card_faces_the_drop_point`); read back: Escape and a click away make nothing, *Add card* a card at (1100, 270) for a drop at (1100, 300), *Add note from vault* a file card at (1100, 100), first in `nodes` |
+| D50 | Ctrl+D on a canvas: nothing in Obsidian (the probe, and checked by hand on 2026-12-10); Scoria duplicated the selection | **fixed**: the binding and its action are gone, and the specification's line that said it duplicates is corrected |
 | — | The key order of the two cards Scoria made (`id`, `x`, `y`, `width`, `height`, `type`, …), which Obsidian's next save of the canvas wrote as `id`, `type`, `file` or `text`, `x`, … | no difference: Obsidian wrote its own new file card in the first order too, and the rewrite on a later save is the rule the Writer gate's day 5 settled |
 
 **Matched.** The copied card's bytes; the pasted card selected; a double-clicked card's size and
@@ -493,6 +494,12 @@ Scoria's exported PNG ([[Specification#Not settled: day 5]]).
 
 No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-10b`.
 
+**After the day's snapshot.** At 22:36 Obsidian was opened once more, to check Ctrl+D, and at
+22:37 `PLMCRZY Mindmap.canvas` lost the two pasted cards, `d7f24f6f03b14624` and
+`46a9a808e7f6d381`, and nothing else: the file is the 29 cards and 30 edges it had before the
+day. **You**, in Obsidian, by hand. `app.json`, `appearance.json` and `core-plugins.json` were
+rewritten byte-identical by that launch. The snapshot after it is `snapshot-2026-12-10c`.
+
 ## The verdict
 
 Not run yet.
@@ -506,4 +513,4 @@ Not run yet.
 | 2 | 2026-12-07 | socket, headless sway | by hand | D17–D26: 9 fixed (D17–D25), D26 carried to day 3, D4 of day 1 closed as matched; Obsidian's Outgoing links pane not read, carried to day 3; see [[#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]] | all gestures of the day (Scoria, Obsidian, you) and Obsidian's `showRibbon` from before it; none unattributed; baseline `snapshot-2026-12-07` | passed, bar Outgoing links |
 | 3 | 2026-12-07 | socket, headless sway | by hand | D26–D37: 8 fixed (D26–D33), 4 accepted (D34–D37), 1 listed; day 2's Outgoing links read; see [[#Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-07b` | passed |
 | 4 | 2026-12-10 | socket, on the desktop | by hand | D38–D43: 4 fixed (D38–D40, D43), 2 accepted (D41, D42); previous and next daily note read by a probe; day 3's two unread items read; see [[#Day 4, 2026-12-10 — Daily notes, Templates, Note composer]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10` | passed |
-| 5 | 2026-12-10 | socket, on the desktop under X11 | by hand | D44–D49: 5 fixed (D44–D48), D49 found by the probe and open; the five Canvas settings read by Scoria; see [[#Day 5, 2026-12-10 — Canvas]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10b` | passed, bar D49 |
+| 5 | 2026-12-10 | socket, on the desktop under X11 | by hand | D44–D50: all 7 fixed (D49 and D50 found by the probe); the five Canvas settings read by Scoria; see [[#Day 5, 2026-12-10 — Canvas]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10c`, after your removal of the two pasted cards | passed |
