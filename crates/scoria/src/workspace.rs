@@ -10002,6 +10002,13 @@ impl Workspace {
             // quoted argument is the window title, not the file.
             let mut c = std::process::Command::new("cmd");
             c.args(["/C", "start", ""]);
+            #[cfg(windows)]
+            {
+                // CREATE_NO_WINDOW: `cmd` would otherwise flash a console of
+                // its own, now that Scoria has none to lend it.
+                use std::os::windows::process::CommandExt;
+                c.creation_flags(0x0800_0000);
+            }
             c
         } else {
             std::process::Command::new("xdg-open")
