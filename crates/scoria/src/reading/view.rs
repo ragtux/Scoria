@@ -326,7 +326,13 @@ pub(crate) fn selected_text(runs: &[Run<'_>], anchor: ReadingPos, head: ReadingP
         if n > 0 {
             out.push_str(runs[at].before);
         }
-        out.push_str(&runs[at].text[range]);
+        // A picture's placeholder is not text: a browser copies nothing
+        // for an `<img>` either.
+        out.extend(
+            runs[at].text[range]
+                .chars()
+                .filter(|c| *c != super::model::IMAGE_PLACEHOLDER),
+        );
     }
     out
 }
@@ -428,15 +434,22 @@ pub(crate) struct SelectHost {
 /// Where a paragraph's own bytes landed in the string laid out for it, when
 /// formulas and scripted runs stand there as placeholders: each edit is a
 /// range of the paragraph's text and the length of what replaced it.
+///
+/// `base` is where the laid-out string starts in the paragraph, when it is
+/// one piece of a paragraph that flows around pictures ([`flow_pieces`]):
+/// the edits are the piece's own, and an offset before the piece is its
+/// start.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Remap {
     edits: Vec<(Range<usize>, usize)>,
+    base: usize,
 }
 
 impl Remap {
     /// A paragraph offset in the laid-out string; one inside a replaced
     /// range is that placeholder's start.
     pub(crate) fn to_shaped(&self, offset: usize) -> usize {
+        let offset = offset.saturating_sub(self.base);
         let mut shift = 0isize;
         for (range, len) in &self.edits {
             if offset <= range.start {
@@ -460,15 +473,106 @@ impl Remap {
                 break;
             }
             if shaped < start + len {
-                return if (shaped - start) * 2 < *len {
-                    range.start
-                } else {
-                    range.end
-                };
+                return self.base
+                    + if (shaped - start) * 2 < *len {
+                        range.start
+                    } else {
+                        range.end
+                    };
             }
             shift += *len as isize - range.len() as isize;
         }
-        (shaped as isize - shift).max(0) as usize
+        self.base + (shaped as isize - shift).max(0) as usize
+    }
+}
+
+/// One piece of a paragraph that flows around pictures: a word with the
+/// spaces after it, a picture, or a line break.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FlowPiece {
+    Text(Range<usize>),
+    /// Index into [`RichText::images`].
+    Image(usize),
+    Break,
+}
+
+/// The pieces a paragraph with pictures flows as: every picture on its
+/// own, every `\n` a break, and the text between cut after each run of
+/// spaces, so a line can wrap at any word as a browser's would. A formula
+/// or a scripted run is never cut, whatever spaces it holds.
+pub(crate) fn flow_pieces(text: &RichText) -> Vec<FlowPiece> {
+    let s = text.text.as_str();
+    let atomic: Vec<Range<usize>> = text
+        .runs
+        .iter()
+        .filter(|(_, st)| st.math || st.script().is_some())
+        .map(|(r, _)| r.clone())
+        .collect();
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut prev_space = false;
+    let flush = |out: &mut Vec<FlowPiece>, from: usize, to: usize| {
+        if from < to {
+            out.push(FlowPiece::Text(from..to));
+        }
+    };
+    for (at, ch) in s.char_indices() {
+        let image = text.images.iter().position(|(r, _)| r.start == at);
+        if let Some(ix) = image {
+            flush(&mut out, start, at);
+            out.push(FlowPiece::Image(ix));
+            start = at + ch.len_utf8();
+            prev_space = false;
+            continue;
+        }
+        if text.images.iter().any(|(r, _)| r.contains(&at)) {
+            continue;
+        }
+        if ch == '\n' {
+            flush(&mut out, start, at);
+            out.push(FlowPiece::Break);
+            start = at + 1;
+            prev_space = false;
+            continue;
+        }
+        let space = ch == ' ' || ch == '\t';
+        // A word starts after a run of spaces: the piece before it ends.
+        if prev_space && !space && !atomic.iter().any(|r| r.start < at && at < r.end) {
+            flush(&mut out, start, at);
+            start = at;
+        }
+        prev_space = space;
+    }
+    flush(&mut out, start, s.len());
+    out
+}
+
+/// `text`'s bytes `range` as a text of their own, for one piece of a
+/// flowing paragraph: the same id, so a selection over the piece is the
+/// paragraph's; the runs cut to the piece; and every link kept at its own
+/// index, empty where it does not reach the piece, so a click or a hover
+/// names the paragraph's link.
+pub(crate) fn rich_slice(text: &RichText, range: Range<usize>) -> RichText {
+    let clip = |r: &Range<usize>| -> Range<usize> {
+        let a = r.start.clamp(range.start, range.end) - range.start;
+        let b = r.end.clamp(range.start, range.end) - range.start;
+        a..b.max(a)
+    };
+    RichText {
+        id: text.id,
+        text: text.text[range.clone()].to_string(),
+        runs: text
+            .runs
+            .iter()
+            .map(|(r, s)| (clip(r), *s))
+            .filter(|(r, _)| !r.is_empty())
+            .collect(),
+        links: text
+            .links
+            .iter()
+            .map(|(r, l)| (clip(r), l.clone()))
+            .collect(),
+        images: Vec::new(),
     }
 }
 
@@ -1774,7 +1878,7 @@ impl ReadingView {
                                 .text_size(px(base * size))
                                 .line_height(px(line_px))
                                 .font_weight(FontWeight(weight))
-                                .child(r.rich_at(text, base * size)),
+                                .child(r.rich_at(text, base * size, line_px)),
                         )
                         .child(
                             div()
@@ -2242,19 +2346,30 @@ impl<'a> Renderer<'a> {
     /// longest word (min-content).
     fn cell_extent(&self, cell: &RichText, font_size: f32, bold: bool) -> (f32, f32) {
         let mono = cell.runs.iter().any(|(_, s)| s.code || s.kbd);
-        let longest_line = cell
-            .text
-            .lines()
-            .max_by_key(|l| l.chars().count())
-            .unwrap_or("");
-        let longest_word = cell
-            .text
+        // A picture in the cell is as wide as its box, and is a word no
+        // narrower than itself; its placeholder is not text to measure.
+        let pictures: Vec<f32> = cell
+            .images
+            .iter()
+            .map(|(_, e)| e.image_box().map_or(0., |b| b.0))
+            .collect();
+        let owned;
+        let text = if pictures.is_empty() {
+            cell.text.as_str()
+        } else {
+            owned = cell.text.replace(super::model::IMAGE_PLACEHOLDER, " ");
+            owned.as_str()
+        };
+        let longest_line = text.lines().max_by_key(|l| l.chars().count()).unwrap_or("");
+        let longest_word = text
             .split_whitespace()
             .max_by_key(|w| w.chars().count())
             .unwrap_or("");
+        let widest_picture = pictures.iter().copied().fold(0f32, f32::max);
         (
-            self.measure(longest_line, font_size, bold, mono),
-            self.measure(longest_word, font_size, bold, mono),
+            self.measure(longest_line, font_size, bold, mono) + pictures.iter().sum::<f32>(),
+            self.measure(longest_word, font_size, bold, mono)
+                .max(widest_picture),
         )
     }
 
@@ -2486,7 +2601,7 @@ impl<'a> Renderer<'a> {
                     .text_size(px(base * size))
                     .line_height(px(base * size * line_height))
                     .font_weight(FontWeight(weight))
-                    .child(self.rich_at(text, base * size))
+                    .child(self.rich_at(text, base * size, base * size * line_height))
                     .into_any_element()
             }
             // `hr`: `--hr-color`.
@@ -4323,14 +4438,195 @@ impl<'a> Renderer<'a> {
 
     /// Inline content at the body size.
     fn rich(&self, text: &RichText) -> AnyElement {
-        self.rich_at(text, self.theme.base_font_size)
+        let base = self.theme.base_font_size;
+        self.rich_at(text, base, base * LINE_HEIGHT)
     }
 
-    /// Inline content set at `size` pixels: one `InteractiveText`, with
-    /// inline formulas typeset over placeholders when the text has any, and
-    /// the runs set at another size (`<sup>`, `<sub>`, `<small>`, a
-    /// footnote reference) painted over placeholders of their own.
-    pub(crate) fn rich_at(&self, text: &RichText, size: f32) -> AnyElement {
+    /// Inline content set at `size` pixels on lines `line` pixels tall: one
+    /// `InteractiveText`, or, when pictures flow with the text, the
+    /// paragraph cut into pieces that wrap around them ([`Self::flow`]).
+    pub(crate) fn rich_at(&self, text: &RichText, size: f32, line: f32) -> AnyElement {
+        if text.images.is_empty() {
+            self.rich_run(text, size, 0, None)
+        } else {
+            self.flow(text, size, line)
+        }
+    }
+
+    /// A paragraph, heading or cell with pictures in it, laid out the way a
+    /// browser lays out an `<img>` among words: a row that wraps, each word
+    /// a piece of text and each picture a box, every piece on the bottom of
+    /// its row and every picture raised off it by the text's depth below
+    /// its baseline, so the picture's foot stands on the baseline and a row
+    /// with a picture in it is as tall as the picture. Each word is the
+    /// paragraph's own text ([`rich_slice`]): a selection, a link and a
+    /// hover over it are the paragraph's.
+    fn flow(&self, text: &RichText, size: f32, line: f32) -> AnyElement {
+        let below = self.below_baseline(size, line);
+        let mut items: Vec<AnyElement> = Vec::new();
+        let mut after_break = false;
+        for (n, piece) in flow_pieces(text).into_iter().enumerate() {
+            match piece {
+                FlowPiece::Text(range) => {
+                    let start = range.start;
+                    let piece = rich_slice(text, range);
+                    items.push(self.rich_run(&piece, size, start, Some(n)));
+                    after_break = false;
+                }
+                FlowPiece::Image(ix) => {
+                    let (range, embed) = &text.images[ix];
+                    let link = text
+                        .links
+                        .iter()
+                        .find(|(r, _)| r.start <= range.start && range.end <= r.end)
+                        .map(|(_, l)| l.clone());
+                    items.push(self.inline_picture(embed, link, below, (text.id, n)));
+                    after_break = false;
+                }
+                // A full-width piece of no height ends the row; a second
+                // one in a row is an empty line.
+                FlowPiece::Break => {
+                    items.push(
+                        div()
+                            .w_full()
+                            .h(px(if after_break { line } else { 0. }))
+                            .into_any_element(),
+                    );
+                    after_break = true;
+                }
+            }
+        }
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_end()
+            .children(items)
+            .into_any_element()
+    }
+
+    /// How far a line's box reaches below its text's baseline: the
+    /// descent, and half the leading the line height adds. A picture
+    /// standing on the baseline is raised this far off the row's bottom.
+    fn below_baseline(&self, size: f32, line: f32) -> f32 {
+        let font = Font {
+            family: self.theme.text_font.clone(),
+            features: Default::default(),
+            fallbacks: None,
+            weight: FontWeight::NORMAL,
+            style: FontStyle::Normal,
+        };
+        let run = TextRun {
+            len: 1,
+            font,
+            color: Hsla::default(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let shaped = self
+            .text_system
+            .shape_line(SharedString::from(" "), px(size), &[run], None);
+        let (ascent, descent) = (f32::from(shaped.ascent), f32::from(shaped.descent));
+        ((line - ascent - descent) / 2. + descent).max(0.)
+    }
+
+    /// A picture among words: the vault image or the remote one at its
+    /// hinted or own size, no wider than the note's text, with its foot on
+    /// the baseline; a missing image is Obsidian's `mod-empty-attachment`
+    /// box, as the corpus has it inside its `<p>`. A picture inside a link
+    /// follows the link when clicked.
+    fn inline_picture(
+        &self,
+        embed: &Embed,
+        link: Option<LinkTarget>,
+        below: f32,
+        key: (usize, usize),
+    ) -> AnyElement {
+        let t = self.theme;
+        let size = embed
+            .image_box()
+            .map(|b| super::model::fit_width(b, self.available));
+        let sized = |mut image: gpui::Img| {
+            image = image.max_w_full();
+            if let Some((w, h)) = size {
+                image = image.w(px(w)).h(px(h));
+            }
+            image
+        };
+        let (element, raise) = match &embed.kind {
+            EmbedKind::Image(path) => (
+                sized(img(path.clone()).object_fit(ObjectFit::Contain)).into_any_element(),
+                below,
+            ),
+            // A failed load is its alt text, one line of it (observed).
+            EmbedKind::Remote(url) => {
+                let alt = SharedString::from(embed.alt.clone());
+                (
+                    sized(
+                        img(SharedUri::from(url.clone()))
+                            .object_fit(ObjectFit::Fill)
+                            .with_fallback(move || div().child(alt.clone()).into_any_element()),
+                    )
+                    .into_any_element(),
+                    below,
+                )
+            }
+            _ => (
+                div()
+                    .px(px(8.))
+                    .py(px(4.))
+                    .rounded(px(8.))
+                    .bg(t.tokens.background_modifier_hover)
+                    .text_size(px(14.))
+                    .text_color(t.tokens.text_muted)
+                    .child(SharedString::from(format!(
+                        "\u{201c}{}\u{201d} could not be found.",
+                        embed.link
+                    )))
+                    .into_any_element(),
+                0.,
+            ),
+        };
+        let boxed = div()
+            .id(ElementId::Name(
+                format!("inline-image:{}:{}", key.0, key.1).into(),
+            ))
+            .max_w_full()
+            .flex_shrink_0()
+            .mb(px(raise))
+            .child(element);
+        match link {
+            Some(target) => {
+                let on_link = self.on_link.clone();
+                boxed
+                    .cursor_pointer()
+                    .on_click(move |_, window, cx| on_link(target.clone(), window, cx))
+                    .into_any_element()
+            }
+            None => boxed.into_any_element(),
+        }
+    }
+
+    /// One run of inline content set at `size` pixels: one `InteractiveText`,
+    /// with inline formulas typeset over placeholders when the text has
+    /// any, and the runs set at another size (`<sup>`, `<sub>`, `<small>`, a
+    /// footnote reference) painted over placeholders of their own. `base`
+    /// is where `text` starts in its paragraph and `piece` which piece of
+    /// it this is, when it is one word of a paragraph that flows around
+    /// pictures; a whole text is `0` and `None`.
+    fn rich_run(
+        &self,
+        text: &RichText,
+        size: f32,
+        base: usize,
+        piece: Option<usize>,
+    ) -> AnyElement {
+        let id: ElementId = match piece {
+            None => ("rich", text.id).into(),
+            Some(n) => ElementId::Name(format!("rich:{}:{n}", text.id).into()),
+        };
         // Each `$x$` run, typeset in text style. A formula that does not
         // parse stays as its source, in the error red (`highlight`).
         let formulas: Vec<(Range<usize>, Arc<scoria_math::Formula>)> = text
@@ -4355,9 +4651,21 @@ impl<'a> Renderer<'a> {
             .filter_map(|(r, s)| s.script().map(|sc| (r.clone(), *s, sc)))
             .collect();
         if formulas.is_empty() && scripts.is_empty() {
-            let (interactive, layout) =
-                self.interactive_with_layout(text, &text.text, &text.runs, &text.links, None);
-            let element = self.selectable(interactive.into_any_element(), text, &layout, None);
+            let remap = (base > 0).then(|| {
+                Rc::new(Remap {
+                    edits: Vec::new(),
+                    base,
+                })
+            });
+            let (interactive, layout) = self.interactive_with_layout(
+                id,
+                text,
+                &text.text,
+                &text.runs,
+                &text.links,
+                remap.as_deref(),
+            );
+            let element = self.selectable(interactive.into_any_element(), text, &layout, remap);
             return self.with_link_menu(element, layout, text.id, text.links.clone());
         }
         let t = self.theme;
@@ -4428,20 +4736,23 @@ impl<'a> Renderer<'a> {
             at = range.end;
         }
         shaped.push_str(&text.text[at..]);
-        let remap = Rc::new(Remap { edits });
+        // The runs and links are this text's own offsets; a selection's are
+        // the paragraph's, `base` further on.
+        let local = Remap { edits, base: 0 };
         let runs: Vec<(Range<usize>, InlineStyle)> = text
             .runs
             .iter()
             .filter(|(r, _)| !stands.iter().any(|(f, _)| f == r))
-            .map(|(r, s)| (remap.to_shaped(r.start)..remap.to_shaped(r.end), *s))
+            .map(|(r, s)| (local.to_shaped(r.start)..local.to_shaped(r.end), *s))
             .collect();
         let links: Vec<(Range<usize>, LinkTarget)> = text
             .links
             .iter()
-            .map(|(r, l)| (remap.to_shaped(r.start)..remap.to_shaped(r.end), l.clone()))
+            .map(|(r, l)| (local.to_shaped(r.start)..local.to_shaped(r.end), l.clone()))
             .collect();
+        let remap = Rc::new(Remap { base, ..local });
         let (interactive, layout) =
-            self.interactive_with_layout(text, &shaped, &runs, &links, Some(&remap));
+            self.interactive_with_layout(id, text, &shaped, &runs, &links, Some(&remap));
         let overlay = Overlay::new(
             interactive.into_any_element(),
             layout.clone(),
@@ -4583,6 +4894,7 @@ impl<'a> Renderer<'a> {
     /// laid out.
     fn interactive_with_layout(
         &self,
+        id: ElementId,
         text: &RichText,
         string: &str,
         runs: &[(Range<usize>, InlineStyle)],
@@ -4621,14 +4933,12 @@ impl<'a> Renderer<'a> {
         let ranges: Vec<_> = links.iter().map(|(r, _)| r.clone()).collect();
         let targets: Vec<LinkTarget> = links.iter().map(|(_, l)| l.clone()).collect();
         let on_link = self.on_link.clone();
-        let interactive = InteractiveText::new(("rich", text.id), styled).on_click(
-            ranges,
-            move |ix, window, cx| {
+        let interactive =
+            InteractiveText::new(id, styled).on_click(ranges, move |ix, window, cx| {
                 if let Some(target) = targets.get(ix).cloned() {
                     on_link(target, window, cx);
                 }
-            },
-        );
+            });
         (interactive, layout)
     }
 
@@ -4913,6 +5223,7 @@ mod tests {
         // "ab[cd]ef[g]h": `cd` (2..4) became 5 bytes, `g` (6..7) 2 bytes.
         let r = Remap {
             edits: vec![(2..4, 5), (6..7, 2)],
+            base: 0,
         };
         assert_eq!(r.to_shaped(0), 0);
         assert_eq!(r.to_shaped(2), 2);
@@ -4928,7 +5239,110 @@ mod tests {
         assert_eq!(r.to_model(6), 4);
         assert_eq!(r.to_model(10), 7);
     }
+
+    /// One word of a paragraph that flows around a picture maps its own
+    /// offsets onto the paragraph's: a hit at its start is the word's start
+    /// in the paragraph, and a selection reaching past either end of the
+    /// word is cut at the word's edges.
+    #[test]
+    fn a_flowing_word_maps_onto_its_paragraph() {
+        let r = Remap {
+            edits: Vec::new(),
+            base: 10,
+        };
+        assert_eq!(r.to_model(0), 10);
+        assert_eq!(r.to_model(3), 13);
+        assert_eq!(r.to_shaped(13), 3);
+        assert_eq!(r.to_shaped(4), 0, "before the word is its start");
+    }
+
+    /// A paragraph with pictures flows as words, pictures and breaks: a
+    /// word keeps the spaces after it, every picture and every `\n` is a
+    /// piece of its own, and a formula's spaces never cut it.
+    #[test]
+    fn a_paragraph_with_pictures_flows_as_words_pictures_and_breaks() {
+        let m = image_model("Look: ![[pic.png]] here $a + b$ end\nnext ![[pic.png|20]]");
+        let RBlock::Paragraph(segments) = &m.blocks[0] else {
+            panic!("{:?}", m.blocks[0]);
+        };
+        let [Segment::Text(text)] = segments.as_slice() else {
+            panic!("one text: {segments:?}");
+        };
+        let shown: Vec<String> = flow_pieces(text)
+            .into_iter()
+            .map(|p| match p {
+                FlowPiece::Text(r) => text.text[r].to_string(),
+                FlowPiece::Image(ix) => format!("<{ix}>"),
+                FlowPiece::Break => "|".into(),
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            ["Look: ", "<0>", " ", "here ", "a + b ", "end", "|", "next ", "<1>"]
+        );
+    }
+
+    /// A word cut out of a paragraph keeps the paragraph's id and every
+    /// link at its own index, empty where the link does not reach it, and
+    /// the styles cut to it.
+    #[test]
+    fn a_flowing_word_keeps_its_paragraphs_links_by_index() {
+        let m = image_model("[[A]] **bold** ![[pic.png]] [[B]]");
+        let RBlock::Paragraph(segments) = &m.blocks[0] else {
+            panic!();
+        };
+        let [Segment::Text(text)] = segments.as_slice() else {
+            panic!("{segments:?}");
+        };
+        let start = text.text.find("bold").unwrap();
+        let word = rich_slice(text, start..start + 5);
+        assert_eq!(word.id, text.id);
+        assert_eq!(word.text, "bold ");
+        assert_eq!(word.links.len(), 2);
+        assert!(word.links.iter().all(|(r, _)| r.is_empty()));
+        assert_eq!(word.runs.len(), 1);
+        assert_eq!(word.runs[0].0, 0..4);
+        assert!(word.images.is_empty());
+    }
+
+    /// Copying across a picture copies the words around it and nothing
+    /// for the picture, as a browser copies nothing for an `<img>`.
+    #[test]
+    fn a_selection_across_a_picture_copies_only_the_words() {
+        let m = image_model("Look: ![[pic.png]] here");
+        let rs = runs(&m);
+        let end = rs[0].text.len();
+        assert_eq!(
+            selected_text(&rs, at(&m, 0, 0), at(&m, 0, end)),
+            "Look:  here"
+        );
+    }
+
+    /// A vault holding `pic.png`, 40 by 20.
+    struct PicVault;
+
+    impl EmbedSource for PicVault {
+        fn resolve(&self, link: &str, _: &str) -> Option<String> {
+            link.starts_with("pic.png").then(|| "pic.png".to_string())
+        }
+        fn read(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn absolute(&self, path: &str) -> PathBuf {
+            PathBuf::from(path)
+        }
+        fn image_size(&self, _: &str) -> Option<(u32, u32)> {
+            Some((40, 20))
+        }
+    }
+
+    fn image_model(text: &str) -> Model {
+        build("Note.md", text, &PicVault)
+    }
+
+    use super::{flow_pieces, rich_slice, FlowPiece};
     use crate::reading::model::{build, EmbedSource, Model};
+    use crate::reading::model::{RBlock, Segment};
     use gpui::{hsla, HighlightStyle};
     use std::ops::Range;
     use std::path::PathBuf;

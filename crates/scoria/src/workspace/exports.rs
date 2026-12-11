@@ -435,12 +435,43 @@ fn inlines(text: &RichText, theme: &Theme, palette: &ex::Palette) -> Vec<ex::Inl
     for (r, _) in &text.links {
         cuts.extend([r.start, r.end]);
     }
+    for (r, _) in &text.images {
+        cuts.extend([r.start, r.end]);
+    }
     cuts.sort_unstable();
     cuts.dedup();
     let mut out = Vec::new();
     for pair in cuts.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         if a >= b || !text.text.is_char_boundary(a) || !text.text.is_char_boundary(b) {
+            continue;
+        }
+        // A picture among the words is printed there, the way the reading
+        // view draws it; one paper cannot show (remote, missing) is its
+        // alt text, muted, as a block one is.
+        if let Some((_, embed)) = text.images.iter().find(|(r, _)| *r == (a..b)) {
+            let read = match &embed.kind {
+                EmbedKind::Image(path) => std::fs::read(path).ok(),
+                _ => None,
+            };
+            out.push(match read {
+                Some(bytes) => ex::Inline::Image {
+                    data: std::sync::Arc::new(bytes),
+                    width: embed.width,
+                    height: embed.height,
+                },
+                None => ex::Inline::styled(
+                    if embed.alt.is_empty() {
+                        &embed.link
+                    } else {
+                        &embed.alt
+                    },
+                    ex::SpanStyle {
+                        color: Some(palette.muted),
+                        ..ex::SpanStyle::default()
+                    },
+                ),
+            });
             continue;
         }
         let piece = &text.text[a..b];
@@ -859,6 +890,7 @@ mod tests {
                 ),
             ],
             links: vec![(11..15, LinkTarget::External("https://scoria.cc".into()))],
+            images: Vec::new(),
         };
         let out = inlines(&text, &theme, &palette);
         let texts: Vec<String> = out
@@ -867,6 +899,7 @@ mod tests {
                 ex::Inline::Text { text, .. } => text.clone(),
                 ex::Inline::Math(t) => format!("${t}$"),
                 ex::Inline::Break => "\n".into(),
+                ex::Inline::Image { .. } => "<img>".into(),
             })
             .collect();
         assert_eq!(texts, ["plain ", "bold", " ", "link", " ", "$x^2$"]);
@@ -878,6 +911,48 @@ mod tests {
             ex::Inline::Text { link, .. } => assert_eq!(link.as_deref(), Some("https://scoria.cc")),
             other => panic!("{other:?}"),
         }
+    }
+
+    /// A picture sharing its line with words is printed among them, and a
+    /// missing one is its muted name there, in the paragraph's own line.
+    #[test]
+    fn a_picture_among_words_is_printed_among_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Vault");
+        std::fs::create_dir_all(root.join(".obsidian")).unwrap();
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(8, 4, image::Rgba([0, 0, 255, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(root.join("pic.png"), &png).unwrap();
+        let note = "Look ![[pic.png|16]] here and ![[gone.png]] too\n";
+        std::fs::write(root.join("Note.md"), note).unwrap();
+        let state = VaultState::load(&root).unwrap();
+        let model = reading::build_with("Note.md", note, &state, state.build_options());
+        let theme = Theme::light();
+        let palette = export_palette(&theme);
+        let blocks = export_blocks(&model.blocks, &theme, &palette);
+        let [ex::Block::Paragraph(inlines)] = blocks.as_slice() else {
+            panic!("one paragraph: {blocks:?}");
+        };
+        let shown: Vec<String> = inlines
+            .iter()
+            .map(|i| match i {
+                ex::Inline::Text { text, .. } => text.clone(),
+                ex::Inline::Image { width, .. } => format!("<img {width:?}>"),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                "Look ",
+                "<img Some(16.0)>",
+                " here and ",
+                "gone.png",
+                " too"
+            ]
+        );
     }
 
     /// The whole path a note takes, the one parser through the reading

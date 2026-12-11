@@ -602,6 +602,7 @@ mod tests {
             text: "straße émigré".into(),
             runs: vec![],
             links: vec![],
+            images: vec![],
         };
         let up = crate::reading::view::uppercased(&text);
         assert_eq!(up.text, "STRAßE ÉMIGRÉ");
