@@ -6404,12 +6404,12 @@ impl Workspace {
             self.recent_commands.truncate(20);
         }
         match id {
-            "scoria-git:status" => self.run_vault_git(vault_git::Operation::Status, cx),
-            "scoria-git:diff" => self.run_vault_git(vault_git::Operation::Diff, cx),
-            "scoria-git:commit" => self.run_vault_git(vault_git::Operation::Commit, cx),
-            "scoria-git:pull" => self.run_vault_git(vault_git::Operation::Pull, cx),
-            "scoria-git:push" => self.run_vault_git(vault_git::Operation::Push, cx),
-            "scoria-git:sync" => self.run_vault_git(vault_git::Operation::Sync, cx),
+            "scoria-git:status" => self.run_vault_git(scoria_git::Operation::Status, cx),
+            "scoria-git:diff" => self.run_vault_git(scoria_git::Operation::Diff, cx),
+            "scoria-git:commit" => self.run_vault_git(scoria_git::Operation::Commit, cx),
+            "scoria-git:pull" => self.run_vault_git(scoria_git::Operation::Pull, cx),
+            "scoria-git:push" => self.run_vault_git(scoria_git::Operation::Push, cx),
+            "scoria-git:sync" => self.run_vault_git(scoria_git::Operation::Sync, cx),
             "command-palette:open" => self.open_palette("", window, cx),
             "editor:save-file" => self.flush_save(cx),
             "editor:open-search" => self.open_find("", false, window, cx),

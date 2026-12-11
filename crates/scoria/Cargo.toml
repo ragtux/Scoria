@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 scoria-vault.workspace = true
+scoria-git.workspace = true
 scoria-markdown.workspace = true
 scoria-highlight.workspace = true
 scoria-cache.workspace = true
