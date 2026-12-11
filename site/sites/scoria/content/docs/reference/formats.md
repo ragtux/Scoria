@@ -23,8 +23,9 @@ Scoria classifies every file in the vault by extension:
 Unknown kinds are hidden in the [Files view](/docs/app/files/) unless
 `showUnsupportedFiles` is on, and there is nothing to open them with either way.
 
-Only notes are parsed, indexed and searched. The rest are tracked as files — so they appear
-in Files, can be embedded, and are counted as link targets.
+Only notes go into the metadata cache. In 0.7.0 search reads only notes; after 0.7.0 it also
+reads the text cards of canvases. Files of the other kinds are tracked, so they appear in
+Files and can be link targets, and the kinds Scoria can show can be embedded.
 
 ## File names
 
@@ -45,23 +46,26 @@ recognize are carried through untouched**.
 | File | Scoria |
 |---|---|
 | `app.json` | Reads and writes — the editor and files settings |
-| `appearance.json` | Reads and writes — base theme, accent color, fonts, font size |
+| `appearance.json` | Reads and writes — base theme, accent color, fonts, theme and snippets. The 0.7.0 font size slider writes `baseFontSize`; after 0.7.0 that key is only read, and the size you set is kept in Scoria's own configuration folder |
 | `hotkeys.json` | Reads and writes — your key bindings, rebindable from the Hotkeys tab |
 | `core-plugins.json` | Reads and writes — both the modern map and the legacy array shape |
 | `community-plugins.json` | Reads and writes the list, and reads each plugin's `manifest.json` |
 | `types.json` | Reads and writes — the property types |
 | `bookmarks.json` | Reads and writes — the Bookmarks pane |
 | `workspace.json` | Reads and writes — the tab-group tree, the panes' leaf state, `lastOpenFiles` |
-| `graph.json` | Reads — filters, color groups, display settings, forces. Not written back |
+| `graph.json` | Reads and writes — filters, color groups, display settings, forces |
+| `workspaces.json` | Reads and writes — saved layouts |
+| `backlink.json`, `canvas.json`, `daily-notes.json`, `file-recovery.json`, `note-composer.json`, `page-preview.json`, `templates.json`, `webviewer.json`, `zk-prefixer.json` | Reads and writes — each plugin's options. Scoria has no Web viewer, and it acts on the canvas options only after 0.7.0 |
 | `switcher.json` | Reads and writes |
 | `command-palette.json` | Reads — pinned commands |
-| `themes/`, `snippets/` | Not applied (tier 3) |
+| `themes/`, `snippets/` | Custom properties read from the chosen theme and enabled snippets; their other CSS is dropped ([tier 3](/docs/reference/compatibility/#tier-3-themes)) |
 | `plugins/` | Manifests read; plugin code not executed |
 
-A write merges the one changed key into the file's own JSON rather than re-serialising it,
-so unknown keys and the file's own order survive. The two exceptions are `hotkeys.json` and
-`bookmarks.json`, written whole because *removing* an entry is what restores a default
-there — and each entry Scoria did not touch goes back key for key, unknown keys included.
+A settings write merges the changed values into the file's own JSON and then writes the file
+out again, so unknown keys, values that did not change and the file's key order survive. Its
+whitespace can change. `hotkeys.json`, `bookmarks.json`, `workspace.json` and
+`workspaces.json` are written whole instead, because *removing* an entry has to take it out of
+the file. Entries Scoria did not touch keep their unknown keys.
 See [settings](/docs/settings/).
 
 Which `app.json` keys are read, and which of them actually change behavior, is the table in
@@ -69,13 +73,15 @@ Which `app.json` keys are read, and which of them actually change behavior, is t
 
 ## `graph.json`
 
-Read in full enough detail to reproduce your graph:
+Read to reproduce your graph, and written back about a third of a second after you change an
+option. If the file exists, the changes are merged into it; if not, Scoria creates it with
+Obsidian's keys, in Obsidian's order:
 
 | Group | Keys |
 |---|---|
 | Filters | `search`, `showTags`, `showAttachments`, `hideUnresolved`, `showOrphans` |
 | Color groups | `colorGroups`, each `{query, color: {a, rgb}}` |
-| Display and force | Node size, link thickness, text fade, centre, repel, link force, link distance |
+| Display and force | Arrows, node size, link thickness, text fade, centre, repel, link force, link distance |
 | View | `scale`, `close` |
 
 `collapse-*` keys round-trip.
@@ -125,24 +131,33 @@ The whole list:
 
 1. **A note you edited** — on autosave, `Ctrl + S`, navigation, mode change or close. Its
    byte-order mark and line endings are restored as found.
-2. **Notes whose links need rewriting** after you rename or move a file, with
-   `alwaysUpdateLinks` on. Only the link bytes change.
-3. **Files you create, copy or delete.**
+2. **Notes whose links need rewriting** after you rename or move a file, when
+   `alwaysUpdateLinks` is on or you agree in the **Update links** prompt. Only the link bytes
+   change. Renaming a heading rewrites the links to it without asking.
+3. **Files you create, copy, move or delete,** and the notes changed by a command you run. This
+   includes pasted and downloaded attachments, recordings, merged or extracted notes, an
+   inserted block id, frontmatter migration and a restored snapshot. Exports go where you
+   choose.
 4. **A `.trashinfo` record and a moved file**, when deleting with `trashOption: system` on
    Linux, or a file moved into `.trash/` with `local`.
 5. **A canvas you edited** — on its own autosave, through the JSON Canvas writer above; a
    base you changed from its toolbar; and the frontmatter of a note whose cells you typed
    into, pasted over or emptied in a base's table.
-6. **One key of one file under `.obsidian/`**, when you change something that lives there: a
+6. **A file under `.obsidian/`**, when you change something that lives there: a
    Settings control writes into `app.json`, `appearance.json`, `switcher.json`,
-   `core-plugins.json` or `community-plugins.json`; a rebinding writes `hotkeys.json`; a
-   property type writes `types.json`; a bookmark writes `bookmarks.json`. A config write
-   merges into the file's own JSON, so unknown keys stay exactly where they are.
+   `core-plugins.json`, `community-plugins.json` or a core plugin's own file; a rebinding
+   writes `hotkeys.json`; a property type writes `types.json`; a bookmark writes
+   `bookmarks.json`; the graph's controls write `graph.json`; and a saved layout writes
+   `workspaces.json`. How each is written is described above.
 7. **`.obsidian/workspace.json`**, on the way out and only if the session changed the
    layout: the `main` tree of tab groups, each pane's own leaf state and `lastOpenFiles`,
    with every other key carried through.
 
-Nothing else. No cache, no index, no sidecar, no lock file.
+Scoria puts no cache, index, sidecar or lock file in the vault. Outside it, its configuration
+folder holds `scoria.json` (the vault list and settings for this computer), recovery snapshots
+(`file-recovery/`), folds (`note-fold/`), the window zoom (`window/`) and the custom spelling
+dictionary. After 0.7.0, `window/` also keeps the text size. The socket Scoria uses to hand a
+file to a window that is already open is outside the vault too.
 
 ## Not a format: Sync and Publish
 

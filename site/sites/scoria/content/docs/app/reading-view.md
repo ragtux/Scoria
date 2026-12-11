@@ -13,9 +13,6 @@ Whether a note opens here depends on your vault: `defaultViewMode` in `app.json`
 
 ## What is rendered
 
-Everything in this list is drawn from the same parse tree the editor and the metadata cache
-use, so what you read and what the cache believes cannot disagree.
-
 | | |
 |---|---|
 | Headings | Levels 1–6, scaled |
@@ -24,15 +21,21 @@ use, so what you read and what the cache believes cannot disagree.
 | Inline code | With the monospace font |
 | Links | `[[Wikilinks]]`, Markdown links, and bare URLs — all clickable |
 | Tags | Clickable, and counted in the Tags pane |
-| Images | Local files, with Obsidian's size hints: `![[pic.png\|200x100]]` |
+| Images | Local files and `https://` images, with Obsidian's size hints: `![[pic.png\|200x100]]`. A web image is [downloaded when it is drawn](/docs/format/embeds/) |
 | Embeds | Whole notes, `#Heading` sections and `#^block` references, nested up to four deep |
 | Lists | Bulleted, numbered, and task items with checkboxes |
 | Quotes | A bar per nesting level |
-| Callouts | With Obsidian's type colors and their fold state |
+| Callouts | With each type's color and icon, and their fold state |
 | Tables | With column alignment, laid out as described below |
-| Code blocks | With a language label; long lines scroll rather than wrap |
+| Code blocks | Highlighted, with a language label; long lines scroll rather than wrap |
+| Mermaid diagrams | Drawn as diagrams |
+| Math | Inline and `$$` blocks, [typeset](/docs/format/code-math/) |
+| HTML | The [common tags](/docs/format/basic/#html-in-notes) |
 | Frontmatter | As a properties block at the top of the note |
 | Footnotes | Numbered by order of first reference, collected at the end |
+
+All of it is drawn from the same parse the editor and the link index use, so what you read
+and what the panes list cannot disagree.
 
 <figure class="shot">
   <img src="/assets/img/app/media.gif" width="1000" height="667" loading="lazy" decoding="async"
@@ -59,8 +62,9 @@ use, so what you read and what the cache believes cannot disagree.
 
 ## How tables lay out
 
-Obsidian renders a table as an HTML table, which means the browser's automatic table layout
-decides the columns. Scoria reproduces that with the real font metrics:
+A column is as wide as its content needs when there is room, and the columns share the space
+when there is not. This is how a browser lays out the tables Obsidian draws, and Scoria works
+it out with the real font's measurements:
 
 1. Each column *wants* the width of its widest cell.
 2. Each column *needs* at least the width of its longest unbreakable word.
@@ -86,9 +90,9 @@ The gaps, honestly — none of these are in reading view today:
 | Not drawn | What you see instead |
 |---|---|
 | MathJax-only syntax | The source, in red; the common TeX that KaTeX also takes is typeset |
-| An inline `style` attribute | The element, unstyled |
+| Most of an inline `style` attribute | The element with only its [color, background, weight, slant and line](/docs/format/basic/#html-in-notes) |
 | `<iframe>`, `<form>` and other tags Scoria has no drawing for | Their source |
-| Editing a property | Only a value's pill can be removed here; edit the rest in [Live Preview](/docs/app/editing/) or in the [File properties pane](/docs/format/properties/#editing-properties), which edits in reading view too |
+| Editing a property | A value's pill can be removed here and, after 0.7.0, **Add alias** types a new alias; edit the rest in [Live Preview](/docs/app/editing/) or in the [File properties pane](/docs/format/properties/#editing-properties), which edits in reading view too |
 
 Frontmatter edge cases match Obsidian: a `<script>` in a note is removed, unknown HTML
 elements are unwrapped, and a raw `<a>` gains `target` and `rel`.

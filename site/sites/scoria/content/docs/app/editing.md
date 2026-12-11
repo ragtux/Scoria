@@ -36,7 +36,7 @@ its source so you can edit it.
 - **Wikilinks** show their alias, or their target when they have no alias. Markdown links
   show their text.
 - **Tasks** render as checkboxes, and a click toggles one.
-- **Quotes** show a bar per level; **callouts** fold the `[!type]` into the title.
+- **Quotes** show a bar per level.
 - **Comments** (`%%…%%`) and **block ids** (`^id`) are hidden.
 - **Inline math** is typeset in place, on the line's baseline; the source and its dollar
   signs return while the cursor is inside it (see [tables, code and
@@ -45,11 +45,12 @@ its source so you can edit it.
 
 ### Block widgets
 
-A top-level table, math block, or a paragraph that is nothing but an embed is rendered in
-place of its source lines, through the same renderer reading view uses — so an embedded note
-appears inline while you write around it. The widget shows its source again when your cursor
-enters the block: with the arrow keys, or by clicking a table or math widget, which puts the
-cursor at the row you clicked.
+A callout, a math block, a Mermaid diagram, a block of HTML Scoria can draw, or a paragraph
+that is nothing but an embed is rendered in place of its source lines, as reading view draws
+it — so an embedded note appears inline while you write around it. Its source returns when
+your cursor enters the block. A top-level table stays a grid, and you [type in its
+cells](/docs/format/code-math/); the properties block is [a table you
+edit](/docs/format/properties/#editing-properties) too.
 
 Links inside an embed widget are clickable, and follow.
 
@@ -73,8 +74,7 @@ formatting is itself the subject.
 
 Decorations come from the parser, recomputed on a background thread after each edit — one
 parse in flight and one queued — and swapped in when ready. Typing never waits for the
-parser, which is why a very large note still types smoothly. The status bar shows the
-current parse time and span count.
+parser, which is why a very large note still types smoothly.
 
 ## Soft wrap and the readable line length
 
@@ -176,9 +176,11 @@ the editing commands of the same names — Bold to Clear formatting, with Highli
 under it; the three lists, Heading 1 to 6, Body and Quote; Footnote, Table, Callout, Horizontal
 rule, Code block, Math block and New base — and the clipboard rows. Paragraph ticks the line's
 heading level, or Body; Format ticks Bold, Italic or Code when the cursor is inside one. On a link
-the file's own rows wrap these, and Format makes way. **Show context menu under cursor**
+the file's own rows wrap these, and Format makes way. The three submenus came after 0.7.0.
+
+**Show context menu under cursor**
 (`editor:context-menu`) opens the same menu at the cursor; near the bottom or the right of the
-window it opens upward or leftward, as Obsidian's does.
+window it opens upward or leftward (after 0.7.0), as Obsidian's does.
 
 ## Spellcheck
 
@@ -290,7 +292,8 @@ What is there:
 - **Visual modes:** `v` and `V`, with every motion, object and operator, `o`, and `p` to
   replace. A selection made with the mouse is a visual one.
 - **Search:** `/` and `?` (regular expressions, case-insensitive until the pattern has a
-  capital), `n N`, `* #`. `:` takes a line number.
+  capital), `n N`, `* #`. `:` takes a line number, `:$` goes to the last line and `:noh`
+  clears the search.
 - **Registers:** the unnamed one, `"a`–`"z`, `"0`, `"_`, and `"+`/`"*` for the system
   clipboard. As in Obsidian, a plain yank does not touch the clipboard.
 - **Undo and repeat:** `u`, `Ctrl-R`, and `.`; a command and the text typed after it are
@@ -300,7 +303,7 @@ What is there:
 The clipboard and undo chords (Ctrl+C, X, V, Z, A) and every workspace hotkey keep working
 in normal mode.
 
-Not there: visual block mode, macros, marks, `:` commands other than a line number,
+Not there: visual block mode, macros, marks, `:` commands other than those,
 replace mode (`R`), and a `.obsidian.vimrc`. `j` and `k` move by line, not by wrapped row.
 
 ## Line numbers, guides and direction

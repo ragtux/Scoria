@@ -18,19 +18,23 @@ Those four numbers are different things and the difference is the point:
 - A **default hotkey** is Obsidian's binding, applied unless your file overrides it.
 - **Runnable** means Scoria implements the behavior. The [command
   palette](/docs/app/switcher/) offers only these; the [Hotkeys tab](/docs/hotkeys/) lists
-  all 244, so you can see your bindings for everything else.
+  the 227 named commands, except those of core plugins that are off, plus any other id your
+  `hotkeys.json` binds.
 
 Some of the 210 are runnable only in the right place, which is also how Obsidian treats
-them: **63** need an editor on screen with the keyboard in it, so they leave the palette in
-a reading leaf, and the **fifteen table commands** that act on an existing table are offered
-only while the cursor is in one. `graph:open-local` and the five commands on the active file
+them. In 0.7.0, **63** need an editor on screen with the keyboard in it, so they leave the
+palette in a reading leaf. After 0.7.0 it is **62**: *Add alias* also runs in reading view, with
+the keyboard in the note. The **fifteen table commands** that act on an existing table are
+offered only while the cursor is in one. `graph:open-local` and the five commands on the active file
 (the two copy-path commands, `workspace:copy-url` and the two `open-with-default-app`
 commands) are not offered with no file open; four `bases:*` commands need a base on screen and `canvas:export-as-image` a canvas;
 `editor:rename-heading` needs the cursor on a heading line; `editor:focus` needs a note open
 in some tab; `backlink:toggle-backlinks-in-document` and `workspace:export-pdf` need a note active; and
 `workspace:show-trash` is offered only when deleted files go to the vault's own `.trash`
 folder. `graph:animate` is offered only while the global graph is the active view, and
-`slides:start` only with a Markdown note active. A command whose core plugin is off is gone, as in Obsidian. The palette, the hotkey
+`slides:start` only with a Markdown note active. `audio-recorder:stop` is offered only while
+recording and `audio-recorder:start` only while not, and `window:toggle-always-on-top` only in
+a popout that is not maximized. A command whose core plugin is off is gone, as in Obsidian. The palette, the hotkey
 and the control socket all ask the same question, so a command that is listed is a command
 that runs.
 
@@ -293,8 +297,8 @@ A few keys belong to a widget rather than to the command registry, and are not r
 ## The full id list
 
 All 244 ids live in `crates/scoria-commands/data/commands.txt` in the repository, and the
-names in `data/names.txt` beside it. Settings' [Hotkeys tab](/docs/hotkeys/) shows the same
-list with your own bindings applied, which is usually the faster way to look one up.
+names in `data/names.txt` beside it. Settings' [Hotkeys tab](/docs/hotkeys/) shows the
+named ones with your own bindings applied, which is usually the faster way to look one up.
 
 ## Next
 

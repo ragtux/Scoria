@@ -57,10 +57,15 @@ use of Scoria beyond what the MIT license already allows.
 
 Scoria is a program that reads a folder on your computer.
 
-- It makes **no network connection of its own**. There is no telemetry, no analytics, no
-  update check, no crash reporting and no license call.
+- It has **no telemetry, analytics, update check, crash reporting or license call**.
+- It **downloads web images that your notes use**. When Scoria shows an image whose address
+  starts with `http://` or `https://`, it requests that image from its website. The site can
+  see your IP address, the image requested and that Scoria made the request. Scoria sends no
+  cookies. If you run the command that downloads a note's attachments, Scoria requests those
+  images too.
 - It has **no account** and collects nothing about you.
-- Your notes are read from and written to your own disk, and nowhere else.
+- Scoria reads and writes your notes in the folder you choose, and does not upload them. If
+  another service syncs that folder, that service has its own privacy terms.
 
 This website is static files served from a virtual server we run. It sets no cookies, runs
 no analytics and has no third-party content, proxy or CDN in front of it. The server keeps

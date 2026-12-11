@@ -5,8 +5,8 @@ description: Obsidian callouts in Scoria — the syntax, the built-in types and 
 
 # Callouts
 
-A callout is a block quote whose first line declares a type. Scoria renders them with
-Obsidian's type colors and honors their fold state.
+A callout is a block quote whose first line declares a type. Scoria draws it as a tinted box
+with the type's color and icon, and a foldable one opens and closes when you click its title.
 
 ```markdown
 > [!note]
@@ -34,7 +34,8 @@ optionally a title:
 | `> [!note]+` | Foldable, starts **expanded** |
 | `> [!note] Title` | The rest of the line is the title |
 
-With no title, the type's own name is used as the title.
+With no title, the type's own name is the title, capitalised and with its hyphens as spaces:
+`[!my-type]` reads *My type*.
 
 Three details decide whether you actually get a callout, and they are Obsidian's:
 
@@ -44,8 +45,7 @@ Three details decide whether you actually get a callout, and they are Obsidian's
 
 ## The built-in types
 
-Each has a color and an icon slot in Obsidian, and several have aliases that canonicalise to
-the same type:
+Each has its own color and icon, and several have aliases that mean the same type:
 
 | Type | Aliases |
 |---|---|
@@ -69,8 +69,8 @@ a theme or snippet degrades gracefully rather than vanishing.
 
 ## While editing
 
-In Live Preview, a callout's `[!type]` marker is folded into its title, so the callout reads
-as a callout while you write it. Put the cursor in the header line and the source returns.
+In Live Preview a callout is drawn as the same box reading view draws, and folds there too.
+Put the cursor anywhere inside it and its source lines return.
 
 ## Next
 

@@ -20,7 +20,7 @@ A link between notes can be written two ways, and Scoria reads both.
 
 When Scoria **rewrites** an existing link — because you renamed or moved its target — the
 link keeps the form you wrote it in, and only its path changes; `newLinkFormat` decides what
-shape that path takes. `useMarkdownLinks` is read and governs the form of links Scoria
+shape that path takes. `useMarkdownLinks` decides the form of the links Scoria
 *creates*. See [managing notes](/docs/app/manage/).
 
 ## The wikilink grammar

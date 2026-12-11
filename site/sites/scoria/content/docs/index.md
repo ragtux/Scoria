@@ -5,18 +5,26 @@ description: The Scoria manual — installing it, opening a vault, the panes and
 
 # The Scoria manual
 
-Scoria is a native knowledge base that opens an [Obsidian](https://obsidian.md) vault
-unchanged. A vault is a folder of Markdown files; Scoria reads that folder, reads the
-`.obsidian` configuration beside it, and opens. Nothing is imported and nothing is moved.
+Scoria is a desktop app for reading and writing the notes in an
+[Obsidian](https://obsidian.md) vault. You choose the folder your notes are already in, and
+Scoria opens it with the settings Obsidian keeps there. Nothing is imported and nothing is
+moved, and you can go on using Obsidian on the same folder.
 
-This manual covers what Scoria does today. Where something is not implemented yet it says
-so in place, rather than describing Obsidian's behavior and leaving you to find out.
+New here? Read the four *Getting started* pages in order. If you use Obsidian, [Coming from
+Obsidian](/docs/from-obsidian/) says what carries over and what is missing.
+
+This manual covers the current release, 0.7.0, and some work done since. A few pages describe
+that newer work without marking it, so [what differs from
+Obsidian](/docs/reference/differences/#since-070) lists what is not in the download yet.
+Where something is not implemented, the manual says so.
 
 > **Note** Scoria is an independent implementation and is not affiliated with Obsidian.
 > Obsidian is a trademark of Dynalist Inc.
 
-> **Warning** This is version 0.7.0. Reading a vault is well covered, and writing one has
-> passed its gate on one vault for one week. Keep a backup of any vault you open with it, and see
+> **Warning** Keep a backup of any vault you open in Scoria. Version 0.7.0 is a young
+> program. Its editing was tested in a week of use beside Obsidian that ended on
+> 9 November 2026, and nothing changed except what a person edited or a rewrite the test
+> accounted for. That was one vault and one week, so it does not prove yours is safe. See
 > [what differs from Obsidian](/docs/reference/differences/) for the current gaps.
 
 ## Getting started
@@ -24,8 +32,8 @@ so in place, rather than describing Obsidian's behavior and leaving you to find 
 | Page | What it covers |
 |---|---|
 | [What Scoria is](/docs/what-scoria-is/) | What it is, what it is not, and who it is for |
-| [Install and run](/docs/install/) | Getting a binary, the command line, NixOS |
-| [Open a vault](/docs/open-a-vault/) | What a vault is, what happens on first open, what gets read |
+| [Install and run](/docs/install/) | Downloading it, the first start on each system, building it, the command line |
+| [Open a vault](/docs/open-a-vault/) | Choosing your folder, what Scoria reads, what it writes |
 | [Coming from Obsidian](/docs/from-obsidian/) | What carries over, what to expect, how to try it safely |
 
 ## Using Scoria
@@ -71,8 +79,8 @@ uses, and Obsidian's own syntax. These pages are the syntax reference.
 |---|---|
 | [Search syntax](/docs/reference/search-syntax/) | Every operator in the query grammar |
 | [Commands and hotkeys](/docs/reference/commands/) | The command ids, their names, and the default bindings |
-| [Obsidian compatibility](/docs/reference/compatibility/) | The four tiers, and the conformance numbers |
-| [What differs from Obsidian](/docs/reference/differences/) | The honest list of gaps and deliberate differences |
+| [Obsidian compatibility](/docs/reference/compatibility/) | The four levels of compatibility, and the test results |
+| [What differs from Obsidian](/docs/reference/differences/) | What is missing, and what is different on purpose |
 | [Vault files and formats](/docs/reference/formats/) | `.obsidian/`, Canvas, Bases, what Scoria reads and writes |
 | [How Scoria works](/docs/reference/architecture/) | The crates, the one-parser rule, the cache, the renderer |
 | [Performance](/docs/reference/performance/) | Measured indexing and editor numbers, and what costs time |
@@ -84,8 +92,8 @@ uses, and Obsidian's own syntax. These pages are the syntax reference.
 Command ids are written as `editor:toggle-source`, because that is the string your
 `hotkeys.json` uses and the thing you can search for in the command palette. Keys are
 written as Obsidian labels them — `Ctrl + Shift + F` — and on macOS, Ctrl means Cmd unless
-a page says otherwise. Settings are named as the Settings window names them, with the
-`.obsidian` key in code beside them, because the file is often the faster way to find out
-what a setting actually is.
+a page says otherwise. Settings are named as the Settings window names them. The name beside
+one in code, like `alwaysUpdateLinks`, is what it is called in the vault's `.obsidian`
+folder; you only need it if you edit those files by hand.
 
 Where a feature is unfinished, the manual says **not yet** and, where it is useful, why.

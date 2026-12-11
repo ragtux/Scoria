@@ -18,8 +18,8 @@ switcher, and counted in unlinked mentions.
 occurrence and grouped by the note it comes from, so a note linking here three times is one
 group of three matches. See [the side panes](/docs/app/panes/).
 
-**Base** — a `.base` file, Obsidian's Bases format. The format is implemented; there is no
-view yet.
+**Base** — a `.base` file, Obsidian's Bases format. Scoria opens one as a table, cards, list
+or kanban.
 
 **Block** — the parser's unit of structure: a paragraph, a list item, a table, a code block,
 a quote. A [block id](/docs/format/blocks/) names one so that it can be linked to.
@@ -43,7 +43,7 @@ hotkeys](/docs/reference/commands/).
 **CommonMark** — the Markdown specification Obsidian Flavored Markdown builds on. Scoria
 passes all 652 of its spec examples.
 
-**Core plugin** — one of the 35 features Obsidian ships as a built-in plugin: the file
+**Core plugin** — one of the 29 features Obsidian ships as a built-in plugin: the file
 explorer, search, the graph, backlinks, and so on. Scoria implements these as part of the
 application rather than as plugins.
 
@@ -81,7 +81,8 @@ from the one parse of each note, held in memory, never written to disk.
 everything else is yours, and searchable with `[key:value]`.
 
 **Ratchet** — a test suite that is not allowed to score lower than it currently does. Scoria
-has two: the CommonMark suite at 652/652, and the Obsidian corpus at 1,008/1,009.
+has two that count passing cases: the CommonMark suite at 652/652, and the Obsidian corpus at
+1,008/1,009.
 
 **Reading view** — the mode that shows a note as a finished document, with no markers and no
 cursor.
@@ -90,8 +91,8 @@ cursor.
 file behind it; Scoria tracks these and clicking one creates the note.
 
 **Round-trip** — opening a vault in one application, editing it, opening it in the other, and
-finding nothing changed but what you changed. Byte-identical round-tripping is the gate for
-Scoria's writer phase.
+finding nothing changed but what you changed. Byte-identical round-tripping was the gate for
+Scoria's writer phase, met on 9 November 2026.
 
 **Section** — the span from one heading to the next heading of the same or a higher level.
 What `![[Note#Heading]]` embeds, and what `section:` searches.

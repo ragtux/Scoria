@@ -40,12 +40,18 @@ note doing the embedding.
 | Kind | In reading view |
 |---|---|
 | Local image | Displayed, with size hints honored |
-| Remote image (`https://…`) | **Not loaded yet** |
-| Audio | A player: play and pause, the time, a seek bar, mute. The file decodes in Scoria (MP3, WAV, M4A, 3GP, FLAC, Ogg, Opus) and plays through the default output device; nothing is opened until you press play |
+| Remote image (`![alt](https://…)`) | Downloaded and displayed, with size hints honored (see below). In a heading or a table cell it stays a link |
+| Audio | A player: play and pause, the time, a seek bar, mute and, after 0.7.0, a volume slider, playback speed (in the ⋮ menu) and `Space` to play and pause once you have clicked the player. The file decodes in Scoria (MP3, WAV, M4A, 3GP, FLAC, Ogg, Opus) and plays through the default output device; nothing is opened until you press play |
 | Video | A card with the name, picture size, length, codecs and file size, and **Open in default app**: Scoria does not play video |
 | PDF | Drawn in a viewer of its own, with the toolbar; `#page=N` opens it at that page and `#height=` sets its height |
 | Canvas | Its minimap, as Obsidian draws it: the name over a picture of the cards' outlines and the edges between them, as wide as the note and at most 400 px tall. Nothing in it moves; a click opens the canvas. An empty canvas shows its name alone, and a missing one offers to create it |
 | Base | The live base view, with its toolbar: the same table, cards, list or kanban a `.base` opens on in a tab |
+
+> **Note** Scoria downloads a web image (`http://` or `https://`) when it draws a note that
+> uses one. It does not ask first, and there is no setting to turn this off, as in Obsidian.
+> The image's host sees the request, including your IP address. **Download attachments for
+> current file** (`editor:download-attachments`) also fetches a note's web images, but only
+> when you run it, and saves them in your vault.
 
 Size hints are Obsidian's: `|400` sets the width, `|400x300` fits a box. They size images;
 a canvas or an audio embed ignores them, as Obsidian's do. A hint is not

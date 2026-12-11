@@ -5,108 +5,114 @@ description: What carries over from Obsidian to Scoria, what you will miss, how 
 
 # Coming from Obsidian
 
-There is no migration. Scoria opens the folder Obsidian already opens, reads the same
-`.obsidian` configuration, and leaves everything where it is. You can open a vault in
-Scoria this afternoon and in Obsidian this evening, and neither will notice.
+There is nothing to migrate. Scoria opens the folder you already use in Obsidian, reads its
+settings and leaves your notes where they are. You can use both apps on the same vault, and
+stop using Scoria whenever you like.
 
-What follows is what to expect.
+Back up the vault first, then follow [Trying it without risk](#trying-it-without-risk).
 
 ## What carries over, with no work
 
 | Your | In Scoria |
 |---|---|
-| Notes | Read as they are. Same files, same names, same folders |
-| Wikilinks, embeds, aliases | Resolved by Obsidian's rules, including the ambiguous-basename order |
-| Tags | Merged from inline `#tags` and the `tags` property, case-insensitively |
-| Frontmatter | Parsed, shown as properties in reading view, and its links counted as links |
-| Attachments | Images, audio, video and PDFs are recognized and shown in Files; images and PDFs open and embed |
-| `hotkeys.json` | Applied command by command. Your bindings are your bindings |
-| `appearance.json` | Base theme, accent color, fonts and font size are read before the window opens |
-| `graph.json` | Filters, color groups, display settings and forces drive the graph view |
-| `core-plugins.json`, `community-plugins.json` | Read and shown in Settings (community plugins are listed, not run) |
-| `app.json` settings | The editor and files settings are honored, and Settings writes them back — see [settings](/docs/settings/) |
-| `bookmarks.json` | Read into the Bookmarks pane and written back in Obsidian's bytes |
-| `workspace.json` | The `main` tree of tab groups and the panes' own leaf state are read at restore and written back in place |
-| Canvas files | Opened in a canvas view and saved in Obsidian's bytes |
-| Bases files | Opened in the base view (table, cards, list, kanban) and saved in Obsidian's bytes; table cells edit the notes, one at a time or as a range — see [formats](/docs/reference/formats/#bases) |
+| Notes and folders | The same files, names and folders |
+| Links, embeds and aliases | Work by Obsidian's rules, including which note opens when two share a name |
+| Tags | Tags in the text and in the `tags` property count together, and capital letters do not matter |
+| Properties | Shown in your notes, and editable in Live Preview or the File properties pane |
+| Images, PDFs and audio | Open in a tab or inside a note. A video shows a card that opens it in your usual video player |
+| Keyboard shortcuts | Yours are used for every command Scoria has. A few commands are missing; see [commands](/docs/reference/commands/#the-ones-that-do-not-run) |
+| Appearance | Light or dark, accent color, fonts and size. Themes and snippets work only in part, so the vault may look different |
+| Bookmarks | Shown in the Bookmarks pane and saved where Obsidian keeps them |
+| Open tabs and panes | Restored where Scoria has a matching pane, and saved for Obsidian to read |
+| Canvases | Open in a canvas view you can edit, and save in Obsidian's format |
+| Bases | Open as a table, cards, list or kanban. Typing in a table edits your notes — see [formats](/docs/reference/formats/#bases) |
+| Graph options | Filters, color groups, display and forces |
+| Other settings | Scoria acts on most of them. A row marked "not in Scoria yet" is saved for Obsidian but does nothing in Scoria. See [Settings](/docs/settings/) |
 
 ## What you will miss
 
-Be realistic about this list before you make Scoria your daily reader.
+Read this before you make Scoria your everyday app.
 
-- **Community plugins.** They are JavaScript against an Electron app; Scoria is a native
-  binary. They cannot run, and making them run is out of scope. If your workflow rests on
-  Dataview or Templater, Scoria is not yet a place you can work.
-- **MathJax's extras.** Math is typeset, but with KaTeX's syntax; a MathJax-only command
-  shows its source in red. See [tables, code and math](/docs/format/code-math/).
-- **Some HTML in notes.** The common tags render, `<sup>`, `<sub>`, a raw table's spans and an
-  inline `style`'s colours included; `<iframe>` and `<form>` do not.
-- **Video and the Web viewer.** A video is a card with **Open in default app**, and there is no
-  web engine for the Web viewer.
-- **Code highlighting in rarer languages.** 85 of the languages Obsidian's Prism highlights.
-- **A second vault beside the first.** Switching vaults replaces the one in the window; run
-  Scoria again to have both open.
+- **Community plugins.** They cannot run in Scoria, and running them is not planned. If you
+  rely on Dataview or Templater, keep using Obsidian for that work. Scoria lists the plugins
+  you have installed but does not run them.
+- **Parts of some themes.** Scoria uses a theme's colors, sizes and other values that match its
+  own. It ignores the theme's layout and other CSS rules. It cannot download themes.
+- **Some math.** Most formulas look the same. A command that only Obsidian's MathJax
+  understands shows the formula's source in red. See
+  [tables, code and math](/docs/format/code-math/).
+- **Some HTML in notes.** Common tags work. Embedded web pages (`<iframe>`) and forms do not.
+- **Video inside notes, and the Web viewer.** Videos open in another program, and there is no
+  Web viewer.
+- **Code highlighting in rarer languages.** 85 languages are highlighted, fewer than in
+  Obsidian.
+- **Switching to a second vault in its own window.** Choosing another vault replaces the one
+  in the window. [Several vaults](/docs/open-a-vault/#several-vaults) says how to have two open.
 
-The full list, kept honest, is [what differs from
-Obsidian](/docs/reference/differences/).
+This is a summary. [What differs from Obsidian](/docs/reference/differences/) has the full
+list.
 
 ## Trying it without risk
 
-The safe order, in increasing commitment:
+No app can promise that nothing will go wrong, so start with a backup. A copy of the vault
+folder, kept somewhere else, is enough. Sync is not a backup, because it can copy a mistake to
+your other devices.
 
-1. **Read-only, on your real vault.** Open it in Scoria and browse. Browsing writes no note
-   and no cache; the one file it can touch is `.obsidian/workspace.json`, on the way out and
-   only if the session changed the layout, with every key Scoria does not know about carried
-   through. There is no risk to a note here beyond the program crashing, which loses
-   nothing.
+1. **Edit a copy.** Copy a few notes you know well to a new folder. Include some with
+   properties, tables, or line endings from another system. [Open that
+   folder](/docs/open-a-vault/) in Scoria and edit them. Then open it in Obsidian and check
+   that only your edits changed.
 
-2. **Edit a scratch copy.** Copy a dozen notes into a new folder, including a couple with
-   frontmatter, tables and CRLF line endings if you have them. Edit them in Scoria, then
-   open the folder in Obsidian and look for anything that changed that you did not change.
-   That is exactly the round-trip check Scoria's own phase-3 gate makes.
+2. **Read your real vault.** Browsing changes no notes. Scoria can save your open tabs and panes
+   when you quit, in `.obsidian/workspace.json`. It also keeps recovery copies of the notes you
+   open, outside the vault, if File recovery is on. Web images in your notes are downloaded
+   when they appear.
 
-3. **Edit for real, with a backup.** A git repository in the vault is the ideal form of
-   this: `git diff` after an editing session tells you precisely what Scoria wrote, which is
-   both a safety net and the most useful bug report you can send.
+3. **Edit your real vault, with a current backup.** Check your first edits in Obsidian. If you
+   use git, `git diff` shows what changed. If something changed that you did not change, please
+   [report it](https://github.com/ragtux/scoria/issues). Remove anything private from the
+   report first.
 
-> **Warning** Until the round-trip gate is met, treat Scoria as a reader on a vault you
-> cannot afford to lose, and as an editor on a vault you can.
+> **Warning** Scoria passed its editing test on 9 November 2026: a week of use in both Scoria
+> and Obsidian, with the vault's files compared as it went. The comparison found no unexplained
+> changes, only people's edits and a few rewrites by the apps that were checked and
+> understood. The week also found bugs, which were fixed. It was one vault and one week, so
+> keep a backup even if you only make small edits.
+
+A separate comparison of Obsidian's core plugins is in progress and has not passed yet.
 
 ## Running both on one folder
 
-This works, and it is how the project itself is developed — Scoria's own specification
-vault is edited in both apps. Two things to know:
+You can have both apps open on the same vault. Two things to know:
 
-- **Scoria watches the folder.** A save in Obsidian re-indexes in Scoria within a moment,
-  and the open note reloads keeping its scroll position. You do not need to reopen anything.
-- **Do not have the same note unsaved in both.** Obsidian and Scoria both autosave, and
-  whichever writes last wins. Scoria will not overwrite a note that changed on disk while
-  you have unsaved edits in it — it leaves your buffer alone — but then you have two
-  versions and have to pick. The habit that avoids it is the ordinary one: edit a note in
-  one place at a time.
+- **Scoria notices changes.** When you save a note in Obsidian, Scoria updates it. If that note
+  is open in Scoria with no unsaved edits, the new version appears at the same scroll position.
+- **Edit each note in one app at a time.** Both apps save automatically. If a note changes on
+  disk while you have unsaved edits in Scoria, Scoria does not save over the newer file. It
+  keeps your edits on screen, and you choose what to keep. It cannot control what Obsidian
+  saves, so this does not protect every edit.
 
-Running both at once is also the best way to find bugs. If the two apps disagree about how
-a note renders or where a link points, that is a real defect and worth
-[reporting](https://github.com/ragtux/scoria/issues).
+If a note looks different, or a link opens a different note, check [what
+differs](/docs/reference/differences/) first. If it is not listed, please
+[report it](https://github.com/ragtux/scoria/issues).
 
 ## Things that will feel different
 
-Not bugs, just differences you will notice in the first ten minutes:
-
-- **It starts immediately.** There is no splash: the vault is scanned on a background
-  thread while the window is already up.
-- **One vault per window.** Run it twice for two vaults. Popout windows are in: move a tab
-  out with *Move to new window*, and they reopen where you left them, in Obsidian's
-  `workspace.json` shape. See [the window](/docs/app/window/#popout-windows).
-- **Tabs, splits and stacked tabs.** `Ctrl + T` opens a tab, Split right and Split
-  down divide the main area into groups, a tab drags between them, a group stacks from its
-  tab-list menu, and `Ctrl + Alt + ←` / `→` still walk the history of what you have opened.
-- **Settings writes one key at a time.** Obsidian re-serialises a settings file on every
-  change; Scoria merges the key you changed into the file's own JSON and leaves the rest of
-  the bytes alone.
+- **The window opens before your notes are ready.** Scoria reads the vault in the background.
+  Backlinks and the graph are ready when it finishes.
+- **One vault per main window.** You can still move a tab to a window of its own with *Move to
+  new window*. These windows reopen next time. See [the
+  window](/docs/app/window/#popout-windows).
+- **Tabs work much as they do in Obsidian.** `Ctrl + T` opens a tab. You can split the window,
+  drag tabs between groups and stack tabs. On Linux with Wayland, a tab cannot be dragged to
+  another window. `Ctrl + Alt + ←` and `→` go back and forward.
+- **Some names and steps differ.** For example, New note asks for a name first, where Obsidian
+  creates *Untitled*. The default font and accent color are Scoria's own.
+- **Settings are saved differently.** Scoria changes the setting you edit and keeps the values
+  of the others. Obsidian rewrites the whole settings file.
 
 ## Next
 
 - [The window](/docs/app/window/) — a tour of what you are looking at.
 - [Reading view](/docs/app/reading-view/) — what is drawn and what is not.
-- [Obsidian compatibility](/docs/reference/compatibility/) — the tiers and the numbers.
+- [Obsidian compatibility](/docs/reference/compatibility/) — the technical details and test results.
