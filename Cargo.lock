@@ -5983,6 +5983,7 @@ dependencies = [
  "scoria-control",
  "scoria-export",
  "scoria-formats",
+ "scoria-git",
  "scoria-highlight",
  "scoria-markdown",
  "scoria-math",
@@ -6121,6 +6122,13 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+]
+
+[[package]]
+name = "scoria-git"
+version = "0.8.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]

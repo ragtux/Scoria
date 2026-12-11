@@ -23,6 +23,7 @@ plugins = ["dep:scoria-plugin"]
 [dependencies]
 scoria-plugin = { path = "../scoria-plugin", optional = true }
 scoria-vault.workspace = true
+scoria-git.workspace = true
 scoria-markdown.workspace = true
 scoria-highlight.workspace = true
 scoria-cache.workspace = true
