@@ -1215,5 +1215,764 @@
    }
   },
   "finishedAt": "2026-12-11T04:21:36.926Z"
+ },
+ "run:s00|s06": {
+  "startedAt": "2026-12-11T04:41:27.622Z",
+  "steps": {
+   "s00": {
+    "version": "1.15.1",
+    "devicePixelRatio": 1,
+    "options": {
+     "snapToObjects": true,
+     "snapToGrid": true
+    },
+    "rect": {
+     "left": 44,
+     "top": 78.390625,
+     "w": 1552,
+     "h": 895,
+     "x": 400,
+     "y": 200,
+     "scale": 1,
+     "zoom": 0,
+     "keys": [
+      "config",
+      "requestUpdateFileOpen",
+      "zIndexCounter",
+      "isHoldingSpace",
+      "readonly",
+      "history",
+      "data",
+      "requestPushHistory",
+      "x",
+      "y",
+      "zoom",
+      "scale",
+      "tx",
+      "ty",
+      "tZoom",
+      "finishViewportAnimation",
+      "zoomToFitQueued",
+      "screenshotting",
+      "nodes",
+      "nodeIndex",
+      "edges",
+      "edgeIndex",
+      "edgeFrom",
+      "edgeTo",
+      "staleSelection",
+      "selection",
+      "selectionChanged",
+      "keys",
+      "isDragging",
+      "viewportChanged",
+      "moved",
+      "dirty",
+      "frame",
+      "wasAnimating",
+      "pauseAnimation",
+      "lastNodesInViewport",
+      "lastEdgesInViewport",
+      "onGlobalKeydown",
+      "onGlobalKeyup",
+      "pointer",
+      "pointerFrame",
+      "app",
+      "view",
+      "menu",
+      "wrapperEl",
+      "backgroundPatternEl",
+      "moverEl",
+      "cardMenuEl",
+      "quickSettingsButton",
+      "undoBtnEl",
+      "redoBtnEl",
+      "canvasControlsEl",
+      "canvasEl",
+      "edgeContainerEl",
+      "edgeEndContainerEl",
+      "canvasRect",
+      "nodeInteractionLayer",
+      "frameWin",
+      "zoomCenter"
+     ]
+    },
+    "ok": true
+   },
+   "s06-connector-menu": {
+    "cases": [
+     {
+      "side": "bottom",
+      "drop": [
+       120,
+       520
+      ],
+      "pick": "Add card",
+      "dot": {
+       "x": 520,
+       "y": 424.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 542,
+       "y": 848
+      },
+      "dropScreen": {
+       "x": 540,
+       "y": 845.890625
+      },
+      "clicked": true,
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "7cdc9963f8312b53"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "7cdc9963f8312b53"
+       ],
+       "new": [
+        {
+         "id": "7cdc9963f8312b53",
+         "x": -5,
+         "y": 520,
+         "width": 250,
+         "height": 60,
+         "type": "text",
+         "text": ""
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "3c16f64db1499c27",
+         "fromNode": "a",
+         "fromSide": "bottom",
+         "toNode": "7cdc9963f8312b53",
+         "toSide": "top"
+        }
+       ],
+       "sel": [
+        "7cdc9963f8312b53"
+       ],
+       "editing": [
+        "7cdc9963f8312b53"
+       ]
+      },
+      "focus": "IFRAME.embed-iframe is-controlled",
+      "diskOrder": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "7cdc9963f8312b53"
+      ],
+      "diskNew": [
+       {
+        "id": "7cdc9963f8312b53",
+        "x": -5,
+        "y": 520,
+        "width": 250,
+        "height": 60,
+        "type": "text",
+        "text": "typed"
+       }
+      ],
+      "diskEdges": [
+       {
+        "id": "3c16f64db1499c27",
+        "fromNode": "a",
+        "fromSide": "bottom",
+        "toNode": "7cdc9963f8312b53",
+        "toSide": "top"
+       }
+      ]
+     },
+     {
+      "side": "right",
+      "drop": [
+       460,
+       250
+      ],
+      "pick": "Add card",
+      "dot": {
+       "x": 619,
+       "y": 375.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 882,
+       "y": 578
+      },
+      "dropScreen": {
+       "x": 880,
+       "y": 575.890625
+      },
+      "clicked": true,
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "cf0bc1e6fd8c879e"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "cf0bc1e6fd8c879e"
+       ],
+       "new": [
+        {
+         "id": "cf0bc1e6fd8c879e",
+         "x": 460,
+         "y": 220,
+         "width": 250,
+         "height": 60,
+         "type": "text",
+         "text": ""
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "5844179309695e7e",
+         "fromNode": "a",
+         "fromSide": "right",
+         "toNode": "cf0bc1e6fd8c879e",
+         "toSide": "left"
+        }
+       ],
+       "sel": [
+        "cf0bc1e6fd8c879e"
+       ],
+       "editing": [
+        "cf0bc1e6fd8c879e"
+       ]
+      },
+      "focus": "IFRAME.embed-iframe is-controlled",
+      "diskOrder": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "cf0bc1e6fd8c879e"
+      ],
+      "diskNew": [
+       {
+        "id": "cf0bc1e6fd8c879e",
+        "x": 460,
+        "y": 220,
+        "width": 250,
+        "height": 60,
+        "type": "text",
+        "text": "typed"
+       }
+      ],
+      "diskEdges": [
+       {
+        "id": "5844179309695e7e",
+        "fromNode": "a",
+        "fromSide": "right",
+        "toNode": "cf0bc1e6fd8c879e",
+        "toSide": "left"
+       }
+      ]
+     },
+     {
+      "side": "top",
+      "drop": [
+       130,
+       -210
+      ],
+      "pick": "Add card",
+      "dot": {
+       "x": 520,
+       "y": 326.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 552,
+       "y": 118
+      },
+      "dropScreen": {
+       "x": 550,
+       "y": 115.890625
+      },
+      "clicked": true,
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "6cdd37c48c6a1970"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "6cdd37c48c6a1970"
+       ],
+       "new": [
+        {
+         "id": "6cdd37c48c6a1970",
+         "x": 5,
+         "y": -270,
+         "width": 250,
+         "height": 60,
+         "type": "text",
+         "text": ""
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "38bce1e4be2d347c",
+         "fromNode": "a",
+         "fromSide": "top",
+         "toNode": "6cdd37c48c6a1970",
+         "toSide": "bottom"
+        }
+       ],
+       "sel": [
+        "6cdd37c48c6a1970"
+       ],
+       "editing": [
+        "6cdd37c48c6a1970"
+       ]
+      },
+      "focus": "IFRAME.embed-iframe is-controlled",
+      "diskOrder": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "6cdd37c48c6a1970"
+      ],
+      "diskNew": [
+       {
+        "id": "6cdd37c48c6a1970",
+        "x": 5,
+        "y": -270,
+        "width": 250,
+        "height": 60,
+        "type": "text",
+        "text": "typed"
+       }
+      ],
+      "diskEdges": [
+       {
+        "id": "38bce1e4be2d347c",
+        "fromNode": "a",
+        "fromSide": "top",
+        "toNode": "6cdd37c48c6a1970",
+        "toSide": "bottom"
+       }
+      ]
+     },
+     {
+      "side": "left",
+      "drop": [
+       -333,
+       77
+      ],
+      "pick": "Add card",
+      "dot": {
+       "x": 421,
+       "y": 375.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 89,
+       "y": 405
+      },
+      "dropScreen": {
+       "x": 87,
+       "y": 402.890625
+      },
+      "clicked": true,
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "af4df6ba98db8b96"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "af4df6ba98db8b96"
+       ],
+       "new": [
+        {
+         "id": "af4df6ba98db8b96",
+         "x": -583,
+         "y": 47,
+         "width": 250,
+         "height": 60,
+         "type": "text",
+         "text": ""
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "bf33ea3e3b4f7c26",
+         "fromNode": "a",
+         "fromSide": "left",
+         "toNode": "af4df6ba98db8b96",
+         "toSide": "right"
+        }
+       ],
+       "sel": [
+        "af4df6ba98db8b96"
+       ],
+       "editing": [
+        "af4df6ba98db8b96"
+       ]
+      },
+      "focus": "IFRAME.embed-iframe is-controlled",
+      "diskOrder": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "af4df6ba98db8b96"
+      ],
+      "diskNew": [
+       {
+        "id": "af4df6ba98db8b96",
+        "x": -583,
+        "y": 47,
+        "width": 250,
+        "height": 60,
+        "type": "text",
+        "text": "typed"
+       }
+      ],
+      "diskEdges": [
+       {
+        "id": "bf33ea3e3b4f7c26",
+        "fromNode": "a",
+        "fromSide": "left",
+        "toNode": "af4df6ba98db8b96",
+        "toSide": "right"
+       }
+      ]
+     },
+     {
+      "side": "bottom",
+      "drop": [
+       120,
+       520
+      ],
+      "pick": "Add note from vault",
+      "dot": {
+       "x": 520,
+       "y": 424.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 542,
+       "y": 848
+      },
+      "dropScreen": {
+       "x": 540,
+       "y": 845.890625
+      },
+      "clicked": true,
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "c82b2281a7da68a2"
+       ],
+       "data": [
+        "c82b2281a7da68a2",
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "new": [
+        {
+         "id": "c82b2281a7da68a2",
+         "x": -80,
+         "y": 520,
+         "width": 400,
+         "height": 400,
+         "type": "file",
+         "file": "Other.md"
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "f0e7eb3e9916bce9",
+         "fromNode": "a",
+         "fromSide": "bottom",
+         "toNode": "c82b2281a7da68a2",
+         "toSide": "top"
+        }
+       ],
+       "sel": [
+        "c82b2281a7da68a2"
+       ],
+       "editing": []
+      },
+      "focus": "DIV.canvas-wrapper node-insert-event",
+      "diskOrder": [
+       "c82b2281a7da68a2",
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "diskNew": [
+       {
+        "id": "c82b2281a7da68a2",
+        "x": -80,
+        "y": 520,
+        "width": 400,
+        "height": 400,
+        "type": "file",
+        "file": "Other.md"
+       }
+      ],
+      "diskEdges": [
+       {
+        "id": "f0e7eb3e9916bce9",
+        "fromNode": "a",
+        "fromSide": "bottom",
+        "toNode": "c82b2281a7da68a2",
+        "toSide": "top"
+       }
+      ]
+     },
+     {
+      "side": "right",
+      "drop": [
+       460,
+       250
+      ],
+      "pick": "Add note from vault",
+      "dot": {
+       "x": 619,
+       "y": 375.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 882,
+       "y": 578
+      },
+      "dropScreen": {
+       "x": 880,
+       "y": 575.890625
+      },
+      "clicked": true,
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "e0d166b1562e177e"
+       ],
+       "data": [
+        "e0d166b1562e177e",
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "new": [
+        {
+         "id": "e0d166b1562e177e",
+         "x": 460,
+         "y": 50,
+         "width": 400,
+         "height": 400,
+         "type": "file",
+         "file": "Other.md"
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "41176858cb5a1d82",
+         "fromNode": "a",
+         "fromSide": "right",
+         "toNode": "e0d166b1562e177e",
+         "toSide": "left"
+        }
+       ],
+       "sel": [
+        "e0d166b1562e177e"
+       ],
+       "editing": []
+      },
+      "focus": "DIV.canvas-wrapper node-insert-event",
+      "diskOrder": [
+       "e0d166b1562e177e",
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "diskNew": [
+       {
+        "id": "e0d166b1562e177e",
+        "x": 460,
+        "y": 50,
+        "width": 400,
+        "height": 400,
+        "type": "file",
+        "file": "Other.md"
+       }
+      ],
+      "diskEdges": [
+       {
+        "id": "41176858cb5a1d82",
+        "fromNode": "a",
+        "fromSide": "right",
+        "toNode": "e0d166b1562e177e",
+        "toSide": "left"
+       }
+      ]
+     },
+     {
+      "side": "bottom",
+      "drop": [
+       120,
+       520
+      ],
+      "pick": "Escape",
+      "dot": {
+       "x": 520,
+       "y": 424.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 542,
+       "y": 848
+      },
+      "dropScreen": {
+       "x": 540,
+       "y": 845.890625
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "new": [],
+       "newEdges": [],
+       "sel": [],
+       "editing": []
+      },
+      "focus": "DIV.canvas-wrapper node-insert-event",
+      "diskOrder": [
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "diskNew": [],
+      "diskEdges": []
+     },
+     {
+      "side": "bottom",
+      "drop": [
+       120,
+       520
+      ],
+      "pick": "ClickAway",
+      "dot": {
+       "x": 520,
+       "y": 424.890625
+      },
+      "menu": [
+       "Add card",
+       "Add note from vault"
+      ],
+      "menuAt": {
+       "x": 542,
+       "y": 848
+      },
+      "dropScreen": {
+       "x": 540,
+       "y": 845.890625
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "new": [],
+       "newEdges": [],
+       "sel": [],
+       "editing": []
+      },
+      "focus": "DIV.canvas-wrapper node-insert-event",
+      "diskOrder": [
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "diskNew": [],
+      "diskEdges": []
+     }
+    ],
+    "ok": true
+   }
+  },
+  "finishedAt": "2026-12-11T04:42:28.118Z"
  }
 }

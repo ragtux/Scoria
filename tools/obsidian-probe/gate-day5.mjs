@@ -11,6 +11,8 @@
 //   s04  a link in a card: a click, Ctrl+click, and a click while the card is
 //        selected; the leaves afterwards
 //   s05  Export as image's estimate, with the window's devicePixelRatio
+//   s06  the menu a connector dropped on empty background raises: each row from
+//        each side of the card, Escape, and a click away
 //
 // Fixtures: `Board.canvas`, `Note.md`, `Other.md`.
 // Phases: fixtures | run
@@ -168,6 +170,42 @@ await step('s03-connector', async (r) => {
   const drop = await scr(100, 220);
   await c.drag(d2.x, d2.y, drop.x, drop.y, { steps: 10 }); await sleep(600);
   r.dragDrop = { from: d2, dropCanvas: [100, 220], menu: await menuTitles(), after: await fresh() };
+});
+
+await step('s06-connector-menu', async (r) => {
+  // A connector dragged from each side of card `a` (0, 0, 200 by 100) onto empty background,
+  // then one row of the menu it raises, or Escape.
+  const dragOut = async (side, to) => {
+    const mid = await scr(100, 50); await c.mouseMove(mid.x - 20, mid.y); await sleep(150); await c.mouseMove(mid.x, mid.y); await sleep(500);
+    const anchors = { top: [100, 0], right: [200, 50], bottom: [100, 100], left: [0, 50] };
+    const want = await scr(anchors[side][0], anchors[side][1]);
+    const d = await ev(`const es = Array.from(document.querySelectorAll('.canvas-node-connection-point')).map((e) => { const q = e.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }); es.sort((p, q) => Math.hypot(p.x - ${want.x}, p.y - ${want.y}) - Math.hypot(q.x - ${want.x}, q.y - ${want.y})); return es[0] || null;`);
+    if (!d) throw new Error('no connection point');
+    const drop = await scr(to[0], to[1]);
+    await c.drag(d.x, d.y, drop.x, drop.y, { steps: 10 }); await sleep(600);
+    return { dot: d, menu: await menuTitles(), menuAt: await ev(`const m = document.querySelector('.menu'); if (!m) return null; const q = m.getBoundingClientRect(); return { x: q.x, y: q.y };`), dropScreen: drop };
+  };
+  r.cases = [];
+  for (const [side, to, pick] of [['bottom', [120, 520], 'Add card'], ['right', [460, 250], 'Add card'], ['top', [130, -210], 'Add card'], ['left', [-333, 77], 'Add card'], ['bottom', [120, 520], 'Add note from vault'], ['right', [460, 250], 'Add note from vault'], ['bottom', [120, 520], 'Escape'], ['bottom', [120, 520], 'ClickAway']]) {
+    await reset();
+    const k = { side, drop: to, pick };
+    try {
+      Object.assign(k, await dragOut(side, to));
+      if (pick === 'Escape') { await c.pressKey('Escape'); await sleep(500); }
+      else if (pick === 'ClickAway') { const p = await scr(900, 380); await c.clickAt(p.x, p.y); await sleep(500); }
+      else {
+        k.clicked = await clickMenu(pick); await sleep(600);
+        if (pick === 'Add note from vault') { await c.typeText('Other', 20); await sleep(400); await c.pressKey('Enter'); await sleep(700); }
+      }
+      k.after = await fresh();
+      k.focus = await ev(`const a = document.activeElement; return a ? a.tagName + '.' + String(a.className).slice(0, 80) : null;`);
+      if (pick === 'Add card') { await c.typeText('typed', 20); await sleep(300); }
+      await c.pressKey('Escape'); await sleep(2600);
+      const disk = JSON.parse(fs.readFileSync(vp('Board.canvas'), 'utf8'));
+      k.diskOrder = disk.nodes.map((n) => n.id); k.diskNew = disk.nodes.filter((n) => !KNOWN.includes(n.id)); k.diskEdges = disk.edges.filter((e) => !KNOWN.includes(e.id));
+    } catch (e) { k.error = String(e); }
+    r.cases.push(k); save();
+  }
 });
 
 await step('s04-link', async (r) => {

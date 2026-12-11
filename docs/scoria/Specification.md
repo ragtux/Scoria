@@ -1250,7 +1250,8 @@ selection by 20 units, with Shift by 100. Delete and Backspace remove
 the selection, Escape ends editing and leaves the card selected, Enter
 on a selected card edits it, Ctrl+C puts the selection on the clipboard
 as JSON Canvas text and Ctrl+V pastes it (plain text pastes as a new
-card), Ctrl+D duplicates. Dragging a card lifts it to the top of the
+card). Ctrl+D does nothing (the 2026-12-10 `gate-day5` probe and a hand check
+on 1.15.1; an earlier text here said it duplicates). Dragging a card lifts it to the top of the
 z-order, the end of the nodes array (1.15.0, see the write behavior
 above). Snapping (grid and objects, both on by default
 in the Canvas settings tab) is off while Alt is held. A card emptied
@@ -13026,13 +13027,27 @@ The four dots of a hovered card are 20 px across at scale 1 and shrink with the 
 the scale: 14 px at 0.5, 12 at 0.354, 10 at 0.233 (`s03`). A press and release on one creates
 nothing and leaves the card selected. A click on the middle of the 220 by 60 card at zooms -2.1,
 -1.5 and -1 (51 by 14, 78 by 21 and 110 by 30 pixels) selected it every time. Dragged out and
-dropped on empty background, a dot raises a menu of two rows, *Add card* and *Add note from
-vault*, with the edge held to a card that does not exist yet.
+dropped on empty background, a dot raises a menu of two rows at the drop point, *Add card* and
+*Add note from vault*, with the edge held to a card that does not exist yet (`s06`):
+
+| From `a`'s | Dropped at | Row | The card | In `nodes` |
+| --- | --- | --- | --- | --- |
+| right | (460, 250) | *Add card* | text, 250 by 60 at (460, 220), selected and open for editing | last |
+| top | (130, -210) | *Add card* | (5, -270) | last |
+| left | (-333, 77) | *Add card* | (-583, 47) | last |
+| bottom | (120, 520) | *Add card* | (-5, 520) | last |
+| right | (460, 250) | *Add note from vault* | file, 400 by 400 at (460, 50), selected | first |
+| bottom | (120, 520) | *Add note from vault* | (-80, 520) | first |
+| bottom | (120, 520) | Escape, or a click elsewhere | none, and no edge | |
+
+The new card's side facing the first has its middle on the drop point, in whole units and on no
+grid, and the edge joins the dot's side to that one.
 
 Scoria: a connection released on the dot it began on, or back on its own card, selects the card
 and makes nothing, and the dot's reach follows the same square root
-(`CanvasView::connector_hit`). Dropped on empty background Scoria makes a text card at once, with
-no menu (D49).
+(`CanvasView::connector_hit`). Dropped on empty background it raises the same two rows
+(`ContextTarget::Connection`, `connected_corner`, test `a_connected_card_faces_the_drop_point`);
+while the menu is up Scoria does not draw the held edge.
 
 ### A link in a card is followed only once the card is selected
 
@@ -13073,9 +13088,6 @@ made `Daily/Untitled.canvas`. It left `canvas.json` byte-identical.
 
 ### Not settled: day 5
 
-- Ctrl+D did nothing in the probe's `s02` (no new card), where
-  [[#Observed canvas view behavior, Obsidian 1.14.4 (installer build 1.13.7)]] says it
-  duplicates. One of the two is wrong, or the key went somewhere else in that run.
 - Whether *Add media from vault*, and a note or media card from the bottom toolbar or a Ctrl+drag,
   are written first as the menu's note card is.
 - A Ctrl wheel under `defaultWheelBehavior` `zoom` was not read in Scoria: the control socket's
