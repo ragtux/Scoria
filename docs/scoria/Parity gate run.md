@@ -435,6 +435,64 @@ No byte moved that nobody touched. `D4 O Merge B.md` and `D4 O Merge D.md` hold 
 damaged; they are Obsidian's own edit and stay as evidence. The day's snapshot is
 `snapshot-2026-12-10`.
 
+## Day 5, 2026-12-10 — Canvas
+
+**Morning check.** Release build of HEAD `e02e799` (day 4's fixes, committed as `5d26dec`),
+harness 16/16, no file moved since `snapshot-2026-12-10`.
+
+**The Scoria half** was driven over the control socket on the desktop, 21:52–21:53, after a
+rehearsal on a copy, with Scoria running under X11: under Wayland a copy made by a synthetic key
+never reaches the clipboard. **The Obsidian half** was done by hand, 21:55–22:13, from a list of
+9 items, with five screenshots and the exported PNG kept outside the vault. The settings Obsidian
+changed were then tried in Scoria on a copy of the vault carrying Obsidian's `canvas.json`.
+
+What Scoria showed in its half:
+
+- **Copy and paste.** `PLMCRZY Mindmap`'s centre card copied to the clipboard as JSON Canvas text
+  and pasted at (20, 20), selected, with a new id.
+- **A card with links.** In `Data Pipeline Mindmap` a double-click made a 250 by 60 text card;
+  a plain click on its `[[Tech Stack]]` did nothing and Ctrl+click opened the note in the same tab.
+- **A file card.** *Add note from vault* from the background menu made a 400 by 400 card of
+  `Tech Stack.md` in the middle of the view.
+- **Embeds.** `D5 Canvas embed.md`, written for the day, shows each canvas as its name and a minimap.
+- **Export as image.** The dialog with its defaults, estimate `2,250px x 1,410px`.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 5, Obsidian 1.15]].
+The kinds were agreed on 2026-12-10: all five fixed. They were built to
+`tools/obsidian-probe/gate-day5.mjs`, run on Obsidian 1.15.1 the same night, which corrected the
+hand run's reading of the paste, bounded the link rule, and found D49.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D44 | A paste: Scoria put the card 20 right and 20 down of the one copied; Obsidian puts the pasted cards in the middle of the view, wherever the pointer is | **fixed** ([[Specification#A paste lands in the middle of the view]]; test `a_paste_is_centred_on_the_point_whatever_was_copied`); read back: a card 280 by 100 at (-15, -125) with the view on (125, -75) |
+| D45 | A click on a small card at the opening zoom, and a press on a connector dot without a drag: Obsidian selects the card and creates nothing; Scoria made a new card and an edge to it | **fixed**: a connection released where it began selects the card, and the dot's reach shrinks with the zoom as Obsidian's dot does ([[Specification#A connector dot, pressed and not dragged]]); read back: the click selects `pdfs`, the press on a dot selects the card, a drag out still makes one |
+| D46 | A link in a card: Obsidian follows it once the card is selected, in the current tab on a click and a new tab on Ctrl+click; Scoria followed it only on Ctrl+click, selected or not, in the current tab | **fixed** ([[Specification#A link in a card is followed only once the card is selected]]); read back, all four cases |
+| D47 | *Add note from vault*: Obsidian puts the card's corner where the menu was opened and writes it first in `nodes`, under the others; Scoria centred it in the view and wrote it last | **fixed**, and *Add card* takes the menu's point too ([[Specification#Where a new card goes, and where in the array]]; test `a_card_sent_to_the_back_is_first_in_the_array`); read back: (-690, 808) for a menu at (-689.6, 808.2), index 0 of 23 |
+| D48 | Export as image on a display scaled 1.5: Obsidian's estimate and PNG are in device pixels (`3,375px x 2,115px`, the file 3375 by 2235 with the logo); Scoria's estimate was `2,250px x 1,410px` | **fixed** ([[Specification#Export as image is in device pixels]]; test `the_image_is_in_device_pixels`); read back: `3,375px x 2,115px` |
+| D49 | Found by the probe: a connector dragged out and dropped on empty background raises a menu, *Add card* and *Add note from vault*, in Obsidian; Scoria makes a text card at once | open: not built, the kind not agreed |
+| — | The key order of the two cards Scoria made (`id`, `x`, `y`, `width`, `height`, `type`, …), which Obsidian's next save of the canvas wrote as `id`, `type`, `file` or `text`, `x`, … | no difference: Obsidian wrote its own new file card in the first order too, and the rewrite on a later save is the rule the Writer gate's day 5 settled |
+
+**Matched.** The copied card's bytes; the pasted card selected; a double-clicked card's size and
+a file card's; the embeds in reading view; the export dialog's rows and defaults; and all five
+settings Obsidian changed (the wheel zooming, Ctrl+drag making a card, no card names, no grid,
+a new canvas beside the open note), with `canvas.json` left byte-identical.
+
+**Not read.** A Ctrl wheel under the zoom setting, Scoria's Live Preview of the embeds, and
+Scoria's exported PNG ([[Specification#Not settled: day 5]]).
+
+**Bytes.** Every change since `snapshot-2026-12-10` has an author:
+
+- **Scoria, 2026-12-10:** `PLMCRZY Mindmap.canvas`, the pasted card `d7f24f6f03b14624`;
+  `Data Pipeline Mindmap.canvas`, the file card `4aa1ab9d2972a68c` and the text card
+  `d3d628394e41fe80`; `D5 Canvas embed.md`, new.
+- **Obsidian, 2026-12-10:** `PLMCRZY Mindmap.canvas`, the pasted card `46a9a808e7f6d381`;
+  `Data Pipeline Mindmap.canvas`, the file card `251a6cdd1dd28b7f`, the text card
+  `108c398789490cfd` and the key order of Scoria's two; `canvas.json`, new, the five settings;
+  `app.json`, `appearance.json` and `core-plugins.json` (21:55, its launch) rewritten byte-identical.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-10b`.
+
 ## The verdict
 
 Not run yet.
@@ -448,3 +506,4 @@ Not run yet.
 | 2 | 2026-12-07 | socket, headless sway | by hand | D17–D26: 9 fixed (D17–D25), D26 carried to day 3, D4 of day 1 closed as matched; Obsidian's Outgoing links pane not read, carried to day 3; see [[#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]] | all gestures of the day (Scoria, Obsidian, you) and Obsidian's `showRibbon` from before it; none unattributed; baseline `snapshot-2026-12-07` | passed, bar Outgoing links |
 | 3 | 2026-12-07 | socket, headless sway | by hand | D26–D37: 8 fixed (D26–D33), 4 accepted (D34–D37), 1 listed; day 2's Outgoing links read; see [[#Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-07b` | passed |
 | 4 | 2026-12-10 | socket, on the desktop | by hand | D38–D43: 4 fixed (D38–D40, D43), 2 accepted (D41, D42); previous and next daily note read by a probe; day 3's two unread items read; see [[#Day 4, 2026-12-10 — Daily notes, Templates, Note composer]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10` | passed |
+| 5 | 2026-12-10 | socket, on the desktop under X11 | by hand | D44–D49: 5 fixed (D44–D48), D49 found by the probe and open; the five Canvas settings read by Scoria; see [[#Day 5, 2026-12-10 — Canvas]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10b` | passed, bar D49 |
