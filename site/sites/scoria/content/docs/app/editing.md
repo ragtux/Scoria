@@ -176,11 +176,11 @@ the editing commands of the same names — Bold to Clear formatting, with Highli
 under it; the three lists, Heading 1 to 6, Body and Quote; Footnote, Table, Callout, Horizontal
 rule, Code block, Math block and New base — and the clipboard rows. Paragraph ticks the line's
 heading level, or Body; Format ticks Bold, Italic or Code when the cursor is inside one. On a link
-the file's own rows wrap these, and Format makes way. The three submenus came after 0.7.0.
+the file's own rows wrap these, and Format makes way.
 
 **Show context menu under cursor**
 (`editor:context-menu`) opens the same menu at the cursor; near the bottom or the right of the
-window it opens upward or leftward (after 0.7.0), as Obsidian's does.
+window it opens upward or leftward, as Obsidian's does.
 
 ## Spellcheck
 

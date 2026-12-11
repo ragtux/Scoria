@@ -27,7 +27,7 @@ quickest way to start the note you have been meaning to write.
 Pressing Enter on a name nothing at all matches also creates a note with that name, in your
 `newFileLocation` folder. See [managing notes](/docs/app/manage/).
 
-After 0.7.0, `Shift + Enter` creates a note named exactly what you typed, even when the list
+`Shift + Enter` creates a note named exactly what you typed, even when the list
 has matches. If a note already answers to that name, Scoria opens it and creates nothing, as
 Obsidian does. The name is looked up as a link from the vault root is: in any case, with or
 without a path, and a note at the root wins over one in a folder.

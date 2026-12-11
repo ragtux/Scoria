@@ -8,11 +8,10 @@ description: Vault-wide search in Scoria — the query grammar, how results are 
 `Ctrl + Shift + F` (`global-search:open`) opens the Search tab in the left dock. It searches
 every note in the vault, with the same query language Obsidian uses.
 
-After 0.7.0 it searches canvases too, as Obsidian does: the canvas's name and path, and the
+It searches canvases too, as Obsidian does: the canvas's name and path, and the
 text of each text card on its own. A phrase, or two words, must be in the same card; group
 labels, file cards and link cards are not searched. A canvas's matches add nothing to the
-result count and its row has no number; clicking one opens the canvas. Version 0.7.0 searches
-notes only.
+result count and its row has no number; clicking one opens the canvas.
 
 ## A query
 
@@ -69,7 +68,7 @@ line opens the note at its top, not at the line.
 
 **Copy path** opens the submenu of three every file menu has (see the
 [Files view's menu](/docs/app/files/#the-right-click-menu)): as Obsidian URL, from vault folder
-and from system root. In 0.7.0 it is one row that copies the vault path.
+and from system root.
 
 The header has the same controls as Obsidian's:
 

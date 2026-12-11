@@ -23,9 +23,11 @@ Scoria classifies every file in the vault by extension:
 Unknown kinds are hidden in the [Files view](/docs/app/files/) unless
 `showUnsupportedFiles` is on, and there is nothing to open them with either way.
 
-Only notes go into the metadata cache. In 0.7.0 search reads only notes; after 0.7.0 it also
-reads the text cards of canvases. Files of the other kinds are tracked, so they appear in
-Files and can be link targets, and the kinds Scoria can show can be embedded.
+Notes go into the metadata cache whole. A canvas goes in as a source of links only: its file
+cards and the links in its text cards count as links from the canvas, so a canvas is counted
+among a note's backlinks. Search also reads the text cards of canvases. Files of the other
+kinds are tracked, so they appear in Files and can be link targets, and the kinds Scoria can
+show can be embedded.
 
 ## File names
 
@@ -46,7 +48,7 @@ recognize are carried through untouched**.
 | File | Scoria |
 |---|---|
 | `app.json` | Reads and writes — the editor and files settings |
-| `appearance.json` | Reads and writes — base theme, accent color, fonts, theme and snippets. The 0.7.0 font size slider writes `baseFontSize`; after 0.7.0 that key is only read, and the size you set is kept in Scoria's own configuration folder |
+| `appearance.json` | Reads and writes — base theme, accent color, fonts, theme and snippets. `baseFontSize` is only read, and the size you set is kept in Scoria's own configuration folder |
 | `hotkeys.json` | Reads and writes — your key bindings, rebindable from the Hotkeys tab |
 | `core-plugins.json` | Reads and writes — both the modern map and the legacy array shape |
 | `community-plugins.json` | Reads and writes the list, and reads each plugin's `manifest.json` |
@@ -55,7 +57,7 @@ recognize are carried through untouched**.
 | `workspace.json` | Reads and writes — the tab-group tree, the panes' leaf state, `lastOpenFiles` |
 | `graph.json` | Reads and writes — filters, color groups, display settings, forces |
 | `workspaces.json` | Reads and writes — saved layouts |
-| `backlink.json`, `canvas.json`, `daily-notes.json`, `file-recovery.json`, `note-composer.json`, `page-preview.json`, `templates.json`, `webviewer.json`, `zk-prefixer.json` | Reads and writes — each plugin's options. Scoria has no Web viewer, and it acts on the canvas options only after 0.7.0 |
+| `backlink.json`, `canvas.json`, `daily-notes.json`, `file-recovery.json`, `note-composer.json`, `page-preview.json`, `templates.json`, `webviewer.json`, `zk-prefixer.json` | Reads and writes — each plugin's options. Scoria has no Web viewer |
 | `switcher.json` | Reads and writes |
 | `command-palette.json` | Reads — pinned commands |
 | `themes/`, `snippets/` | Custom properties read from the chosen theme and enabled snippets; their other CSS is dropped ([tier 3](/docs/reference/compatibility/#tier-3-themes)) |
@@ -156,7 +158,7 @@ The whole list:
 Scoria puts no cache, index, sidecar or lock file in the vault. Outside it, its configuration
 folder holds `scoria.json` (the vault list and settings for this computer), recovery snapshots
 (`file-recovery/`), folds (`note-fold/`), the window zoom (`window/`) and the custom spelling
-dictionary. After 0.7.0, `window/` also keeps the text size. The socket Scoria uses to hand a
+dictionary. `window/` also keeps the text size. The socket Scoria uses to hand a
 file to a window that is already open is outside the vault too.
 
 ## Not a format: Sync and Publish
