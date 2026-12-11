@@ -16,6 +16,11 @@
 //! that makes a second `scoria` on an open vault raise that window instead
 //! of starting a second one.
 
+// A GUI program on Windows: started from Explorer or the taskbar it gets no
+// console window. `attach_parent_console` gives a run from a terminal its
+// output back.
+#![windows_subsystem = "windows"]
+
 mod assets;
 mod backlinks;
 mod bases;
@@ -372,7 +377,22 @@ pub fn bind_all_keys(cx: &mut App, registry: &CommandRegistry) {
     cx.bind_keys([KeyBinding::new("ctrl-q", Quit, None)]);
 }
 
+/// Joins the console of the terminal that started this process, so `--help`,
+/// `--version`, `--stress` and errors still print there now that the program
+/// is not a console one. Without a parent console (Explorer, the taskbar, a
+/// launcher) the call fails and there is nothing to print to, which is the
+/// point. Handles the parent redirected are kept: attaching only fills in
+/// the ones that were missing.
+#[cfg(windows)]
+fn attach_parent_console() {
+    use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+    // SAFETY: no pointers; the call only changes which console this process has.
+    let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+}
+
 fn main() {
+    #[cfg(windows)]
+    attach_parent_console();
     let args = match startup() {
         Startup::Run(args) => args,
         Startup::Done => return,
