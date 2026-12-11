@@ -178,7 +178,7 @@ Out of the milestone, in rough order after it: settings tabs as data, vault and 
 Milestone steps 1 and 2, in part, as an experiment (2026-12, from a contribution by Mars, `MarsLuay`): `crates/scoria-plugin` hosts the spike's world on wasmtime 48 behind the `plugins` feature, and the app lists, binds and runs a plugin's commands. What the app reads and writes is in [[Specification#Scoria plugins (experimental)]]. Where it stops short of the milestone, or chose ahead of an open question:
 
 - `vault.read` and `vault.modify` reach the active note only, as the editor holds it, and a replacement is an editor edit; step 2's vault-wide, capability-gated calls through `scoria_vault` are not there.
-- The plugin lives in `.obsidian/plugins/<id>/` beside whatever Obsidian keeps there, and the enabled list is a file of Scoria's own, `scoria-community-plugins.json`. Both are provisional: the probes in [[#Open questions]] have not been run.
+- The plugin lives in `.obsidian/plugins/<id>/` beside whatever Obsidian keeps there, and the enabled list is a file of Scoria's own, `scoria-community-plugins.json`. Both were decided on 2026-12-11, ahead of the probes in [[#Open questions]], which are still worth running for what Obsidian does beside a shared folder.
 - Restricted mode is not read.
 - Time is the only budget (epochs). Fuel beside it ran out on a word count of a 200 KB note in 0.6 ms, and was dropped.
 - A component that traps cannot be entered again, so the host starts the plugin anew after a trap or a missed deadline.
@@ -270,7 +270,7 @@ Still to be taken, on the macmini: `run.sh` needs `rustup`, `wasm-tools` and `ll
 
 ## Open questions
 
-- **Where Scoria plugins live and how they are enabled.** Dual plugins in `.obsidian/plugins/<id>/` sharing `community-plugins.json`, or a folder and list of Scoria's own? Probe what Obsidian does with a plugin folder that has a manifest and no `main.js`, and whether its updater keeps an unknown file in the folder.
+- **Where Scoria plugins live and how they are enabled.** Decided 2026-12-11: the shared folder `.obsidian/plugins/<id>/`, and a list of Scoria's own, `scoria-community-plugins.json` (see [[#Built so far]]). The probes remain. As first asked: Dual plugins in `.obsidian/plugins/<id>/` sharing `community-plugins.json`, or a folder and list of Scoria's own? Probe what Obsidian does with a plugin folder that has a manifest and no `main.js`, and whether its updater keeps an unknown file in the folder.
 - **Restricted mode.** Where Obsidian stores it, and whether Scoria should share the switch.
 - **WIT or extism.** Settled 2026-11-16: WIT components. The spike of both on milestone step 2 found extism's host 4.4 MB larger, its calls 13 times slower and its wasmtime version a major behind and its own; see [[#What it settles]].
 - **Async.** Zed calls extensions asynchronously; a `checkCallback` must answer within a palette keystroke. Partly settled 2026-11-16: a check is 0.4 µs and an epoch deadline costs nothing measurable, so checks are synchronous with a budget (see [[#What it settles]]). Which later calls go async (network, large reads) is still open.

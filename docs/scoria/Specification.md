@@ -13411,7 +13411,8 @@ unresolved links ask for.
 
 ## Scoria plugins (experimental)
 
-Not an Obsidian format: these are names of Scoria's own, and provisional. The design is
+Not an Obsidian format: these are names of Scoria's own. Decided 2026-12-11: a Scoria plugin
+shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own. The design is
 [[Plugin SDK]]; what follows is what the app reads and writes today.
 
 - **The plugin.** A folder `plugins/<id>/` under the vault's configuration folder, holding
@@ -13438,6 +13439,7 @@ Not an Obsidian format: these are names of Scoria's own, and provisional. The de
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 
-Not on record, and open in [[Plugin SDK#Open questions]]: what Obsidian does with a plugin folder
-that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and where it keeps
-Restricted mode, which Scoria does not read yet.
+Not on record, and still to be probed ([[Plugin SDK#Open questions]]): what Obsidian does with a
+plugin folder that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and
+where it keeps Restricted mode, which Scoria does not read yet. The first two bear on how the
+shared folder behaves beside Obsidian, not on whether it is shared.
