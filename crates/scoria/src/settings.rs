@@ -4001,7 +4001,7 @@ impl SettingsView {
         let mut items = vec![
             item(
                 "Community plugins",
-                "Install Scoria plugins manually in the vault configuration plugins folder; reopen the vault to discover new plugins. Only enable plugins you trust.",
+                "Browse and install community plugins made by the community.",
                 Control::Button("Browse".into()),
             ),
             item(
@@ -4052,6 +4052,7 @@ impl SettingsView {
                         state.community_plugins().contains(&m.id),
                         Flag::CommunityPlugin(m.id.clone()),
                     )
+                    // Scoria runs no Obsidian plugins; the list is Obsidian's.
                     .not_yet(),
                 );
             }

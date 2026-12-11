@@ -6193,11 +6193,12 @@ dependencies = [
 
 [[package]]
 name = "scoria-plugin"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "scoria-vault",
  "serde",
  "serde_json",
+ "tempfile",
  "wasmtime",
 ]
 

@@ -10,7 +10,6 @@ use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 wasmtime::component::bindgen!({ world: "plugin", path: "wit" });
 
-const FUEL: u64 = 5_000_000;
 const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
 const CHECK_EPOCHS: u64 = 2;
@@ -145,6 +144,10 @@ pub struct Outcome {
     pub notices: Vec<String>,
 }
 struct Loaded {
+    /// The linked component and what its manifest was granted, kept to
+    /// start it again after a trap.
+    pre: PluginPre<Host>,
+    permissions: Permissions,
     instance: Plugin,
     store: Store<Host>,
     commands: Vec<RegisteredCommand>,
@@ -188,9 +191,36 @@ pub struct Runtime {
     _ticker: Option<EpochTicker>,
 }
 
-fn arm(store: &mut Store<Host>, epochs: u64) -> Result<(), String> {
+/// The budget of one call into a guest: a number of the ticker's epochs.
+/// Time is the only budget. Fuel was tried beside it and ran out on an
+/// ordinary command over a 200 KB note in well under a millisecond.
+fn arm(store: &mut Store<Host>, epochs: u64) {
     store.set_epoch_deadline(epochs);
-    store.set_fuel(FUEL).map_err(|error| error.to_string())
+}
+
+/// A store and an instance of a plugin, as new: what loading makes, and what
+/// a trap is answered with, because a component that trapped cannot be
+/// entered again.
+fn instantiate(
+    engine: &Engine,
+    pre: &PluginPre<Host>,
+    permissions: Permissions,
+) -> Result<(Plugin, Store<Host>), String> {
+    let mut store = Store::new(engine, Host::new(permissions));
+    store.limiter(|host| &mut host.limits);
+    store.epoch_deadline_trap();
+    arm(&mut store, RUN_EPOCHS);
+    let instance = pre.instantiate(&mut store).map_err(|e| e.to_string())?;
+    Ok((instance, store))
+}
+
+/// What a call that did not come back says to the user.
+fn failure(error: &wasmtime::Error) -> String {
+    match error.downcast_ref::<wasmtime::Trap>() {
+        Some(wasmtime::Trap::Interrupt) => "the command ran past its time limit".into(),
+        Some(trap) => format!("the plugin stopped: {trap}"),
+        None => format!("the plugin stopped: {}", error.root_cause()),
+    }
 }
 
 fn command_id(plugin: &str, command: &str) -> String {
@@ -199,7 +229,6 @@ fn command_id(plugin: &str, command: &str) -> String {
 
 fn engine() -> Result<Engine, String> {
     let mut config = Config::new();
-    config.consume_fuel(true);
     config.epoch_interruption(true);
     Engine::new(&config).map_err(|e| e.to_string())
 }
@@ -234,12 +263,8 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
             .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    let mut store = Store::new(engine, Host::new(manifest.scoria));
-    store.limiter(|host| &mut host.limits);
-    store.epoch_deadline_trap();
-    arm(&mut store, RUN_EPOCHS)?;
-    let instance = pre.instantiate(&mut store).map_err(|e| e.to_string())?;
-    arm(&mut store, RUN_EPOCHS)?;
+    let (instance, mut store) = instantiate(engine, &pre, manifest.scoria.clone())?;
+    arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
         .call_commands(&mut store)
         .map_err(|e| e.to_string())?;
@@ -263,10 +288,24 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
         });
     }
     Ok(Loaded {
+        pre,
+        permissions: manifest.scoria,
         instance,
         store,
         commands,
     })
+}
+impl Loaded {
+    /// Starts the plugin again after a trap, so one command that failed does
+    /// not take the plugin's others with it. The commands stay as they were
+    /// registered; whatever the guest held in memory is gone.
+    fn restart(&mut self) {
+        let engine = self.store.engine().clone();
+        if let Ok((instance, store)) = instantiate(&engine, &self.pre, self.permissions.clone()) {
+            self.instance = instance;
+            self.store = store;
+        }
+    }
 }
 impl Runtime {
     pub fn load(
@@ -329,12 +368,14 @@ impl Runtime {
             return true;
         }
         p.store.data_mut().clear();
-        if arm(&mut p.store, CHECK_EPOCHS).is_err() {
-            return false;
+        arm(&mut p.store, CHECK_EPOCHS);
+        match p.instance.call_check(&mut p.store, &c.guest_id, active) {
+            Ok(answer) => answer,
+            Err(_) => {
+                p.restart();
+                false
+            }
         }
-        p.instance
-            .call_check(&mut p.store, &c.guest_id, active)
-            .unwrap_or(false)
     }
     pub fn run(
         &mut self,
@@ -348,7 +389,7 @@ impl Runtime {
             return Err("plugin command is unavailable".into());
         }
         let (p, c) = self.find(id).ok_or("plugin command is not loaded")?;
-        arm(&mut p.store, RUN_EPOCHS)?;
+        arm(&mut p.store, RUN_EPOCHS);
         let host = p.store.data_mut();
         host.clear();
         host.active = active;
@@ -363,7 +404,13 @@ impl Runtime {
             notices: std::mem::take(&mut host.notices),
         };
         host.clear();
-        result.map_err(|e| e.to_string())??;
+        match result {
+            Ok(answer) => answer?,
+            Err(error) => {
+                p.restart();
+                return Err(failure(&error));
+            }
+        }
         Ok(outcome)
     }
 }

@@ -174,6 +174,7 @@ at [scoria.cc](https://scoria.cc), whose site is built from `site/` in this repo
 | `scoria-cache` | Metadata cache (`CachedMetadata`) and link resolution with Obsidian's rules |
 | `scoria-formats` | On-disk formats: file kinds, `app.json` and friends, JSON Canvas 1.0, Bases YAML |
 | `scoria-commands` | The 244 command ids and default hotkeys so vault `hotkeys.json` applies unchanged |
+| `scoria-plugin` | Experimental plugin host: WebAssembly components on wasmtime, their commands and capabilities (no gpui); `examples/community-plugin` is a plugin to start from |
 | `scoria-search` | Obsidian's search query language, file matching, fuzzy search, and Excluded files |
 | `scoria-text` | The editor's text model: buffer, selections, undo, the editing commands' edit plans, Vim keys |
 | `scoria-suggest` | Autocompletion: what a line triggers, what the vault offers, and the link accepting one writes |
@@ -240,8 +241,3 @@ fetches; the release notes repeat the fingerprint that signed each release. Secu
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-
-### Experimental community plugins (fork)
-
-See [the local plugin developer example](examples/community-plugin/README.md) for the WIT API, build instructions, installation, and current limitations.

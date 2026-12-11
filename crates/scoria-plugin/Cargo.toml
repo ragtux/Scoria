@@ -12,3 +12,6 @@ scoria-vault.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wasmtime = { version = "48", default-features = false, features = ["std", "runtime", "component-model", "cranelift", "parallel-compilation"] }
+
+[dev-dependencies]
+tempfile.workspace = true
