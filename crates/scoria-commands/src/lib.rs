@@ -23,6 +23,7 @@ pub fn default_hotkeys() -> BTreeMap<&'static str, Vec<Hotkey>> {
         Hotkey {
             modifiers: mods.iter().map(|m| m.to_string()).collect(),
             key: key.to_string(),
+            extra: Default::default(),
         }
     }
     let mut m: BTreeMap<&'static str, Vec<Hotkey>> = BTreeMap::new();
@@ -444,6 +445,7 @@ mod tests {
         let hk = |mods: &[&str], key: &str| Hotkey {
             modifiers: mods.iter().map(|m| m.to_string()).collect(),
             key: key.to_string(),
+            extra: Default::default(),
         };
         // `Mod` is Obsidian's platform modifier: Cmd on macOS, Ctrl
         // everywhere else. A literal `Ctrl` stays Ctrl on every platform,

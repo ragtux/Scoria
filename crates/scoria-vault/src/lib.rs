@@ -584,7 +584,8 @@ impl Vault {
     /// order, floats as `1.0` where Obsidian wrote `1`, and an `f32` field
     /// cannot reproduce the digits of `0.518713248970312`. So the new value
     /// is merged into the file's own JSON ([`merge_config`]) and every key
-    /// it did not change keeps the bytes it had.
+    /// it did not change keeps the bytes it had. A value that changes
+    /// nothing writes nothing, so a file in a layout of its own keeps it.
     pub fn write_config<T: serde::Serialize>(
         &self,
         name: &str,
@@ -598,7 +599,8 @@ impl Vault {
     /// entries — `hotkeys.json`, where dropping a command's entry is what
     /// restores its defaults — the merge in [`Vault::write_config`] would
     /// keep every entry ever written. The value keeps the file's own entry
-    /// order the way the type reads it, and the byte order mark stays.
+    /// order the way the type reads it, and the byte order mark stays. A
+    /// value equal to the file's own writes nothing.
     pub fn replace_config<T: serde::Serialize>(
         &self,
         name: &str,
@@ -631,8 +633,25 @@ impl Vault {
                 let bom = text.starts_with('\u{feff}');
                 let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
                 match serde_json::from_str::<serde_json::Value>(body) {
-                    Ok(old) if merge => (bom, merge_config(old, fresh)),
-                    Ok(_) => (bom, fresh),
+                    // A value that says what the file already says is not a
+                    // change, and the file is not Scoria's to rewrite: one
+                    // indented with tabs or four spaces, ending in a
+                    // newline, with CRLF endings, a number spelled `2.50` or
+                    // an escaped `\/` would otherwise be reformatted by a
+                    // write that changed nothing. Objects compare without
+                    // regard to key order; nothing Scoria writes reorders
+                    // a map on purpose.
+                    Ok(old) => {
+                        let new = if merge {
+                            merge_config(old.clone(), fresh)
+                        } else {
+                            fresh
+                        };
+                        if new == old {
+                            return Ok(());
+                        }
+                        (bom, new)
+                    }
                     // A file nobody can parse is a file nobody may
                     // overwrite. Reading it gave defaults, so writing it
                     // would put those defaults on disk in place of
@@ -1300,6 +1319,30 @@ mod tests {
             GRAPH_JSON,
             "a value read and written back changed the file"
         );
+    }
+
+    /// Found by the Writer gate's harness: a file not in Obsidian's own
+    /// layout (four spaces, a final newline, CRLF, `2.50`, `\/`) was
+    /// reformatted by a write that changed nothing, through both writers.
+    #[test]
+    fn a_write_that_changes_nothing_leaves_a_file_in_its_own_layout() {
+        let dir = sample_vault();
+        let path = dir.path().join(".obsidian/hotkeys.json");
+        let text = "{\r\n    \"editor:toggle-bold\": [{\"key\": \"B\", \"modifiers\": [\"Mod\"]}],\r\n    \"zoom\": 2.50,\r\n    \"url\": \"a\\/b\"\r\n}\r\n";
+        fs::write(&path, text).unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let hotkeys: serde_json::Value = vault.read_config("hotkeys.json").unwrap().unwrap();
+        vault.write_config("hotkeys.json", &hotkeys).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text, "merged");
+        vault.replace_config("hotkeys.json", &hotkeys).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text, "replaced");
+        // A real change is written, in Obsidian's layout.
+        let mut changed = hotkeys.clone();
+        changed["zoom"] = serde_json::json!(3);
+        vault.write_config("hotkeys.json", &changed).unwrap();
+        assert!(fs::read_to_string(&path)
+            .unwrap()
+            .contains("\n  \"zoom\": 3,\n"));
     }
 
     #[test]
