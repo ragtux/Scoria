@@ -291,6 +291,8 @@ pub struct TextInput {
     height: Pixels,
     layout: Layout,
     dragging: bool,
+    /// The caret's blink while the field has the keyboard.
+    blink: crate::caret::CaretBlink,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -313,6 +315,7 @@ impl TextInput {
             height: px(30.),
             layout: Layout::default(),
             dragging: false,
+            blink: crate::caret::CaretBlink::default(),
         }
     }
 
@@ -541,6 +544,8 @@ impl TextInput {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus_handle, cx);
+        // A click shows the caret even where it lands it back in place.
+        self.blink.restart();
         if let Some(ix) = self.offset_for_x(x) {
             match clicks {
                 2 => {
@@ -706,7 +711,9 @@ struct Prepaint {
     selection_x: Option<Range<Pixels>>,
     scroll_x: Pixels,
     line_height: Pixels,
-    focused: bool,
+    /// The field has the keyboard and its caret is in the on half of its
+    /// blink.
+    caret: bool,
 }
 
 impl Render for TextInput {
@@ -767,14 +774,25 @@ impl Render for TextInput {
                         let style = window.text_style();
                         let font_size = style.font_size.to_pixels(window.rem_size());
                         let line_height = window.line_height();
-                        let (text, cursor, selection, placeholder, focused, prev_scroll) = {
+                        let caret_on = entity.update(cx, |input, cx| {
+                            let key = crate::caret::key((
+                                &input.content.text,
+                                input.content.cursor,
+                                input.content.anchor,
+                                input.marked.clone(),
+                            ));
+                            let live =
+                                input.focus_handle.is_focused(window) && window.is_window_active();
+                            input.blink.frame(key, live, cx)
+                        });
+                        let (text, cursor, selection, placeholder, caret, prev_scroll) = {
                             let input = entity.read(cx);
                             (
                                 input.content.text.clone(),
                                 input.content.cursor,
                                 input.content.selection(),
                                 input.placeholder.clone(),
-                                input.focus_handle.is_focused(window),
+                                input.focus_handle.is_focused(window) && caret_on,
                                 input.layout.scroll_x,
                             )
                         };
@@ -817,7 +835,7 @@ impl Render for TextInput {
                             selection_x,
                             scroll_x,
                             line_height,
-                            focused,
+                            caret,
                         }
                     },
                     move |bounds, prepaint: Prepaint, window, cx| {
@@ -849,7 +867,7 @@ impl Render for TextInput {
                                 window,
                                 cx,
                             );
-                            if prepaint.focused {
+                            if prepaint.caret {
                                 let x = bounds.origin.x + prepaint.cursor_x - prepaint.scroll_x;
                                 let color = cx.global::<Theme>().tokens.text_normal;
                                 window.paint_quad(fill(

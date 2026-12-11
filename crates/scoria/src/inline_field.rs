@@ -54,6 +54,17 @@ impl Editing {
         editing
     }
 
+    /// What the field's caret blink watches: a change to the text, the
+    /// selection or the composition shows the caret and starts it over.
+    pub fn caret_key(&self) -> u64 {
+        crate::caret::key((
+            self.field.text(),
+            self.field.selection(),
+            self.field.reversed(),
+            self.marked.clone(),
+        ))
+    }
+
     /// Where typed or composed text lands: the range the platform named,
     /// else the composition it has open, else the selection -- so a
     /// keystroke with text selected replaces it.
@@ -104,13 +115,17 @@ pub struct Prepaint {
     selection_x: Option<Range<Pixels>>,
     scroll_x: Pixels,
     line_height: Pixels,
-    /// The field has the keyboard, so it carries a caret.
+    /// The field has the keyboard and its caret is in the on half of its
+    /// blink.
     caret: bool,
 }
 
 /// Shapes the line a field will paint, and works out how far it has to
 /// scroll to keep the caret in view. `editing` is the open field, if the
 /// host has one here; with none the text is painted as plain text.
+/// `caret` is whether the open field's caret is drawn this frame: it has
+/// the keyboard and is in the on half of its blink (the host's
+/// [`crate::caret::CaretBlink`]).
 ///
 /// Call this from a [`gpui::canvas`]'s prepaint, where the text style is
 /// the one the field is drawn in.
@@ -118,7 +133,7 @@ pub fn shape(
     text: SharedString,
     editing: Option<&Editing>,
     color: Hsla,
-    focused: bool,
+    caret: bool,
     bounds: Bounds<Pixels>,
     previous_scroll_x: Pixels,
     window: &mut Window,
@@ -160,7 +175,7 @@ pub fn shape(
         selection_x,
         scroll_x,
         line_height,
-        caret: editing.is_some() && focused,
+        caret: editing.is_some() && caret,
     }
 }
 

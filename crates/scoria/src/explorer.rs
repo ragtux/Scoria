@@ -725,6 +725,8 @@ pub struct FileExplorer {
     /// The keyboard an open field holds, and where it goes back to: the
     /// same "focus while open, restore after" helper a menu uses.
     rename_focus: file_menu::MenuFocus,
+    /// The open field's caret blink.
+    rename_blink: crate::caret::CaretBlink,
     /// The vault's name, which the ghost says for a drop at the root.
     vault_name: String,
     /// While a row is dragged: the row, and the folder the pointer is over
@@ -770,6 +772,7 @@ impl FileExplorer {
             focused: None,
             renaming: None,
             rename_focus: file_menu::MenuFocus::new(cx),
+            rename_blink: crate::caret::CaretBlink::default(),
             vault_name: String::new(),
             dragging: None,
             drop: None,
@@ -1514,6 +1517,14 @@ impl FileExplorer {
         selection_color.a = if theme.dark { 0.35 } else { 0.25 };
         let field = canvas(
             move |bounds, window, cx| {
+                let focused = read_focus.is_focused(window);
+                let live = focused && window.is_window_active();
+                let caret_on = read_entity.update(cx, |explorer, cx| {
+                    match explorer.renaming.as_ref().map(|e| e.editing.caret_key()) {
+                        Some(key) => explorer.rename_blink.frame(key, live, cx),
+                        None => true,
+                    }
+                });
                 let explorer = read_entity.read(cx);
                 let edit = explorer.renaming.as_ref();
                 let text: SharedString = match edit {
@@ -1528,7 +1539,7 @@ impl FileExplorer {
                     text,
                     edit.map(|e| &e.editing),
                     color,
-                    read_focus.is_focused(window),
+                    focused && caret_on,
                     bounds,
                     scroll_x,
                     window,

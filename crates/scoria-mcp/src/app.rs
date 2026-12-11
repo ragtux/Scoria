@@ -475,6 +475,12 @@ impl App {
             command.args(argv);
             command
         };
+        // A screenshot that lands in the off half of the caret's blink shows
+        // no caret at all, so the app this server drives keeps a solid one
+        // unless the server's own environment asks for a blink.
+        if std::env::var_os("SCORIA_CARET_BLINK").is_none() {
+            command.env("SCORIA_CARET_BLINK", "0");
+        }
         command
             .current_dir(&self.config.repo)
             .stdin(Stdio::null())

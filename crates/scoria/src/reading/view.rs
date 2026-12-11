@@ -2085,6 +2085,10 @@ pub(crate) struct Renderer<'a> {
     media_host: Option<gpui::EntityId>,
     /// `showIndentGuide` (a nested list's guide) and `rightToLeft`.
     chrome: crate::gutter::Chrome,
+    /// Whether an open field's caret is in the on half of its blink. The
+    /// host's [`crate::caret::CaretBlink`] decides; the caret keeps its
+    /// width when it is off, so the text beside it does not move.
+    caret_shown: bool,
 }
 
 impl<'a> Renderer<'a> {
@@ -2116,12 +2120,20 @@ impl<'a> Renderer<'a> {
             text_system,
             available: available.max(100.),
             chrome: crate::gutter::Chrome::default(),
+            caret_shown: true,
         }
     }
 
     /// The Editor tab's `showIndentGuide` and `rightToLeft`.
     pub(crate) fn with_chrome(mut self, chrome: crate::gutter::Chrome) -> Renderer<'a> {
         self.chrome = chrome;
+        self
+    }
+
+    /// Draws an open field's caret or, in the off half of its blink, leaves
+    /// its place empty.
+    pub(crate) fn with_caret_shown(mut self, shown: bool) -> Renderer<'a> {
+        self.caret_shown = shown;
         self
     }
 
@@ -3721,7 +3733,7 @@ impl<'a> Renderer<'a> {
                 div()
                     .w(px(1.))
                     .h(px(t.base_font_size))
-                    .bg(t.tokens.interactive_accent)
+                    .when(self.caret_shown, |d| d.bg(t.tokens.interactive_accent))
                     .flex_shrink_0(),
             )
             .child(SharedString::from(after.to_string()))
