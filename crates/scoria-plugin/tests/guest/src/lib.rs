@@ -6,7 +6,7 @@ wit_bindgen::generate!({
     path: "../../wit",
 });
 
-use scoria::plugin::{metadata, vault, workspace};
+use scoria::plugin::{data, metadata, vault, workspace};
 
 struct TestGuest;
 
@@ -46,6 +46,9 @@ impl Guest for TestGuest {
             command("same-other", "Write Other.md back unchanged", false),
             command("append-then-fail", "Append to Other.md, then fail", false),
             command("inspect", "Inspect Other.md", false),
+            command("count-runs", "Count its runs in data.json", false),
+            command("save-loaded", "Save data.json as loaded", false),
+            command("save-garbage", "Save what is not JSON", false),
         ]
     }
 
@@ -115,6 +118,23 @@ impl Guest for TestGuest {
                 workspace::notice(&format!("resolves: {target:?}"));
                 Ok(())
             }
+            // `{"runs":N}`, one more each time, kept the way the plugin
+            // writes it.
+            "count-runs" => {
+                let runs = data::load()?
+                    .and_then(|json| {
+                        let digits: String = json.chars().filter(char::is_ascii_digit).collect();
+                        digits.parse::<u64>().ok()
+                    })
+                    .unwrap_or(0);
+                data::save(&format!("{{\n  \"runs\": {}\n}}", runs + 1))?;
+                // A second load sees what this run saved.
+                let again = data::load()?.unwrap_or_default();
+                workspace::notice(&format!("runs: {}; now {again}", runs + 1));
+                Ok(())
+            }
+            "save-loaded" => data::save(&data::load()?.unwrap_or_else(|| "{}".into())),
+            "save-garbage" => data::save("{not json"),
             "append-then-fail" => {
                 append("Other.md")?;
                 Err("failed after the change".into())

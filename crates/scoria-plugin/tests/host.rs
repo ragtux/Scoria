@@ -71,7 +71,7 @@ fn commands_are_listed_under_the_plugin_id_and_name() {
         .commands()
         .map(|c| (c.id.as_str(), c.name.as_str()))
         .collect();
-    assert_eq!(commands.len(), 10);
+    assert_eq!(commands.len(), 13);
     assert_eq!(
         commands[0],
         ("test-guest:count-words", "Test Guest: Count words")
@@ -415,6 +415,79 @@ fn the_vault_grant_lists_files_and_reads_the_metadata_cache() {
         .run(&id("inspect"), in_vault(&dir, "", false))
         .expect_err("no vault read")
         .contains("vault read permission denied"));
+}
+
+const DATA: &str = r#"{"apiVersion":1,"pluginData":true}"#;
+
+fn data_json(dir: &tempfile::TempDir) -> std::path::PathBuf {
+    dir.path().join(".obsidian/plugins/test-guest/data.json")
+}
+
+#[test]
+fn data_json_is_made_saved_and_loaded_as_the_plugin_writes_it() {
+    let (dir, mut runtime) = loaded(DATA);
+    let outcome = runtime
+        .run(&id("count-runs"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert_eq!(outcome.notices, ["runs: 1; now {\n  \"runs\": 1\n}"]);
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    assert_eq!(
+        std::fs::read(data_json(&dir)).expect("written"),
+        b"{\n  \"runs\": 1\n}"
+    );
+    runtime
+        .run(&id("count-runs"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert_eq!(
+        std::fs::read(data_json(&dir)).expect("written"),
+        b"{\n  \"runs\": 2\n}"
+    );
+}
+
+#[test]
+fn data_json_saved_unchanged_is_not_written_and_keeps_its_bom() {
+    let (dir, mut runtime) = loaded(DATA);
+    let theirs = b"\xef\xbb\xbf{\"a\":1,  \"b\" : [ ]}";
+    std::fs::write(data_json(&dir), theirs).expect("data.json");
+    let path = data_json(&dir);
+    let mut permissions = std::fs::metadata(&path).expect("meta").permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&path, permissions.clone()).expect("read-only");
+    let outcome = runtime
+        .run(&id("save-loaded"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert!(
+        outcome.written.is_empty() && outcome.errors.is_empty(),
+        "{outcome:?}"
+    );
+    assert_eq!(std::fs::read(&path).expect("kept"), theirs);
+    // A change keeps the mark.
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(&path, permissions).expect("writable");
+    runtime
+        .run(&id("count-runs"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert_eq!(
+        std::fs::read(&path).expect("written"),
+        b"\xef\xbb\xbf{\n  \"runs\": 2\n}"
+    );
+}
+
+#[test]
+fn data_json_takes_json_only_and_only_with_the_grant() {
+    let (dir, mut runtime) = loaded(DATA);
+    assert!(runtime
+        .run(&id("save-garbage"), in_vault(&dir, "", false))
+        .expect_err("not JSON")
+        .contains("not JSON"));
+    assert!(!data_json(&dir).exists());
+    let (dir, mut runtime) = loaded(VAULT);
+    assert!(runtime
+        .run(&id("count-runs"), in_vault(&dir, "", false))
+        .expect_err("no grant")
+        .contains("plugin data permission denied"));
+    assert!(!data_json(&dir).exists());
 }
 
 #[test]

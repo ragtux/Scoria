@@ -185,7 +185,8 @@ Milestone steps 1 and 2, in part, as an experiment (2026-12, from a contribution
 - A component is compiled at every vault open (about 30 ms for a 23 KB guest in a debug build); `Component::serialize` into a cache is not done.
 - Code-block processors (step 3) render in the reading view and in exports; Live Preview still shows a claimed fence as source. A processor gets no vault, so its answer is cached by the block's language, source and note.
 - Read-only metadata (step 4): `vault.files()`, `metadata.file(path)` as WIT records mirroring `CachedMetadata`, and `metadata.resolve(linktext, source)`, all under `readVault`.
-- Steps 5 and 6 (`data.json`, the manual page) are not started; `examples/community-plugin` is the sample's command half.
+- `data.json` (step 5) under `pluginData`: loaded and saved by commands only, written as the plugin's JSON text with the file's BOM kept, and skipped when the bytes are unchanged.
+- Step 6 (the manual page) is not started; `examples/community-plugin` is the sample's command half.
 
 ## Spike, 2026-11-16
 

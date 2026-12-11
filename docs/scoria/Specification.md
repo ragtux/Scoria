@@ -13421,7 +13421,7 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
 - **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
   `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
-  (any file the vault lists). A key the host does not know makes the plugin fail to load, so a
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`). A key the host does not know makes the plugin fail to load, so a
   capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
@@ -13449,6 +13449,13 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   offsets), or none for anything that is not a note; and `metadata.resolve(linktext, source)`,
   the path a link resolves to from a note by the cache's rules, its `#subpath` and `|alias`
   ignored, as `getFirstLinkpathDest` does.
+- **`data.json`.** Under `pluginData`, a command may `data.load()` and `data.save(json)` the
+  plugin's `data.json` in its folder, the file and name Obsidian's `loadData` and `saveData` use,
+  so a plugin with an Obsidian half shares it. Load gives the file's text with a byte order mark
+  taken off, or none when there is no file. Save takes text that must parse as JSON and writes it
+  as given, never reformatted, when the command returns; a byte order mark the file had is kept,
+  and the write is skipped when the bytes would not change. Nothing else writes the file: loading
+  a plugin, or opening the vault, never touches it.
 - **Code-block processors.** A plugin names the fence languages it renders when it loads
   (`code-blocks`, at most 16). A language is the fence's info string's first word, matched
   exactly; `mermaid`, `query` and `base` are Obsidian's own and cannot be claimed, and a second

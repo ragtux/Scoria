@@ -50,6 +50,16 @@ interface metadata {
   /// ignored. Needs `readVault`.
   resolve: func(linktext: string, source: string) -> result<option<string>, string>;
 }
+/// The plugin's own `data.json` in its folder, Obsidian's `loadData` and
+/// `saveData`. Needs `pluginData`.
+interface data {
+  /// The file's JSON text as it is (a byte order mark taken off), or what
+  /// this command last saved, or none when there is no file.
+  load: func() -> result<option<string>, string>;
+  /// Replaces the file with `json`, which must parse as JSON and is written
+  /// as given, when the command returns and only if the bytes differ.
+  save: func(json: string) -> result<_, string>;
+}
 interface workspace {
   notice: func(message: string);
 }
@@ -57,6 +67,7 @@ world plugin {
   use types.{command};
   import vault;
   import metadata;
+  import data;
   import workspace;
   export commands: func() -> list<command>;
   export check: func(id: string, active-path: option<string>) -> bool;

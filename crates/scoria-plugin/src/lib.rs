@@ -52,6 +52,9 @@ pub struct Permissions {
     /// `vault.modify` of any file in the vault.
     #[serde(default)]
     pub write_vault: bool,
+    /// `data.load` and `data.save` of the plugin's own `data.json`.
+    #[serde(default)]
+    pub plugin_data: bool,
 }
 impl Permissions {
     /// What the capabilities let a plugin do, in words, for the toggle that
@@ -67,6 +70,9 @@ impl Permissions {
             out.push("edit the vault");
         } else if self.write_active_note {
             out.push("edit the active note");
+        }
+        if self.plugin_data {
+            out.push("keep its settings");
         }
         out
     }
@@ -216,6 +222,8 @@ struct Call {
     /// only over the bytes it was made from.
     seen: BTreeMap<String, String>,
     changes: Vec<Change>,
+    /// `data.json` as the command last saved it, written when it returns.
+    data: Option<String>,
 }
 
 impl Call {
@@ -244,6 +252,8 @@ impl Call {
 
 struct Host {
     permissions: Permissions,
+    /// The plugin's `data.json`, vault-relative: `<config>/plugins/<id>/data.json`.
+    data_path: String,
     limits: StoreLimits,
     /// Set while a command runs; every vault call outside one is refused.
     call: Option<Call>,
@@ -253,6 +263,7 @@ impl Host {
     fn new(permissions: Permissions) -> Self {
         Self {
             permissions,
+            data_path: String::new(),
             limits: StoreLimitsBuilder::new()
                 .memory_size(32 * 1024 * 1024)
                 .table_elements(10_000)
@@ -343,6 +354,52 @@ impl Host {
         call.access.clone().ok_or_else(|| "no vault is open".into())
     }
 }
+/// A plugin's `data.json` as it is on disk: `None` when there is none.
+fn data_on_disk(access: &dyn Access, path: &str) -> Result<Option<String>, String> {
+    let absolute = access.write_path(path)?;
+    match std::fs::symlink_metadata(&absolute) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+        Ok(_) => {}
+    }
+    let bytes = bounded_file(&absolute, MAX_NOTE)
+        .map_err(|_| "data.json is not a regular file within 2 MiB".to_string())?;
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| "data.json is not UTF-8 text".into())
+}
+
+impl Host {
+    /// The open vault, for a call `pluginData` gates.
+    fn data_access(&self) -> Result<Arc<dyn Access>, String> {
+        let call = self.call.as_ref().filter(|_| self.permissions.plugin_data);
+        let call = call.ok_or("plugin data permission denied")?;
+        call.access.clone().ok_or_else(|| "no vault is open".into())
+    }
+}
+impl scoria::plugin::data::Host for Host {
+    fn load(&mut self) -> Result<Option<String>, String> {
+        let access = self.data_access()?;
+        if let Some(saved) = self.call.as_ref().and_then(|c| c.data.clone()) {
+            return Ok(Some(saved));
+        }
+        Ok(data_on_disk(access.as_ref(), &self.data_path)?
+            .map(|raw| raw.strip_prefix('\u{feff}').unwrap_or(&raw).to_string()))
+    }
+    fn save(&mut self, json: String) -> Result<(), String> {
+        self.data_access()?;
+        if json.len() > MAX_NOTE {
+            return Err("plugin data is larger than 2 MiB".into());
+        }
+        if serde_json::from_str::<serde_json::Value>(&json).is_err() {
+            return Err("plugin data is not JSON".into());
+        }
+        if let Some(call) = self.call.as_mut() {
+            call.data = Some(json);
+        }
+        Ok(())
+    }
+}
 impl scoria::plugin::metadata::Host for Host {
     fn file(&mut self, path: String) -> Result<Option<wit::CachedMetadata>, String> {
         Ok(self
@@ -360,6 +417,34 @@ impl scoria::plugin::workspace::Host for Host {
             self.notices.push(message);
         }
     }
+}
+
+/// Writes a plugin's `data.json` exactly as the plugin wrote the JSON -- the
+/// host never reformats it, since Obsidian's half of a plugin may share the
+/// file -- keeping a byte order mark the file had, and only when the bytes
+/// differ, so a plugin that saves what it loaded changes nothing on disk.
+fn save_data(
+    access: &dyn Access,
+    path: &str,
+    json: &str,
+    outcome: &mut Outcome,
+) -> Result<(), String> {
+    let old = data_on_disk(access, path)?;
+    let bom = old
+        .as_deref()
+        .is_some_and(|raw| raw.starts_with('\u{feff}'));
+    let new = if bom {
+        format!("\u{feff}{json}")
+    } else {
+        json.to_string()
+    };
+    if old.as_deref() == Some(new.as_str()) {
+        return Ok(());
+    }
+    let absolute = access.write_path(path)?;
+    scoria_vault::write_no_follow(&absolute, new.as_bytes()).map_err(|e| e.to_string())?;
+    outcome.written.push(path.to_string());
+    Ok(())
 }
 
 /// The cache's records in the world's shapes.
@@ -503,7 +588,14 @@ mod wit {
 /// an edit for its editor, a file's as a write -- with the file's own byte
 /// order mark and line endings, only when the text differs, and only over
 /// the bytes the change was made from.
-fn commit(mut call: Call, outcome: &mut Outcome) {
+fn commit(mut call: Call, data_path: &str, outcome: &mut Outcome) {
+    if let (Some(json), Some(access)) = (call.data.take(), call.access.as_ref()) {
+        if let Err(error) = save_data(access.as_ref(), data_path, &json, outcome) {
+            outcome
+                .errors
+                .push(format!("data.json not written: {error}"));
+        }
+    }
     for change in std::mem::take(&mut call.changes) {
         let Some(disk) = change.disk else {
             if call
@@ -618,8 +710,11 @@ fn instantiate(
     engine: &Engine,
     pre: &PluginPre<Host>,
     permissions: Permissions,
+    data_path: &str,
 ) -> Result<(Plugin, Store<Host>), String> {
-    let mut store = Store::new(engine, Host::new(permissions));
+    let mut host = Host::new(permissions);
+    host.data_path = data_path.to_string();
+    let mut store = Store::new(engine, host);
     store.limiter(|host| &mut host.limits);
     store.epoch_deadline_trap();
     arm(&mut store, RUN_EPOCHS);
@@ -686,7 +781,8 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
             .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    let (instance, mut store) = instantiate(engine, &pre, manifest.scoria.clone())?;
+    let data_path = format!("{folder}/data.json");
+    let (instance, mut store) = instantiate(engine, &pre, manifest.scoria.clone(), &data_path)?;
     arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
         .call_commands(&mut store)
@@ -742,7 +838,9 @@ impl Loaded {
     /// registered; whatever the guest held in memory is gone.
     fn restart(&mut self) {
         let engine = self.store.engine().clone();
-        if let Ok((instance, store)) = instantiate(&engine, &self.pre, self.permissions.clone()) {
+        let data_path = self.store.data().data_path.clone();
+        let restarted = instantiate(&engine, &self.pre, self.permissions.clone(), &data_path);
+        if let Ok((instance, store)) = restarted {
             self.instance = instance;
             self.store = store;
         }
@@ -917,6 +1015,7 @@ impl Runtime {
             .call_run(&mut p.store, &c.guest_id, active.as_deref());
         let host = p.store.data_mut();
         let call = host.call.take();
+        let data_path = host.data_path.clone();
         let mut outcome = Outcome {
             notices: std::mem::take(&mut host.notices),
             ..Outcome::default()
@@ -930,7 +1029,7 @@ impl Runtime {
             }
         }
         if let Some(call) = call {
-            commit(call, &mut outcome);
+            commit(call, &data_path, &mut outcome);
         }
         Ok(outcome)
     }
@@ -948,6 +1047,7 @@ mod tests {
             write_active_note: write_active,
             read_vault: vault,
             write_vault: vault,
+            plugin_data: false,
         }
     }
 
@@ -1037,7 +1137,7 @@ mod tests {
         host.modify("Other.md".into(), "mine\n".into()).unwrap();
         std::fs::write(dir.path().join("Other.md"), "theirs\n").unwrap();
         let mut outcome = Outcome::default();
-        commit(host.call.take().unwrap(), &mut outcome);
+        commit(host.call.take().unwrap(), "", &mut outcome);
         assert!(outcome.written.is_empty());
         assert!(outcome.errors[0].contains("changed on disk"), "{outcome:?}");
         assert_eq!(
