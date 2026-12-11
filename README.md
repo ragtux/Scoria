@@ -170,6 +170,7 @@ at [scoria.cc](https://scoria.cc), whose site is built from `site/` in this repo
 | `scoria` | GPUI application: window, workspace shell, views |
 | `scoria-cli` | The command line: flags and help, the file and URI arguments, the one-window-per-vault handover (no gpui) |
 | `scoria-vault` | A vault is a folder: scanning, file kinds, `.obsidian` config reads |
+| `scoria-git` | Vault Git operations through the installed Git executable |
 | `scoria-markdown` | Obsidian Flavored Markdown: CommonMark + GFM + Obsidian syntax parsed into one spanned tree, HTML renderer |
 | `scoria-cache` | Metadata cache (`CachedMetadata`) and link resolution with Obsidian's rules |
 | `scoria-formats` | On-disk formats: file kinds, `app.json` and friends, JSON Canvas 1.0, Bases YAML |

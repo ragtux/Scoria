@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/scoria",
     "crates/scoria-vault",
+    "crates/scoria-git",
     "crates/scoria-markdown",
     "crates/scoria-cache",
     "crates/scoria-formats",
@@ -39,6 +40,7 @@ publish = false
 
 [workspace.dependencies]
 scoria-vault = { path = "crates/scoria-vault" }
+scoria-git = { path = "crates/scoria-git" }
 scoria-markdown = { path = "crates/scoria-markdown" }
 scoria-cache = { path = "crates/scoria-cache" }
 scoria-formats = { path = "crates/scoria-formats" }
