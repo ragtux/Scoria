@@ -4017,6 +4017,10 @@ fn view_subscriptions(
             |this, canvas, event: &CanvasEvent, cx| match event {
                 CanvasEvent::Edited => this.schedule_save(cx),
                 CanvasEvent::OpenLink(target) => this.follow_link(target.clone(), cx),
+                CanvasEvent::OpenLinkInNewTab(target) => {
+                    this.link_in_new_tab = true;
+                    this.follow_link(target.clone(), cx);
+                }
                 CanvasEvent::Viewport(view_state) => {
                     this.record_canvas_view_state(&canvas, view_state.clone(), cx)
                 }

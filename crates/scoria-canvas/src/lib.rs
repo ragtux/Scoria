@@ -1269,6 +1269,29 @@ impl Scene {
         self.paste_offset(clip, dx, dy)
     }
 
+    /// Pastes `clip` with the middle of its bounding box on `centre`, in
+    /// whole units: where Obsidian puts a paste, whether by the keys or the
+    /// menu and wherever the pointer is (the middle of the view).
+    pub fn paste_centred(&mut self, clip: &Canvas, centre: Point) -> Vec<String> {
+        let Some(r) = bounds(&clip.nodes) else {
+            return Vec::new();
+        };
+        self.paste_offset(
+            clip,
+            (centre.x - (r.x + r.width / 2.0)).round(),
+            (centre.y - (r.y + r.height / 2.0)).round(),
+        )
+    }
+
+    /// Moves a node to the start of the array, under every other: where
+    /// Obsidian writes a file card made from a picker.
+    pub fn send_to_back(&mut self, id: &str) {
+        if let Some(ix) = self.node_index(id) {
+            let node = self.canvas.nodes.remove(ix);
+            self.canvas.nodes.insert(0, node);
+        }
+    }
+
     /// Copies the selected nodes (with the members of selected groups) and
     /// the edges between them, moved by `offset`, and selects the copies.
     /// Their ids come back in z-order. Obsidian's duplicate is this with a

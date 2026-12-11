@@ -95,6 +95,40 @@ fn full_canvas_is_the_bounds_plus_a_hundred_and_the_strip_eighty() {
     assert_eq!((w, h), (1050, 700));
 }
 
+/// The Parity gate's day 5, on a display scaled 1.5: a canvas whose cards
+/// span 2050 by 1210 units was estimated at 3,375px x 2,115px and saved, with
+/// the logo, as 3375 by 2235.
+#[test]
+fn the_image_is_in_device_pixels() {
+    let canvas = Canvas::from_json(
+        r##"{"nodes":[{"id":"a","type":"text","text":"x","x":-900,"y":-680,"width":2050,"height":1210}],"edges":[]}"##,
+    )
+    .unwrap();
+    let opts = ImageOptions {
+        device_scale: 1.5,
+        ..ImageOptions::default()
+    };
+    assert_eq!(estimated_size(&canvas, &opts), (3375, 2115));
+    assert_eq!(
+        estimate_text(estimated_size(&canvas, &opts)),
+        "Estimated image dimensions: 3,375px x 2,115px"
+    );
+    let fonts = fonts();
+    let text = Palette::light();
+    let contents = HashMap::new();
+    let palette = canvas_palette();
+    let image = CanvasImage {
+        canvas: &canvas,
+        contents: &contents,
+        palette: &palette,
+        text: &text,
+        fonts: &fonts,
+        logo: LOGO,
+    };
+    let (w, h, _, _) = decode(&export_image(&image, &opts).unwrap());
+    assert_eq!((w, h), (3375, 2235));
+}
+
 #[test]
 fn the_zoom_slider_scales_by_a_power_of_two() {
     let canvas = board();

@@ -1,0 +1,1219 @@
+{
+ "run": {
+  "startedAt": "2026-12-11T04:20:06.298Z",
+  "steps": {
+   "s00": {
+    "version": "1.15.1",
+    "devicePixelRatio": 1,
+    "options": {
+     "snapToObjects": true,
+     "snapToGrid": true
+    },
+    "rect": {
+     "left": 44,
+     "top": 78.390625,
+     "w": 1552,
+     "h": 895,
+     "x": 400,
+     "y": 200,
+     "scale": 1,
+     "zoom": 0,
+     "keys": [
+      "config",
+      "requestUpdateFileOpen",
+      "zIndexCounter",
+      "isHoldingSpace",
+      "readonly",
+      "history",
+      "data",
+      "requestPushHistory",
+      "x",
+      "y",
+      "zoom",
+      "scale",
+      "tx",
+      "ty",
+      "tZoom",
+      "finishViewportAnimation",
+      "zoomToFitQueued",
+      "screenshotting",
+      "nodes",
+      "nodeIndex",
+      "edges",
+      "edgeIndex",
+      "edgeFrom",
+      "edgeTo",
+      "staleSelection",
+      "selection",
+      "selectionChanged",
+      "keys",
+      "isDragging",
+      "viewportChanged",
+      "moved",
+      "dirty",
+      "frame",
+      "wasAnimating",
+      "pauseAnimation",
+      "lastNodesInViewport",
+      "lastEdgesInViewport",
+      "onGlobalKeydown",
+      "onGlobalKeyup",
+      "pointer",
+      "pointerFrame",
+      "app",
+      "view",
+      "menu",
+      "wrapperEl",
+      "backgroundPatternEl",
+      "moverEl",
+      "cardMenuEl",
+      "quickSettingsButton",
+      "undoBtnEl",
+      "redoBtnEl",
+      "canvasControlsEl",
+      "canvasEl",
+      "edgeContainerEl",
+      "edgeEndContainerEl",
+      "canvasRect",
+      "nodeInteractionLayer",
+      "frameWin",
+      "zoomCenter"
+     ]
+    },
+    "ok": true
+   },
+   "s01-paste": {
+    "cases": [
+     {
+      "copied": [
+       "a"
+      ],
+      "pointerCanvas": [
+       700,
+       400
+      ],
+      "selected": [
+       "a"
+      ],
+      "clipboard": "",
+      "pointerScreen": {
+       "x": 1120,
+       "y": 725.890625
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "60ab414723a11712"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "60ab414723a11712"
+       ],
+       "new": [
+        {
+         "id": "60ab414723a11712",
+         "type": "text",
+         "text": "Card A",
+         "x": 300,
+         "y": 150,
+         "width": 200,
+         "height": 100,
+         "color": "1"
+        }
+       ],
+       "newEdges": [],
+       "sel": [
+        "60ab414723a11712"
+       ],
+       "editing": []
+      }
+     },
+     {
+      "copied": [
+       "a"
+      ],
+      "pointerCanvas": [
+       100,
+       50
+      ],
+      "selected": [
+       "a"
+      ],
+      "pointerScreen": {
+       "x": 520,
+       "y": 375.890625
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "f0bb19c1e00900bc"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "f0bb19c1e00900bc"
+       ],
+       "new": [
+        {
+         "id": "f0bb19c1e00900bc",
+         "type": "text",
+         "text": "Card A",
+         "x": 300,
+         "y": 150,
+         "width": 200,
+         "height": 100,
+         "color": "1"
+        }
+       ],
+       "newEdges": [],
+       "sel": [
+        "f0bb19c1e00900bc"
+       ],
+       "editing": []
+      }
+     },
+     {
+      "copied": [
+       "a",
+       "b"
+      ],
+      "pointerCanvas": [
+       100,
+       50
+      ],
+      "selected": [
+       "a",
+       "b"
+      ],
+      "clipboard": "",
+      "pointerScreen": {
+       "x": 520,
+       "y": 375.890625
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "5aa92548340775db",
+        "db4958aea462a5c7"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "5aa92548340775db",
+        "db4958aea462a5c7"
+       ],
+       "new": [
+        {
+         "id": "5aa92548340775db",
+         "type": "text",
+         "text": "Card A",
+         "x": 150,
+         "y": 130,
+         "width": 200,
+         "height": 100,
+         "color": "1"
+        },
+        {
+         "id": "db4958aea462a5c7",
+         "type": "text",
+         "text": "Card B",
+         "x": 450,
+         "y": 170,
+         "width": 200,
+         "height": 100
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "6d641fd1bab751af",
+         "fromNode": "5aa92548340775db",
+         "fromSide": "right",
+         "toNode": "db4958aea462a5c7",
+         "toSide": "left"
+        }
+       ],
+       "sel": [
+        "5aa92548340775db",
+        "db4958aea462a5c7"
+       ],
+       "editing": []
+      }
+     },
+     {
+      "copied": [
+       "a",
+       "b"
+      ],
+      "pointerCanvas": [
+       333.3,
+       277.7
+      ],
+      "selected": [
+       "a",
+       "b"
+      ],
+      "pointerScreen": {
+       "x": 753.3,
+       "y": 603.590625
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "380376927c7bddaf",
+        "8eee32cb86e94ee3"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "380376927c7bddaf",
+        "8eee32cb86e94ee3"
+       ],
+       "new": [
+        {
+         "id": "380376927c7bddaf",
+         "type": "text",
+         "text": "Card A",
+         "x": 150,
+         "y": 130,
+         "width": 200,
+         "height": 100,
+         "color": "1"
+        },
+        {
+         "id": "8eee32cb86e94ee3",
+         "type": "text",
+         "text": "Card B",
+         "x": 450,
+         "y": 170,
+         "width": 200,
+         "height": 100
+        }
+       ],
+       "newEdges": [
+        {
+         "id": "27ef0f3c2837ecfc",
+         "fromNode": "380376927c7bddaf",
+         "fromSide": "right",
+         "toNode": "8eee32cb86e94ee3",
+         "toSide": "left"
+        }
+       ],
+       "sel": [
+        "380376927c7bddaf",
+        "8eee32cb86e94ee3"
+       ],
+       "editing": []
+      }
+     },
+     {
+      "copied": [
+       "s"
+      ],
+      "pointerCanvas": [
+       -200,
+       -150
+      ],
+      "selected": [
+       "s"
+      ],
+      "pointerScreen": {
+       "x": 220,
+       "y": 175.890625
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "4fc9488270f9fe26"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "4fc9488270f9fe26"
+       ],
+       "new": [
+        {
+         "id": "4fc9488270f9fe26",
+         "type": "text",
+         "text": "small",
+         "x": 290,
+         "y": 170,
+         "width": 220,
+         "height": 60,
+         "color": "5"
+        }
+       ],
+       "newEdges": [],
+       "sel": [
+        "4fc9488270f9fe26"
+       ],
+       "editing": []
+      }
+     },
+     {
+      "copied": [
+       "a"
+      ],
+      "pointerCanvas": null,
+      "selected": [
+       "a"
+      ],
+      "pointerScreen": {
+       "x": 0,
+       "y": 0
+      },
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "433ea4008107ac6e"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l",
+        "433ea4008107ac6e"
+       ],
+       "new": [
+        {
+         "id": "433ea4008107ac6e",
+         "type": "text",
+         "text": "Card A",
+         "x": 300,
+         "y": 150,
+         "width": 200,
+         "height": 100,
+         "color": "1"
+        }
+       ],
+       "newEdges": [],
+       "sel": [
+        "433ea4008107ac6e"
+       ],
+       "editing": []
+      }
+     }
+    ],
+    "menuPaste": {
+     "via": "menu",
+     "at": [
+      650,
+      350
+     ],
+     "menu": [
+      "Add card",
+      "Add note from vault",
+      "Add media from vault",
+      "Add web page",
+      "Create group",
+      "Paste",
+      "Snap to grid",
+      "Snap to objects",
+      "Read-only"
+     ],
+     "clicked": true,
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "88fccb8457fa676b"
+      ],
+      "data": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "88fccb8457fa676b"
+      ],
+      "new": [
+       {
+        "id": "88fccb8457fa676b",
+        "type": "text",
+        "text": "Card A",
+        "x": 300,
+        "y": 150,
+        "width": 200,
+        "height": 100,
+        "color": "1"
+       }
+      ],
+      "newEdges": [],
+      "sel": [
+       "88fccb8457fa676b"
+      ],
+      "editing": []
+     }
+    },
+    "ok": true
+   },
+   "s02-order": {
+    "doubleClick": {
+     "at": [
+      650,
+      350
+     ],
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "d70c06eee2ac9ae8"
+      ],
+      "data": [
+       "d70c06eee2ac9ae8",
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "new": [
+       {
+        "id": "d70c06eee2ac9ae8",
+        "x": 525,
+        "y": 320,
+        "width": 250,
+        "height": 60,
+        "type": "text",
+        "text": ""
+       }
+      ],
+      "newEdges": [],
+      "sel": [
+       "d70c06eee2ac9ae8"
+      ],
+      "editing": [
+       "d70c06eee2ac9ae8"
+      ]
+     },
+     "diskOrder": [
+      "a",
+      "b",
+      "s",
+      "l",
+      "d70c06eee2ac9ae8"
+     ],
+     "diskNew": [
+      {
+       "id": "d70c06eee2ac9ae8",
+       "x": 525,
+       "y": 320,
+       "width": 250,
+       "height": 60,
+       "type": "text",
+       "text": "dbl"
+      }
+     ]
+    },
+    "menuAddCard": {
+     "at": [
+      650,
+      350
+     ],
+     "menu": [
+      "Add card",
+      "Add note from vault",
+      "Add media from vault",
+      "Add web page",
+      "Create group",
+      "Paste",
+      "Snap to grid",
+      "Snap to objects",
+      "Read-only"
+     ],
+     "clicked": true,
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "144562555af492e7"
+      ],
+      "data": [
+       "144562555af492e7",
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "new": [
+       {
+        "id": "144562555af492e7",
+        "x": 650,
+        "y": 350,
+        "width": 250,
+        "height": 60,
+        "type": "text",
+        "text": ""
+       }
+      ],
+      "newEdges": [],
+      "sel": [
+       "144562555af492e7"
+      ],
+      "editing": [
+       "144562555af492e7"
+      ]
+     },
+     "diskOrder": [
+      "a",
+      "b",
+      "s",
+      "l",
+      "144562555af492e7"
+     ],
+     "diskNew": [
+      {
+       "id": "144562555af492e7",
+       "x": 650,
+       "y": 350,
+       "width": 250,
+       "height": 60,
+       "type": "text",
+       "text": "menu"
+      }
+     ]
+    },
+    "menuAddNote": {
+     "at": [
+      650,
+      350
+     ],
+     "clicked": true,
+     "prompt": {
+      "placeholder": "Type to search...",
+      "items": []
+     },
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "8988f0c823c7bb3c"
+      ],
+      "data": [
+       "8988f0c823c7bb3c",
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "new": [
+       {
+        "id": "8988f0c823c7bb3c",
+        "x": 650,
+        "y": 350,
+        "width": 400,
+        "height": 400,
+        "type": "file",
+        "file": "Other.md"
+       }
+      ],
+      "newEdges": [],
+      "sel": [
+       "8988f0c823c7bb3c"
+      ],
+      "editing": []
+     },
+     "diskOrder": [
+      "8988f0c823c7bb3c",
+      "a",
+      "b",
+      "s",
+      "l"
+     ],
+     "diskNew": [
+      {
+       "id": "8988f0c823c7bb3c",
+       "x": 650,
+       "y": 350,
+       "width": 400,
+       "height": 400,
+       "type": "file",
+       "file": "Other.md"
+      }
+     ]
+    },
+    "menuAddNoteOverlapping": {
+     "at": [
+      100,
+      50
+     ],
+     "menuAt": [
+      -50,
+      -50
+     ],
+     "clicked": true,
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "558f1ffdd6f75839"
+      ],
+      "data": [
+       "558f1ffdd6f75839",
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "new": [
+       {
+        "id": "558f1ffdd6f75839",
+        "x": -50,
+        "y": -50,
+        "width": 400,
+        "height": 400,
+        "type": "file",
+        "file": "Other.md"
+       }
+      ],
+      "newEdges": [],
+      "sel": [
+       "558f1ffdd6f75839"
+      ],
+      "editing": []
+     },
+     "diskOrder": [
+      "558f1ffdd6f75839",
+      "a",
+      "b",
+      "s",
+      "l"
+     ],
+     "diskNew": [
+      {
+       "id": "558f1ffdd6f75839",
+       "x": -50,
+       "y": -50,
+       "width": 400,
+       "height": 400,
+       "type": "file",
+       "file": "Other.md"
+      }
+     ]
+    },
+    "paste": {
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "3470d3891e57803b"
+      ],
+      "data": [
+       "a",
+       "b",
+       "s",
+       "l",
+       "3470d3891e57803b"
+      ],
+      "new": [
+       {
+        "id": "3470d3891e57803b",
+        "type": "text",
+        "text": "Card A",
+        "x": 300,
+        "y": 150,
+        "width": 200,
+        "height": 100,
+        "color": "1"
+       }
+      ],
+      "newEdges": [],
+      "sel": [
+       "3470d3891e57803b"
+      ],
+      "editing": []
+     },
+     "diskOrder": [
+      "a",
+      "b",
+      "s",
+      "l",
+      "3470d3891e57803b"
+     ],
+     "diskNew": [
+      {
+       "id": "3470d3891e57803b",
+       "type": "text",
+       "text": "Card A",
+       "x": 300,
+       "y": 150,
+       "width": 200,
+       "height": 100,
+       "color": "1"
+      }
+     ]
+    },
+    "duplicate": {
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "data": [
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "new": [],
+      "newEdges": [],
+      "sel": [
+       "a"
+      ],
+      "editing": []
+     },
+     "diskOrder": [
+      "a",
+      "b",
+      "s",
+      "l"
+     ],
+     "diskNew": []
+    },
+    "ok": true
+   },
+   "s03-connector": {
+    "dots": [
+     {
+      "cls": "canvas-node-connection-point",
+      "x": 520,
+      "y": 326.890625,
+      "w": 20,
+      "h": 20
+     },
+     {
+      "cls": "canvas-node-connection-point",
+      "x": 619,
+      "y": 375.890625,
+      "w": 20,
+      "h": 20
+     },
+     {
+      "cls": "canvas-node-connection-point",
+      "x": 520,
+      "y": 424.890625,
+      "w": 20,
+      "h": 20
+     },
+     {
+      "cls": "canvas-node-connection-point",
+      "x": 421,
+      "y": 375.890625,
+      "w": 20,
+      "h": 20
+     }
+    ],
+    "dotClick": {
+     "order": [
+      "a",
+      "b",
+      "s",
+      "l"
+     ],
+     "data": [
+      "a",
+      "b",
+      "s",
+      "l"
+     ],
+     "new": [],
+     "newEdges": [],
+     "sel": [
+      "a"
+     ],
+     "editing": []
+    },
+    "dotClickMenu": null,
+    "smallCard": [
+     {
+      "zoom": -2.1,
+      "scale": 0.23325824788420185,
+      "cardPx": [
+       51.3167724609375,
+       13.9954833984375
+      ],
+      "dots": [
+       [
+        934,
+        475,
+        10,
+        10
+       ],
+       [
+        960,
+        481,
+        10,
+        10
+       ],
+       [
+        934,
+        488,
+        10,
+        10
+       ],
+       [
+        909,
+        481,
+        10,
+        10
+       ]
+      ],
+      "under": {},
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "new": [],
+       "newEdges": [],
+       "sel": [
+        "s"
+       ],
+       "editing": []
+      }
+     },
+     {
+      "zoom": -1.5,
+      "scale": 0.3535533905932738,
+      "cardPx": [
+       77.78179931640625,
+       21.21319580078125
+      ],
+      "dots": [
+       [
+        994,
+        450,
+        12,
+        12
+       ],
+       [
+        1033,
+        460,
+        12,
+        12
+       ],
+       [
+        994,
+        470,
+        12,
+        12
+       ],
+       [
+        956,
+        460,
+        12,
+        12
+       ]
+      ],
+      "under": "canvas-node-content-blocker",
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "new": [],
+       "newEdges": [],
+       "sel": [
+        "s"
+       ],
+       "editing": []
+      }
+     },
+     {
+      "zoom": -1,
+      "scale": 0.5,
+      "cardPx": [
+       110,
+       30
+      ],
+      "dots": [
+       [
+        1068,
+        419,
+        14,
+        14
+       ],
+       [
+        1122,
+        434,
+        14,
+        14
+       ],
+       [
+        1068,
+        448,
+        14,
+        14
+       ],
+       [
+        1013,
+        434,
+        14,
+        14
+       ]
+      ],
+      "under": "canvas-node-content-blocker",
+      "after": {
+       "order": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "data": [
+        "a",
+        "b",
+        "s",
+        "l"
+       ],
+       "new": [],
+       "newEdges": [],
+       "sel": [
+        "s"
+       ],
+       "editing": []
+      }
+     }
+    ],
+    "dragDrop": {
+     "from": {
+      "cls": "canvas-node-connection-point",
+      "x": 520,
+      "y": 326.890625
+     },
+     "dropCanvas": [
+      100,
+      220
+     ],
+     "menu": [
+      "Add card",
+      "Add note from vault"
+     ],
+     "after": {
+      "order": [
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "data": [
+       "a",
+       "b",
+       "s",
+       "l"
+      ],
+      "new": [],
+      "newEdges": [
+       {
+        "id": "f6b9856aeeedcb88",
+        "fromNode": "a",
+        "fromSide": "top",
+        "toNode": "e2666e9ad3a4ff50",
+        "toSide": "bottom"
+       }
+      ],
+      "sel": [],
+      "editing": []
+     }
+    },
+    "ok": true
+   },
+   "s04-link": {
+    "click": {
+     "link": {
+      "x": 694.7265625,
+      "y": 554.984375,
+      "text": "Note",
+      "href": "Note"
+     },
+     "before": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "active": true
+      }
+     ],
+     "after": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "active": true
+      }
+     ],
+     "canvasSel": [
+      "l"
+     ]
+    },
+    "ctrlClick": {
+     "link": {
+      "x": 694.7265625,
+      "y": 554.984375,
+      "text": "Note",
+      "href": "Note"
+     },
+     "before": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "active": true
+      }
+     ],
+     "after": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "active": true
+      }
+     ],
+     "canvasSel": [
+      "l"
+     ]
+    },
+    "clickWhileSelected": {
+     "selected": [
+      "l"
+     ],
+     "link": {
+      "x": 694.7265625,
+      "y": 554.984375,
+      "text": "Note",
+      "href": "Note"
+     },
+     "before": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "active": true
+      }
+     ],
+     "after": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "active": true
+      }
+     ],
+     "canvasSel": null
+    },
+    "middleClick": {
+     "link": {
+      "x": 694.7265625,
+      "y": 554.984375,
+      "text": "Note",
+      "href": "Note"
+     },
+     "before": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "active": true
+      }
+     ],
+     "after": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "active": true
+      }
+     ],
+     "canvasSel": []
+    },
+    "ok": true
+   },
+   "s05-export": {
+    "devicePixelRatio": 1,
+    "bounds": {
+     "x": [
+      0,
+      1020
+     ],
+     "y": [
+      0,
+      400
+     ],
+     "units": [
+      1020,
+      400
+     ]
+    },
+    "ran": true,
+    "rows": [
+     {
+      "name": "Viewport",
+      "desc": "Choose to render the entire canvas or just the current visible viewport."
+     },
+     {
+      "name": "Zoom",
+      "desc": "Estimated image dimensions: 1,220px x 600px"
+     },
+     {
+      "name": "Show logo",
+      "desc": "This will add an Obsidian logo to the bottom left."
+     },
+     {
+      "name": "Privacy mode",
+      "desc": "This will obscure any text on your canvas."
+     }
+    ],
+    "ok": true
+   }
+  },
+  "finishedAt": "2026-12-11T04:21:36.926Z"
+ }
+}

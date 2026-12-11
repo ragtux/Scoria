@@ -109,6 +109,9 @@ pub struct ImageOptions {
     pub zoom: f64,
     pub show_logo: bool,
     pub privacy: bool,
+    /// The display's pixels per logical pixel: Obsidian's image is in device
+    /// pixels, so on a display scaled 1.5 it is half as large again.
+    pub device_scale: f64,
 }
 
 impl Default for ImageOptions {
@@ -118,6 +121,7 @@ impl Default for ImageOptions {
             zoom: 0.0,
             show_logo: true,
             privacy: false,
+            device_scale: 1.0,
         }
     }
 }
@@ -133,7 +137,7 @@ struct Frame {
 }
 
 fn frame(canvas: &Canvas, options: &ImageOptions) -> Frame {
-    let mut ratio = 2f64.powf(options.zoom.clamp(-1.0, 1.0));
+    let mut ratio = 2f64.powf(options.zoom.clamp(-1.0, 1.0)) * options.device_scale.max(0.1);
     let (area, view_scale) = match options.area {
         Area::Full => {
             let bounds = scoria_canvas::bounds(&canvas.nodes).unwrap_or_default();

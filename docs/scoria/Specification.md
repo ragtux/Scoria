@@ -12977,3 +12977,109 @@ moved its own to the home trash (`~/.local/share/Trash/files`), a copy across fi
 - Property links (`related: "[[Src#Moved]]"`) into an extracted section. Scoria leaves them.
 - Whether the palette lists Open previous and Open next daily note off a daily note (they are
   `checkCallback` commands, and running them there does nothing). Scoria lists them.
+
+## Observed on the Parity gate's day 5, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-10, at a display scale of 1.5, read from the
+bytes each app left and from screenshots. And `tools/obsidian-probe/gate-day5.mjs` on 1.15.1 the
+same night, on a scratch vault in a private headless sway at scale 1, results in
+`tools/obsidian-probe/results/2026-12-10-gate-day5.json` (steps `s00` to `s05`), which settled
+what the hand run raised. The probe's board: cards `a` (0, 0, 200 by 100), `b` (300, 40, 200 by
+100), `s` (800, 0, 220 by 60) and `l` (0, 300, 400 by 100, holding two links), an edge from `a`
+to `b`, the view centred on (400, 200) at zoom 0.
+
+### A paste lands in the middle of the view
+
+By hand, Obsidian's paste of a card at (20, 20) landed at (28, -36), which looked like the
+pointer's doing. It is not (`s01`): with the pointer over four different points of the canvas,
+and once on the tab header, card `a` pasted at (300, 150) every time, `s` at (290, 170), and `a`
+and `b` together at (150, 130) and (450, 170) with a copy of the edge between them. The middle
+of the pasted cards' bounding box goes to the middle of the view, in whole units, the grid not
+consulted, and the background menu's *Paste* does the same wherever the menu was opened. The
+copies are selected, appended to `nodes`, and keep the copied key order with a new 16-digit id.
+
+Scoria: `Scene::paste_centred` (test `a_paste_is_centred_on_the_point_whatever_was_copied`).
+
+### Where a new card goes, and where in the array
+
+`s02`, each from the fixture, the point (650, 350):
+
+| Made by | Place | Size | In `nodes` |
+| --- | --- | --- | --- |
+| a double-click on the background | centred on the point, (525, 320) | 250 by 60 | last |
+| the background menu's *Add card* | its top left corner on the point | 250 by 60 | last |
+| the background menu's *Add note from vault* | its top left corner on the point | 400 by 400 | **first**, under every other card, also when it lands on one |
+| a paste | the middle of the view | as copied | last |
+
+A fresh card is written `id`, `x`, `y`, `width`, `height`, `type`, then `text` or `file`; a
+pasted one keeps the order it was copied in. The file card is last in the canvas's own node map
+and first only in what is saved.
+
+Scoria: the menu's point is kept for *Add card* and for the pickers, and a file card from a
+picker is sent to the back (`Scene::send_to_back`, test
+`a_card_sent_to_the_back_is_first_in_the_array`). That a file card from the bottom toolbar or a
+Ctrl+drag is written first too is inferred, not observed.
+
+### A connector dot, pressed and not dragged
+
+The four dots of a hovered card are 20 px across at scale 1 and shrink with the square root of
+the scale: 14 px at 0.5, 12 at 0.354, 10 at 0.233 (`s03`). A press and release on one creates
+nothing and leaves the card selected. A click on the middle of the 220 by 60 card at zooms -2.1,
+-1.5 and -1 (51 by 14, 78 by 21 and 110 by 30 pixels) selected it every time. Dragged out and
+dropped on empty background, a dot raises a menu of two rows, *Add card* and *Add note from
+vault*, with the edge held to a card that does not exist yet.
+
+Scoria: a connection released on the dot it began on, or back on its own card, selects the card
+and makes nothing, and the dot's reach follows the same square root
+(`CanvasView::connector_hit`). Dropped on empty background Scoria makes a text card at once, with
+no menu (D49).
+
+### A link in a card is followed only once the card is selected
+
+`s04`, card `l`, not being edited:
+
+| The card | Gesture on `[[Note]]` | Result |
+| --- | --- | --- |
+| not selected | click | the card is selected; nothing opens |
+| not selected | Ctrl+click | the card is selected; nothing opens |
+| not selected | middle click | nothing |
+| selected | click | `Note.md` opens in the same tab, in place of the canvas |
+| selected | Ctrl+click | a new tab (by hand, on the gate vault) |
+
+Scoria followed a link only on Ctrl+click, selected or not, and in the same tab. Now the press
+arms the link when it lands on the one card already selected, and the click follows it, in a new
+tab with Ctrl held (`CanvasView::follow_card_link`, `CanvasEvent::OpenLinkInNewTab`).
+
+### Export as image is in device pixels
+
+The dialog is the one [[#Export as image]] records, with the same defaults. At scale 1 the
+probe's board (1020 by 400 units) is estimated at `1,220px x 600px`. On the hand run's display,
+scaled 1.5, `PLMCRZY Mindmap` (2050 by 1210 units) read `3,375px x 2,115px` and the PNG saved
+with the logo is 3375 by 2235: the bounds, 100 on every side and an 80 strip for the logo, all
+times 1.5.
+
+Scoria: `ImageOptions::device_scale`, set from the window (test `the_image_is_in_device_pixels`).
+
+### The Canvas settings, changed in Obsidian and read by Scoria
+
+Obsidian wrote a first `canvas.json` of six keys, both snap keys first:
+`snapToObjects` true, `snapToGrid` false, `defaultWheelBehavior` `zoom`,
+`defaultModDragBehavior` `card`, `cardLabelVisibility` `never`, `newFileLocation` `current`.
+Scoria, on a copy of the vault with that file: a plain wheel zoomed; a Ctrl+drag on the
+background of an empty canvas made a text card of exactly the rectangle drawn (211 by 133 at
+(-359, -259)), open for editing; a file card drew no name; a card dragged by (47, 29) and by
+(-13, -7) moved by exactly that, on no grid; and `canvas:new-file` with `Daily/2026.11.09` open
+made `Daily/Untitled.canvas`. It left `canvas.json` byte-identical.
+
+### Not settled: day 5
+
+- Ctrl+D did nothing in the probe's `s02` (no new card), where
+  [[#Observed canvas view behavior, Obsidian 1.14.4 (installer build 1.13.7)]] says it
+  duplicates. One of the two is wrong, or the key went somewhere else in that run.
+- Whether *Add media from vault*, and a note or media card from the bottom toolbar or a Ctrl+drag,
+  are written first as the menu's note card is.
+- A Ctrl wheel under `defaultWheelBehavior` `zoom` was not read in Scoria: the control socket's
+  wheel carries no modifiers.
+- The embedding note was compared in reading view only (the title row with its icon and the
+  minimap agree); Scoria's Live Preview of it was not captured.
+- Scoria's exported PNG was not saved by hand: the size is the estimate's and the test's.
