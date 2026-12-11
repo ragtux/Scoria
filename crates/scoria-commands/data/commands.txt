@@ -245,3 +245,11 @@ insert-current-time
 zk-prefixer
 insert-unique-link
 random-note
+
+# Scoria vault Git commands
+scoria-git:status
+scoria-git:diff
+scoria-git:commit
+scoria-git:pull
+scoria-git:push
+scoria-git:sync

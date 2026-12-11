@@ -20,6 +20,7 @@ Native Rust/GPUI clone of Obsidian's desktop app, targeting byte-level vault com
 ```
 crates/scoria           GPUI app (bin): workspace shell, Files view, reading view, source editor
 crates/scoria-vault     folder scanning, .obsidian config
+crates/scoria-git       the vault's Git commands and scheduled sync, through the installed git (no gpui)
 crates/scoria-markdown  OFM primitives
 crates/scoria-cache     CachedMetadata, LinkResolver
 crates/scoria-formats   FileKind, config types, canvas, base

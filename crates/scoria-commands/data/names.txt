@@ -229,3 +229,11 @@ webviewer:zoom-reset	Web viewer: Reset zoom
 webviewer:zoom-out	Web viewer: Zoom out
 webviewer:search	Web viewer: Search the web
 webviewer:save-to-vault	Web viewer: Save to vault
+
+# Scoria vault Git commands
+scoria-git:status	Git: Copy status
+scoria-git:diff	Git: Copy diff
+scoria-git:commit	Git: Commit all changes
+scoria-git:pull	Git: Pull
+scoria-git:push	Git: Push
+scoria-git:sync	Git: Commit and sync
