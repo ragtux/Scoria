@@ -1294,13 +1294,11 @@ selected edge gets a translucent halo (an uncoloured selected card's ring
 in `--color-accent` was observed on 2026-11-04, see
 [[#The Bases, canvas, graph and PDF chrome, 2026-11-04]]); a link card shows its address
 rather than a web view and its label is the address rather than the
-page title; *Align*, *Set background*, *Edit label*, *Add web page*,
-*Read-only*, the snapping toggles, the settings and help buttons and
-`canvas:export-as-image` are not there; the card menu's buttons are
-clicked, not dragged; an edge dropped on empty space makes its card at
-once rather than through the creation menu; the editor in a card draws
-at the base font size rather than scaled with the zoom; *Convert to
-file* names the note after the card's first line rather than asking.
+page title; *Set background*, *Add web page* and the help button are not
+there (the menus as built on 2026-12-11 are listed under the 1.14.5 menu
+section below); the card menu's buttons are
+clicked, not dragged; the editor in a card draws
+at the base font size rather than scaled with the zoom.
 
 **Unprobed:** the exact fit padding of Shift+1, the zoom step of the
 buttons, and the colour of an uncoloured card's selection ring.
@@ -1439,6 +1437,36 @@ and several-objects lists, so `Canvas::raise_selection` has no menu home in
 whether *Edit label* on a group focuses the label the way an edge's does (the
 click left focus on the button), and *Arrange in a grid* with more than three
 cards.
+
+**Scoria, 2026-12-11 (#48).** The lists are data in `scoria_canvas::menus`
+(`floating_row`, `context_list`, `quick_settings`, `direction_list`,
+`align_list`), each the list above **less the rows Scoria cannot carry out**,
+which are left out rather than drawn dead; the view draws them and dispatches
+their ids. Built on that day: *Align* on several nodes, its twelve rows as
+`Scene::align_selection` (the numbers above are its unit test); *Line
+direction* as the three-row submenu with the shared direction checked;
+*Edit label* on an edge and a group as a field over the label (Enter or a
+press on the canvas writes it, one undo step, an emptied label removed;
+Escape leaves it); the right-click selection rules, the group label's list,
+the edge label's silence, the several-objects list for any mix; the file
+card's file rows (run as the file menu runs them), the link card's *Open
+external link* and *Copy URL*; the background's conditional *Undo* and the
+three quick settings rows, which the gear opens too: the snap rows write
+`canvas.json` through the Settings tab's path, both snap keys first, and
+*Read-only* is the view's alone, collapsing the menus and refusing every edit;
+*Convert to file...* as the *File name* modal (Save writes the card's text as
+the note, no newline added, and `Scene::replace_with_file_card` puts a file
+card with a fresh id in the text card's place, the edges rewired). **Left
+out until probed:** *Arrange in a grid*; *Align* and *Set background* on a
+single group; *Edit* on a Markdown file card; *Swap file...*, the two
+*Narrow to...*, *Merge entire file with...* and *Copy path* on a file card;
+*Change URL...* and *Reload page* on a link card (Scoria draws no page);
+*Add web page* (the "Enter URL" prompt's rows); the background's *Create group*
+(where a group goes with nothing selected); the custom colour swatch. And
+inferred rather than observed: the read-only lists other than a text card's
+(each drops its editing rows), the list of a PDF or audio card (the image
+card's), Escape on an *Edit label* field, a converted card keeping its colour,
+the note going beside the canvas, and a taken name keeping the modal open.
 
 ## Observed editing command behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
