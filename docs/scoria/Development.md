@@ -78,6 +78,26 @@ note that does not exist, or pressing Enter in the switcher on a name nothing
 matches, creates it. In the graph: wheel zooms, drag pans, drag a node to
 move it, click a node to open it, Ctrl+0 refits the view.
 
+## Vault Git
+
+Open a vault at the root of an existing Git worktree. The command palette offers
+**Git: Copy status**, **Git: Copy diff**, **Git: Commit all changes**, **Git: Pull**,
+**Git: Push**, and **Git: Commit and sync**. Copy diff includes staged and unstaged
+changes to tracked files. Commit and sync stages and commits changes, pulls from
+the branch's upstream, then pushes. Git uses the existing repository configuration
+and credentials. Add files such as local workspace state to `.gitignore` before
+using Commit all changes if they belong only on the current machine.
+
+Enable periodic commit and sync in a vault's local repository config and reopen
+the vault to apply the setting:
+
+```sh
+git config --local scoria.autoSyncMinutes 15
+```
+
+Set the interval to `0` and reopen the vault to disable it. Pull can merge divergent
+branches. If a merge conflicts, resolve it with Git before running sync again.
+
 ## Releases
 
 `.github/workflows/release.yml` and `.forgejo/workflows/release.yml` both fire on a `v*` tag. Cut a
