@@ -434,6 +434,68 @@ mod tests {
         file_data(state, path).unwrap_or_else(|| panic!("no file data for {path}"))
     }
 
+    /// Which front matter is the no-value group of a grouped view, through
+    /// the vault's own reading of it. Observed on 1.15.1
+    /// (`tools/obsidian-probe/results/2026-12-10-gate-day6.json`, `s30`
+    /// `kinds of no value`): a missing key, an empty `state:`, no front
+    /// matter, `state: null` and `state: ~` are the one group headed `None`;
+    /// `state: ""`, `state: " "` and `state: []` are each a group of their
+    /// own, and `None` is last.
+    #[test]
+    fn only_a_missing_or_null_property_is_the_none_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join(".obsidian")).unwrap();
+        let note = |name: &str, line: &str| {
+            fs::write(root.join(name), format!("---\n{line}\n---\n\nBody.\n")).unwrap();
+        };
+        note("Item 1.md", "state: \"\"");
+        note("Item 2.md", "state: \" \"");
+        note("Item 3.md", "state: []");
+        note("Item 4.md", "state: null");
+        note("Item 5.md", "state: ~");
+        note("Item 6.md", "state:");
+        note("Item 7.md", "score: 2");
+        note("Item 8.md", "state: open");
+        fs::write(root.join("Loose A.md"), "No front matter.\n").unwrap();
+        fs::write(
+            root.join("G.base"),
+            "filters:\n  and:\n    - file.ext == \"md\"\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: state\n      direction: ASC\n    order:\n      - file.name\n",
+        )
+        .unwrap();
+        let state = Arc::new(VaultState::load(&root.to_path_buf()).unwrap());
+        let text = fs::read_to_string(root.join("G.base")).unwrap();
+        let base = resolve(&text).base.expect("the base parses");
+        let table = scoria_bases::table::build(&base, 0, &env_for(&state, "G.base"));
+        let groups: Vec<(String, Vec<&str>)> = table
+            .groups
+            .iter()
+            .map(|g| {
+                (
+                    g.heading_text(),
+                    g.rows.iter().map(|r| r.file.name.as_str()).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            groups,
+            [
+                (String::new(), vec!["Item 1"]),
+                (String::new(), vec!["Item 3"]),
+                (" ".to_string(), vec!["Item 2"]),
+                ("open".to_string(), vec!["Item 8"]),
+                (
+                    "None".to_string(),
+                    vec!["Item 4", "Item 5", "Item 6", "Item 7", "Loose A"]
+                ),
+            ]
+        );
+        assert_eq!(
+            scoria_bases::table::group_label(&base, &base.views[0]).as_deref(),
+            Some("state")
+        );
+    }
+
     #[test]
     fn a_root_file_is_in_the_folder_slash() {
         let (_dir, state) = vault();

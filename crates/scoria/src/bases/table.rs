@@ -175,10 +175,10 @@ impl BasesView {
             scoria_bases::Layout::Table(table) => table.clone(),
             _ => TableLayout::default(),
         };
-        let summaries = self.view().is_some_and(super::summary::has_summaries);
+        let summaries = self.group_summaries_drawn();
         let (lines, widths, stretch_last) = match self.table() {
             Some(table) => (
-                lines_for_table(table, grouped, summaries),
+                lines_for_table(table, grouped, summaries, &|g| self.is_folded(g)),
                 column_widths(&table.columns, &layout),
                 stretches_last(&table.columns, &layout),
             ),
@@ -294,14 +294,19 @@ impl BasesView {
                     Line::Summary(_) => super::summary::SUMMARY_HEIGHT,
                 })
                 .sum::<f32>();
-        // Observed: an ungrouped view with summaries draws the footer under
-        // its rows; a grouped one draws a row under each heading instead
-        // (`s18` `tableEnd`: `footer: null` while grouped).
-        let grouped = self.view().is_some_and(|v| v.group_by.is_some());
-        let footer = (!grouped
-            && self.view().is_some_and(super::summary::has_summaries)
+        // Observed on 1.15.1 (`2026-12-10-gate-day6.json`, `s40`): a view
+        // with summaries draws the foot row (`.bases-tr.bases-table-footer`,
+        // a child of the view after the scroller, `position: sticky`)
+        // whether it groups or not -- a grouped one has a row under each
+        // heading *and* the foot. It comes straight after the last row
+        // (`foot.top` 478 was the container's bottom) and stays at the
+        // bottom of the pane once the table is taller than it (`a group
+        // that scrolls: the foot stays`). The 1.14.5 run's `s18` read
+        // `footer: null` while grouped; 1.15.1 does not.
+        let footer = (self.view().is_some_and(super::summary::has_summaries)
             && !self.table_state.lines.is_empty())
         .then(|| self.render_summary_row(None, theme, cx));
+        let content_height = table_height - HEADER_HEIGHT;
         let body = if self.table_state.lines.is_empty() {
             self.render_empty(theme)
         } else if embedded {
@@ -316,10 +321,16 @@ impl BasesView {
                 .children((0..count).map(|ix| self.line_element(ix, cx)))
                 .into_any_element()
         } else {
-            div()
-                .flex_1()
-                .min_h(px(0.))
-                .w_full()
+            let scroller = div().min_h(px(0.)).w_full();
+            // With a foot the scroller is as tall as its lines and gives way
+            // when the pane is shorter, so the foot follows the last row or
+            // sits at the pane's bottom; without one it takes the pane.
+            let scroller = if footer.is_some() {
+                scroller.h(px(content_height)).flex_shrink()
+            } else {
+                scroller.flex_1()
+            };
+            scroller
                 .child(
                     list(
                         self.table_state.list.clone(),
@@ -538,8 +549,13 @@ impl BasesView {
                 let Some(group) = table.groups.get(g) else {
                     return div().into_any_element();
                 };
-                let (key, rows) = (group.key.clone(), group.rows.len());
-                group_header(ix, key.as_deref(), rows, &theme)
+                // A click anywhere on the heading folds the group or opens
+                // it (`s31`: on the value, the label, the chevron and the
+                // far right alike); the cursor stays the default one.
+                let folded = self.is_folded(group);
+                group_header(ix, &self.group_label(), &group.value, Some(folded), &theme)
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(g, cx)))
+                    .into_any_element()
             }
             Line::Row { .. } => {
                 let Some(row) = row_of(table, line).cloned() else {
@@ -966,6 +982,7 @@ mod tests {
             rows.clone(),
             vec![Group {
                 key: None,
+                value: scoria_bases::Value::Null,
                 rows: rows.clone(),
             }],
         );
@@ -991,10 +1008,12 @@ mod tests {
             vec![
                 Group {
                     key: None,
+                    value: scoria_bases::Value::Null,
                     rows: vec![a.clone()],
                 },
                 Group {
                     key: Some("todo".to_string()),
+                    value: scoria_bases::Value::Null,
                     rows: vec![b.clone()],
                 },
             ],

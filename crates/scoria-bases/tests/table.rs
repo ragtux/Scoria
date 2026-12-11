@@ -570,8 +570,8 @@ fn limit_cuts_the_sorted_rows_and_says_so() {
 
 /// `limit` counts results, not groups: the panel's control is "Limit number
 /// of results" and its neighbour is "Show all (4)", a row count. So the cut
-/// lands before grouping. **Unprobed** — nothing in the run cut a grouped
-/// view.
+/// lands before grouping. Observed on 1.15.1 (2026-12-10, `s40` `the foot
+/// under a limit`): `limit: 3` left one note in each of three groups.
 #[test]
 fn limit_cuts_before_grouping() {
     let rows = vec![
@@ -615,7 +615,8 @@ fn groups_come_out_in_the_group_bys_direction() {
     };
     let table = table::build(&base(&yaml("ASC")), 0, &env(rows.clone()));
     let keys: Vec<Option<&str>> = table.groups.iter().map(|g| g.key.as_deref()).collect();
-    assert_eq!(keys, [None, Some("alpha"), Some("beta")]);
+    // The no-value group is last under ASC (2026-12-10, `s30`) ...
+    assert_eq!(keys, [Some("alpha"), Some("beta"), None]);
     // `rows` is the groups flattened, in view order.
     assert_eq!(
         table
@@ -623,11 +624,12 @@ fn groups_come_out_in_the_group_bys_direction() {
             .iter()
             .map(|r| r.file.name.as_str())
             .collect::<Vec<_>>(),
-        ["B", "C", "A", "D"]
+        ["C", "A", "D", "B"]
     );
 
     let table = table::build(&base(&yaml("DESC")), 0, &env(rows));
     let keys: Vec<Option<&str>> = table.groups.iter().map(|g| g.key.as_deref()).collect();
+    // ... and last under DESC too: only the valued groups reverse.
     assert_eq!(keys, [Some("beta"), Some("alpha"), None]);
 }
 
@@ -674,10 +676,10 @@ fn group_order_names_the_groups_including_the_null_one() {
     assert_eq!(
         table.all_groups,
         [
-            None,
             Some("alpha".to_string()),
             Some("beta".to_string()),
-            Some("gamma".to_string())
+            Some("gamma".to_string()),
+            None
         ]
     );
 }
@@ -760,6 +762,267 @@ fn a_numeric_group_key_renders_the_way_a_cell_does() {
     );
     let keys: Vec<Option<&str>> = table.groups.iter().map(|g| g.key.as_deref()).collect();
     assert_eq!(keys, [Some("10"), Some("2")]);
+}
+
+// ---------------------------------------------------------------------------
+// Grouping as 1.15.1 draws it (gate day 6, 2026-12-10, `s30`)
+// ---------------------------------------------------------------------------
+
+fn day(d: u32) -> Value {
+    Value::Date(scoria_bases::DateValue {
+        at: chrono::NaiveDate::from_ymd_opt(2026, 12, d)
+            .unwrap()
+            .and_hms_opt(0, 0, 0)
+            .unwrap(),
+        has_time: false,
+    })
+}
+
+fn strs(items: &[&str]) -> Value {
+    Value::List(items.iter().map(|s| Value::str(*s)).collect())
+}
+
+/// The gate's eleven notes: six with every property, two with only a few,
+/// three loose ones with no front matter at all.
+fn gate_rows() -> Vec<Arc<FileData>> {
+    let item = |n: u32, state: &str, score: f64, tags: Value| {
+        note(
+            &format!("Item {n}"),
+            &[
+                ("state", Value::str(state)),
+                ("score", Value::Number(score)),
+                ("due", day(10 + n)),
+                ("done", Value::Bool(n == 2)),
+                ("tags", tags),
+            ],
+            &[],
+        )
+    };
+    vec![
+        item(1, "open", 11.0, strs(&["red", "blue"])),
+        item(2, "done", 8.0, strs(&["red"])),
+        item(3, "blocked", 5.0, strs(&["blue"])),
+        item(4, "open", 14.0, strs(&["blue", "red"])),
+        item(5, "done", 8.0, strs(&["red"])),
+        item(6, "blocked", 5.0, strs(&[])),
+        note("Item 7", &[("score", Value::Number(2.0))], &[]),
+        note("Item 8", &[], &[]),
+        note("Loose A", &[], &[]),
+        note("Loose B", &[], &[]),
+        note("Loose C", &[], &[]),
+    ]
+}
+
+fn grouped_by(property: &str, direction: &str) -> table::Table {
+    let yaml = format!(
+        "formulas:\n  double: score * 2\nproperties:\n  note.due:\n    displayName: Due date\nviews:\n  - type: table\n    name: V\n    order: [file.name]\n    groupBy:\n      property: {property}\n      direction: {direction}\n"
+    );
+    table::build(&base(&yaml), 0, &env(gate_rows()))
+}
+
+fn headings(table: &table::Table) -> Vec<String> {
+    table.groups.iter().map(|g| g.heading_text()).collect()
+}
+
+#[test]
+fn the_no_value_group_is_last_under_both_directions_for_every_type() {
+    // Text.
+    assert_eq!(
+        headings(&grouped_by("state", "ASC")),
+        ["blocked", "done", "open", "None"]
+    );
+    assert_eq!(
+        headings(&grouped_by("state", "DESC")),
+        ["open", "done", "blocked", "None"]
+    );
+    // Numbers in numeric order, plain: 11 is after 8, not before 2.
+    assert_eq!(
+        headings(&grouped_by("score", "ASC")),
+        ["2", "5", "8", "11", "14", "None"]
+    );
+    assert_eq!(
+        headings(&grouped_by("score", "DESC")),
+        ["14", "11", "8", "5", "2", "None"]
+    );
+    // A number formula the same.
+    assert_eq!(
+        headings(&grouped_by("formula.double", "ASC")),
+        ["4", "10", "16", "22", "28", "None"]
+    );
+    assert_eq!(
+        headings(&grouped_by("formula.double", "DESC")),
+        ["28", "22", "16", "10", "4", "None"]
+    );
+    // Dates by date, as the date cell writes them.
+    let due = grouped_by("due", "ASC");
+    assert_eq!(
+        headings(&due).first().map(String::as_str),
+        Some("2026-12-11")
+    );
+    assert_eq!(headings(&due).last().map(String::as_str), Some("None"));
+    let due = grouped_by("due", "DESC");
+    assert_eq!(
+        headings(&due).first().map(String::as_str),
+        Some("2026-12-16")
+    );
+    assert_eq!(headings(&due).last().map(String::as_str), Some("None"));
+    // A checkbox: unchecked, checked, None — and the two are two groups,
+    // although neither has any text.
+    let done = grouped_by("done", "ASC");
+    let values: Vec<&Value> = done.groups.iter().map(|g| &g.value).collect();
+    assert_eq!(
+        values,
+        [&Value::Bool(false), &Value::Bool(true), &Value::Null]
+    );
+    assert_eq!(headings(&done), ["", "", "None"]);
+    let done = grouped_by("done", "DESC");
+    let values: Vec<&Value> = done.groups.iter().map(|g| &g.value).collect();
+    assert_eq!(
+        values,
+        [&Value::Bool(true), &Value::Bool(false), &Value::Null]
+    );
+    // Lists by their text, one group per distinct list in its written
+    // order, the empty list first under ASC.
+    assert_eq!(
+        headings(&grouped_by("tags", "ASC")),
+        ["", "blue", "blue,red", "red", "red,blue", "None"]
+    );
+    assert_eq!(
+        headings(&grouped_by("tags", "DESC")),
+        ["red,blue", "red", "blue,red", "blue", "", "None"]
+    );
+    // The rows inside a group keep the view's order.
+    let state = grouped_by("state", "ASC");
+    let names: Vec<Vec<&str>> = state
+        .groups
+        .iter()
+        .map(|g| g.rows.iter().map(|r| r.file.name.as_str()).collect())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            vec!["Item 3", "Item 6"],
+            vec!["Item 2", "Item 5"],
+            vec!["Item 1", "Item 4"],
+            vec!["Item 7", "Item 8", "Loose A", "Loose B", "Loose C"],
+        ]
+    );
+}
+
+/// `file.tags` is a list for every file, so there is no `None`: the notes
+/// without tags are the empty list's group, first under ASC, last under DESC.
+#[test]
+fn file_tags_has_an_empty_list_group_and_no_none() {
+    let rows = vec![
+        note("A", &[], &["#red"]),
+        note("B", &[], &[]),
+        note("C", &[], &["#blue", "#red"]),
+        note("D", &[], &[]),
+    ];
+    let yaml = |dir: &str| {
+        format!("views:\n  - type: table\n    name: V\n    order: [file.name]\n    groupBy:\n      property: file.tags\n      direction: {dir}\n")
+    };
+    let asc = table::build(&base(&yaml("ASC")), 0, &env(rows.clone()));
+    assert_eq!(headings(&asc), ["", "#blue,#red", "#red"]);
+    assert_eq!(asc.groups[0].rows.len(), 2);
+    assert!(asc.groups.iter().all(|g| !g.value.is_null()));
+    let desc = table::build(&base(&yaml("DESC")), 0, &env(rows));
+    assert_eq!(headings(&desc), ["#red", "#blue,#red", ""]);
+}
+
+/// `s30` `kinds of no value`: a missing key and a null are the one `None`
+/// group; an empty string, a space and an empty list are three groups of
+/// their own, in that order under ASC (the first two tie and keep the order
+/// they came in) and with the space first under DESC.
+#[test]
+fn only_a_missing_or_null_value_is_the_none_group() {
+    let rows = vec![
+        note("Item 1", &[("state", Value::str(""))], &[]),
+        note("Item 2", &[("state", Value::str(" "))], &[]),
+        note("Item 3", &[("state", strs(&[]))], &[]),
+        note("Item 4", &[("state", Value::Null)], &[]),
+        note("Item 5", &[("state", Value::Null)], &[]),
+        note("Item 7", &[("score", Value::Number(2.0))], &[]),
+        note("Loose A", &[], &[]),
+    ];
+    let yaml = |dir: &str| {
+        format!("views:\n  - type: table\n    name: V\n    order: [file.name]\n    groupBy:\n      property: state\n      direction: {dir}\n")
+    };
+    let shape = |t: &table::Table| -> Vec<(String, Vec<String>)> {
+        t.groups
+            .iter()
+            .map(|g| {
+                (
+                    g.heading_text(),
+                    g.rows.iter().map(|r| r.file.name.clone()).collect(),
+                )
+            })
+            .collect()
+    };
+    let s = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let asc = table::build(&base(&yaml("ASC")), 0, &env(rows.clone()));
+    assert_eq!(
+        shape(&asc),
+        [
+            (String::new(), s(&["Item 1"])),
+            (String::new(), s(&["Item 3"])),
+            (" ".to_string(), s(&["Item 2"])),
+            (
+                "None".to_string(),
+                s(&["Item 4", "Item 5", "Item 7", "Loose A"])
+            ),
+        ]
+    );
+    assert_eq!(asc.groups[0].value, Value::str(""));
+    assert_eq!(asc.groups[1].value, strs(&[]));
+    // Each has a fold key of its own.
+    let folds: Vec<String> = asc.groups.iter().map(|g| g.fold_key()).collect();
+    assert_eq!(folds, ["String:", "List:", "String: ", "Null:null"]);
+    let desc = table::build(&base(&yaml("DESC")), 0, &env(rows));
+    assert_eq!(
+        shape(&desc).into_iter().map(|(h, _)| h).collect::<Vec<_>>(),
+        [" ", "", "", "None"]
+    );
+    assert_eq!(desc.groups[1].value, Value::str(""));
+}
+
+/// The heading's label is the grouped property's column header.
+#[test]
+fn a_group_heading_is_labelled_as_the_column_is() {
+    let parsed = base(
+        "formulas:\n  double: score * 2\nproperties:\n  note.state:\n    displayName: Status\nviews:\n  - type: table\n    name: V\n    groupBy:\n      property: state\n",
+    );
+    let label = |property: &str| {
+        let mut view = parsed.views[0].clone();
+        view.group_by.as_mut().unwrap().property = property.to_string();
+        table::group_label(&parsed, &view)
+    };
+    assert_eq!(label("state").as_deref(), Some("Status"));
+    assert_eq!(label("score").as_deref(), Some("score"));
+    assert_eq!(label("formula.double").as_deref(), Some("double"));
+    assert_eq!(label("file.folder").as_deref(), Some("folder"));
+    assert_eq!(label("file.tags").as_deref(), Some("file tags"));
+    assert_eq!(label("file.ext").as_deref(), Some("file extension"));
+    let mut flat = parsed.views[0].clone();
+    flat.group_by = None;
+    assert_eq!(table::group_label(&parsed, &flat), None);
+}
+
+/// A number's heading is the plain number, without separators.
+#[test]
+fn a_number_heading_has_no_separators() {
+    let rows = vec![
+        note("A", &[("big", Value::Number(1234567.891))], &[]),
+        note("B", &[("big", Value::Number(1000.0))], &[]),
+        note("C", &[("big", Value::Number(0.5))], &[]),
+        note("D", &[], &[]),
+    ];
+    let table = table::build(
+        &base("views:\n  - type: table\n    name: V\n    order: [file.name]\n    groupBy:\n      property: big\n      direction: DESC\n"),
+        0,
+        &env(rows),
+    );
+    assert_eq!(headings(&table), ["1234567.891", "1000", "0.5", "None"]);
 }
 
 // ---------------------------------------------------------------------------
@@ -935,15 +1198,17 @@ fn the_copied_table_is_the_one_the_run_copied() {
     assert_eq!(displays(&table), ["status", "Price per unit"]);
     assert_eq!(
         texts(&table),
-        [["", ""], ["", ""], ["todo", "0.02"], ["todo", "0.06"]]
+        [["todo", "0.02"], ["todo", "0.06"], ["", ""], ["", ""]]
     );
     assert!(!table.limited);
 
-    // The null-status group first, then `todo`; inside it, `file.name` DESC.
+    // `todo`, then the null-status group; inside `todo`, `file.name` DESC.
+    // The 1.14.5 run's TSV had the two empty rows first; 1.15.1 draws the
+    // no-value group last under either direction (2026-12-10, `s30`).
     let keys: Vec<Option<&str>> = table.groups.iter().map(|g| g.key.as_deref()).collect();
-    assert_eq!(keys, [None, Some("todo")]);
+    assert_eq!(keys, [Some("todo"), None]);
     assert_eq!(
-        table.groups[1]
+        table.groups[0]
             .rows
             .iter()
             .map(|r| r.file.name.as_str())

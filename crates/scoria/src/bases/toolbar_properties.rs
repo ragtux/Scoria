@@ -16,10 +16,24 @@
 //! **Formula** with a `help-circle` beside the label, the statement's editor,
 //! and a status line — *Valid formula* or *Invalid formula* (`x-circle`).
 //!
+//! **Add formula** opens a different page (1.15.1,
+//! `2026-12-10-gate-day6.json`, `s10-formula-page` to `s13-formula-legacy`):
+//! titled **Edit property**, its first row an unlabelled field holding the
+//! formula's *name* -- its key under `formulas` -- focused and selected,
+//! with the default name as its placeholder; then **Formula** as above. The
+//! name is written when the field is left, by Enter (which blurs it) or by
+//! anything that takes focus from it: the key is renamed in place and so is
+//! the view's `order` entry, and no `properties` entry is written. Opened
+//! again from its gear the same formula has the **Edit *name*** page, whose
+//! **Display name** writes `properties.formula.<key>.displayName` and never
+//! renames the key -- so a base with `Untitled` and a display name, which is
+//! what 1.14.5 and Scoria before this wrote, reads and edits as it did.
+//!
 //! The writes: checking appends to `order`, unchecking removes; **Hide all**
-//! writes `order: []`; **Add formula** writes `Untitled: ""` under `formulas`
-//! and appends `formula.Untitled` to `order`, then opens its page with the
-//! name selected; `Add "x" property` appends `x` to `order` and opens the
+//! writes `order: []`; **Add formula** writes `Untitled: ""` (or the first
+//! free of `Untitled 2`, `Untitled 3`, …) under `formulas` and appends
+//! `formula.Untitled` to `order`, then opens its page with the name
+//! selected; `Add "x" property` appends `x` to `order` and opens the
 //! page with only its **Property type** row (the property is new to the
 //! vault, so there is no display name to edit); the display name goes under
 //! `properties.<id>.displayName`; a property type goes to `types.json`.
@@ -200,7 +214,7 @@ impl BasesView {
     }
 
     /// **Add formula**: `Untitled: ""` under `formulas`, its column shown,
-    /// and its page open with the name selected.
+    /// and the **Edit property** page open with the name selected.
     fn add_formula_from_panel(&mut self, cx: &mut Context<Self>) {
         let shown = self.shown_columns();
         let ix = self.view_ix();
@@ -209,10 +223,13 @@ impl BasesView {
         if name.is_empty() {
             return;
         }
-        self.toolbar.page = Page::Formula(name.clone());
+        self.toolbar.page = Page::NewFormula {
+            name: name.clone(),
+            default: name.clone(),
+        };
         self.toolbar.combo = None;
         self.toolbar.selected = None;
-        self.request_field(Field::DisplayName, name);
+        self.request_field(Field::FormulaName, name);
         cx.notify();
     }
 
@@ -241,7 +258,10 @@ impl BasesView {
     ) -> AnyElement {
         match self.toolbar.page.clone() {
             Page::Property(id) => return self.render_property_page(base, &id, theme, cx),
-            Page::Formula(name) => return self.render_formula_page(base, &name, theme, cx),
+            Page::Formula(name) => return self.render_formula_page(base, &name, None, theme, cx),
+            Page::NewFormula { name, default } => {
+                return self.render_formula_page(base, &name, Some(&default), theme, cx)
+            }
             _ => {}
         }
         let rows = self.property_rows(base, view, cx);
@@ -484,34 +504,56 @@ impl BasesView {
             .into_any_element()
     }
 
-    /// **Edit *name***: a formula's display name and statement.
+    /// A formula's page. From its gear, **Edit *key***: its display name
+    /// and statement. From *Add formula* (`new_default` is the name it was
+    /// made under), **Edit property**: its name and statement.
+    ///
+    /// Observed (`s12-formula-rename`, `s13-formula-legacy`): the gear
+    /// page's title is the key -- `Edit Untitled` for a formula displayed
+    /// as `double` -- and its field holds the display name, or the key when
+    /// there is none, over the key as placeholder.
     fn render_formula_page(
         &mut self,
         base: &Base,
         name: &str,
+        new_default: Option<&str>,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = format!("formula.{name}");
         let display = self.display_name_of(base, &id);
-        let title = format!(
-            "Edit {}",
-            display.clone().unwrap_or_else(|| name.to_string())
-        );
+        let title = match new_default {
+            Some(_) => "Edit property".to_string(),
+            None => format!("Edit {name}"),
+        };
         let statement = base.formulas.get(name).cloned().unwrap_or_default();
         let typed = match &self.toolbar.editing {
             Some(Field::Formula) => self.field_text(cx),
             _ => statement.clone(),
         };
         let valid = typed.trim().is_empty() || scoria_bases::parse(&typed).is_ok();
-        self.toolbar.set_rows(vec![
-            json!({ "page": "formula", "name": name, "title": title, "statement": typed, "valid": valid }),
-        ]);
-        let display_value = match &self.toolbar.editing {
-            Some(Field::DisplayName) => self.field_text(cx),
-            _ => display.unwrap_or_default(),
+        // The first row: the key's own field on the Add formula page, the
+        // display name on the gear's.
+        let (name_field, name_label, name_value, placeholder) = match new_default {
+            Some(default) => (Field::FormulaName, None, name.to_string(), default),
+            None => (
+                Field::DisplayName,
+                Some("Display name"),
+                display.unwrap_or_else(|| name.to_string()),
+                name,
+            ),
         };
-        let placeholder: &'static str = Box::leak(name.to_string().into_boxed_str());
+        let name_value = if self.toolbar.editing.as_ref() == Some(&name_field) {
+            self.field_text(cx)
+        } else {
+            name_value
+        };
+        self.toolbar.set_rows(vec![json!({
+            "page": "formula", "new": new_default.is_some(), "name": name, "title": title,
+            "field": { "label": name_label, "value": name_value, "placeholder": placeholder },
+            "statement": typed, "valid": valid,
+        })]);
+        let placeholder: &'static str = Box::leak(placeholder.to_string().into_boxed_str());
         let label = div()
             .flex()
             .flex_row()
@@ -555,8 +597,8 @@ impl BasesView {
             .child(SharedString::from(status));
         let rows = vec![
             self.input_row(
-                Some("Display name"),
-                self.text_box(Field::DisplayName, &display_value, placeholder, theme, cx),
+                name_label,
+                self.text_box(name_field, &name_value, placeholder, theme, cx),
                 theme,
             ),
             div()
@@ -590,10 +632,54 @@ impl BasesView {
         if now == next {
             return;
         }
+        // A formula with no display name shows its key in the field
+        // (`s12-formula-rename`), and the field opening on that text is not
+        // a name typed: nothing is written for it.
+        if now.is_none() && matches!(&self.toolbar.page, Page::Formula(key) if key == text) {
+            return;
+        }
         self.edit_base(
             move |base| layout::set_display_name(base, &id, next.as_deref()),
             cx,
         );
+    }
+
+    /// The Add formula page's name field, committed: the formula's key and
+    /// its `order` entry renamed ([`layout::rename_formula`]), and the page
+    /// following the key.
+    pub(super) fn commit_formula_name(&mut self, text: &str, cx: &mut Context<Self>) {
+        let Page::NewFormula { name, default } = self.toolbar.page.clone() else {
+            return;
+        };
+        let next = text.trim().to_string();
+        if next == name || !self.base().is_some_and(|b| b.formulas.contains_key(&name)) {
+            return;
+        }
+        let ix = self.view_ix();
+        let to = next.clone();
+        self.edit_base(
+            move |base| {
+                layout::rename_formula(base, ix, &name, &to);
+            },
+            cx,
+        );
+        self.toolbar.page = Page::NewFormula {
+            name: next,
+            default,
+        };
+    }
+
+    /// The name field losing focus, which is what commits it. Observed
+    /// (`s11-formula-cases`, "name only, leave by ..."): a click in the
+    /// editor, Escape, the back button, the close button and a click away
+    /// from the panel all wrote the name typed. Every way out of the field
+    /// calls this first; it does nothing while another field is open.
+    pub(super) fn settle_formula_name(&mut self, cx: &mut Context<Self>) {
+        if self.toolbar.editing != Some(Field::FormulaName) {
+            return;
+        }
+        let text = self.field_text(cx);
+        self.commit_formula_name(&text, cx);
     }
 
     /// The formula editor: written whenever it parses, kept in the field
@@ -603,8 +689,9 @@ impl BasesView {
             self.commit_summary_formula(text, cx);
             return;
         }
-        let Page::Formula(name) = self.toolbar.page.clone() else {
-            return;
+        let name = match self.toolbar.page.clone() {
+            Page::Formula(name) | Page::NewFormula { name, .. } => name,
+            _ => return,
         };
         let now = self.base().and_then(|b| b.formulas.get(&name).cloned());
         if now.as_deref() == Some(text) {

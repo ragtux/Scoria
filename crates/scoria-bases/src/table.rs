@@ -93,7 +93,57 @@ pub struct Group {
     /// The grouped property's rendered value; `None` is Obsidian's "no value
     /// for this property" group, which `groupOrder` may name as a null.
     pub key: Option<String>,
+    /// The grouped property's value itself, which is what the heading draws
+    /// (a checkbox for a boolean, the items of a list) and what tells an
+    /// empty list's group from an empty string's. `Value::Null` for the
+    /// no-value group and for the one group of a view with no `groupBy`.
+    pub value: Value,
     pub rows: Vec<Row>,
+}
+
+/// What the heading of the no-value group reads where a value would be.
+/// **Observed** on 1.15.1 (`tools/obsidian-probe/results/2026-12-10-gate-day6.json`,
+/// `s30` every case, `.bases-group-value`): `None`.
+pub const NO_VALUE_GROUP: &str = "None";
+
+/// [`Group::heading_text`] for a value on its own.
+pub fn heading_text_of(value: &Value) -> String {
+    match value {
+        Value::Null => NO_VALUE_GROUP.to_string(),
+        other => crate::cell::text_of(other),
+    }
+}
+
+impl Group {
+    /// The text the heading shows for the group's value: `None` for the
+    /// no-value group, else what a cell shows for the same value — a number
+    /// plain and without separators (`1234567.891`, `0.5`), a list's items
+    /// joined. A boolean has no text: the heading draws a disabled checkbox
+    /// (`s30` `done ASC`), as a cell does.
+    ///
+    /// Obsidian writes a date here in the system's short form (`12/11/2026`)
+    /// where this answers the ISO text Scoria's date cells show; that
+    /// difference is the cells' own and is accepted, the two kept alike.
+    pub fn heading_text(&self) -> String {
+        heading_text_of(&self.value)
+    }
+
+    /// A name for the group that outlives a rebuild, which is what a fold is
+    /// remembered by. Obsidian keys its folds the same way, by type and
+    /// text: `s31` `folds` read `{"Table":["String:blocked","Null:null"]}`.
+    /// Only those two forms were observed; the other type names are this
+    /// build's own and never leave memory.
+    pub fn fold_key(&self) -> String {
+        let kind = match &self.value {
+            Value::Null => return "Null:null".to_string(),
+            Value::Bool(_) => "Boolean",
+            Value::Number(_) => "Number",
+            Value::Date(_) => "Date",
+            Value::List(_) | Value::Tags(_) => "List",
+            _ => "String",
+        };
+        format!("{kind}:{}", self.key.as_deref().unwrap_or_default())
+    }
 }
 
 /// A view, resolved against the vault.
@@ -230,9 +280,10 @@ pub fn qualified_id(id: &str) -> String {
 /// exceptions, and `file.name`'s header is "file name" rather than the id's
 /// last segment.
 ///
-/// **Unprobed:** `file.ext`, whose own label the fixture's `displayName:
-/// Extension` covered up, and `file.properties` and `file.file`, which the
-/// panel does not offer. All three fall through to the `"file " + name` rule.
+/// `file.ext` is `file extension`, read off a group heading on 1.15.1.
+///
+/// **Unprobed:** `file.properties` and `file.file`, which the panel does not
+/// offer. Both fall through to the `"file " + name` rule.
 fn file_display(name: &str) -> String {
     match name.to_ascii_lowercase().as_str() {
         "basename" => "file base name".to_string(),
@@ -240,6 +291,10 @@ fn file_display(name: &str) -> String {
         "ctime" => "created time".to_string(),
         "mtime" => "modified time".to_string(),
         "folder" => "folder".to_string(),
+        // Observed on 1.15.1 (`2026-12-10-gate-day6.json`, `s30`
+        // `file.ext ASC`): a table grouped by `file.ext` heads its groups
+        // `file extension`.
+        "ext" => "file extension".to_string(),
         other => format!("file {other}"),
     }
 }
@@ -348,11 +403,10 @@ fn descending(direction: Option<&str>) -> bool {
 /// `<`/`>` — strings lexicographically, dates by instant, everything else
 /// numerically with a coercion. Two things it leaves open are decided here:
 ///
-/// - **A null sorts first**, and a `DESC` sort therefore puts it last. The
-///   one observation is a grouped view: `groupBy: {property: status,
-///   direction: ASC}` put the two rows with no `status` above the two `todo`
-///   rows in the copied TSV. **Unprobed** for a `sort` rather than a group,
-///   and unprobed for `DESC`.
+/// - **A null sorts first**, and a `DESC` sort therefore puts it last.
+///   **Unprobed** for a `sort`. The groups of a `groupBy` do *not* order
+///   this way — their no-value group is last in both directions, see
+///   [`grouped`] — although 1.14.5's copied TSV once read the other way.
 /// - **Two values that do not order are equal**, so a stable sort leaves them
 ///   in the order the vault handed them over. `"abc" > 1` is false and
 ///   `1 > "abc"` is false too, so there is no ordering to recover.
@@ -437,13 +491,66 @@ fn group_order_keys(view: &View) -> Option<Vec<Option<String>>> {
     Some(keys)
 }
 
+/// The key a group is listed and named by: what a cell shows for the value,
+/// except that a boolean — whose cell is a checkbox with no text — is
+/// `true` or `false`, so the two do not fall into one group and a
+/// `groupOrder` entry can name either.
+fn group_key(value: &Value) -> String {
+    match value {
+        Value::Bool(flag) => flag.to_string(),
+        other => crate::cell::text_of(other),
+    }
+}
+
+fn is_list(value: &Value) -> bool {
+    matches!(value, Value::List(_) | Value::Tags(_))
+}
+
+/// How two groups' values order under `ASC`. A list orders by its text
+/// (observed, `s30` `tags ASC`: the empty list, `blue`, `blue, red`, `red`,
+/// `red, blue`), everything else as [`order_values`] has it: numbers
+/// numerically, dates by date, strings by text, `false` before `true`.
+fn order_group_values(a: &Value, b: &Value) -> Ordering {
+    if is_list(a) || is_list(b) {
+        return crate::cell::text_of(a).cmp(&crate::cell::text_of(b));
+    }
+    order_values(a, b)
+}
+
 /// Splits the rows into groups and puts the groups in the view's order.
 ///
 /// A group's identity is its key's **rendered string**, which is how Obsidian
 /// counts distinctness elsewhere: "`[3,1,2].unique()` answers `1,2,3` while
 /// `listish.unique()` answers `alpha,beta`, so distinctness is by rendered
-/// string". A null key is its own group — Obsidian's "no value" one — and is
-/// the group a `groupOrder` null names.
+/// string" — and one list per distinct list **in its written order**
+/// (`[red, blue]` and `[blue, red]` are two groups). A null key is its own
+/// group — Obsidian's "no value" one — and is the group a `groupOrder` null
+/// names.
+///
+/// **Observed** on 1.15.1 (`tools/obsidian-probe/results/2026-12-10-gate-day6.json`,
+/// `s30`):
+///
+/// - *Which notes are the no-value group* (`kinds of no value`): a missing
+///   key, an empty `state:`, no front matter, `state: null` and `state: ~`
+///   are all null here and fall in the one group headed `None`.
+///   `state: ""` is a group of its own with an empty heading, `state: " "`
+///   one whose value is a space, and `state: []` a third with an empty list
+///   — which is why a list's group is told from a string's of the same
+///   text. `file.tags` is never null, so a table grouped by it has no
+///   `None`: the notes without tags are the empty list's group, first under
+///   `ASC` and last under `DESC` like any other value.
+/// - *Order*: the no-value group is **last under both** `ASC` and `DESC`,
+///   for every property type probed (text, number, checkbox, date, list,
+///   formulas of each). The direction only reverses the groups that have a
+///   value — `state ASC`: blocked, done, open, None; `DESC`: open, done,
+///   blocked, None — and values that tie keep the order their first rows
+///   came in under both (`""` before `[]`).
+///
+/// This replaces the reading 1.14.5's copied TSV gave, of a no-value group
+/// first under `ASC`.
+///
+/// **Not reproduced**: the same case put `state: 0` in the group of
+/// `state: ""`. Here a zero is the number's own group, headed `0`.
 ///
 /// A `groupOrder` is a **whitelist**: with the key present, only the groups
 /// it names show, in its order, and a group it does not name is hidden.
@@ -455,22 +562,21 @@ fn group_order_keys(view: &View) -> Option<Vec<Option<String>>> {
 ///
 /// The second list answered is every group, hidden or not, in the
 /// direction's order — [`Table::all_groups`], which is what the panel lists.
-///
-/// **Unprobed:** the text a group header draws, for a null key or any other
-/// (no group header was ever rendered in the run).
 fn grouped(
     keyed: Vec<Keyed>,
     group_by: &GroupBy,
     named: Option<&[Option<String>]>,
 ) -> (Vec<Group>, Vec<Option<String>>) {
     let mut keys: Vec<Option<String>> = Vec::new();
-    let mut values: Vec<Option<Value>> = Vec::new();
+    let mut values: Vec<Value> = Vec::new();
     let mut buckets: Vec<Vec<Row>> = Vec::new();
 
     for item in keyed {
-        let value = item.group_key.filter(|v| !v.is_null());
-        let key = value.as_ref().map(crate::cell::text_of);
-        match keys.iter().position(|k| *k == key) {
+        let value = item.group_key.unwrap_or(Value::Null);
+        let key = (!value.is_null()).then(|| group_key(&value));
+        let found =
+            (0..keys.len()).find(|&ix| keys[ix] == key && is_list(&values[ix]) == is_list(&value));
+        match found {
             Some(ix) => buckets[ix].push(item.row),
             None => {
                 keys.push(key);
@@ -480,18 +586,20 @@ fn grouped(
         }
     }
 
-    let mut order: Vec<usize> = (0..keys.len()).collect();
+    // The groups with a value, in the direction's order (stable, so ties
+    // stay as they came), and then the no-value group whichever way it runs.
+    let (mut order, none): (Vec<usize>, Vec<usize>) =
+        (0..keys.len()).partition(|&ix| keys[ix].is_some());
     let desc = descending(group_by.direction.as_deref());
     order.sort_by(|&l, &r| {
-        let a = values[l].clone().unwrap_or(Value::Null);
-        let b = values[r].clone().unwrap_or(Value::Null);
-        let ord = order_values(&a, &b);
+        let ord = order_group_values(&values[l], &values[r]);
         if desc {
             ord.reverse()
         } else {
             ord
         }
     });
+    order.extend(none);
     let all: Vec<Option<String>> = order.iter().map(|&ix| keys[ix].clone()).collect();
 
     let shown: Vec<usize> = match named {
@@ -514,10 +622,24 @@ fn grouped(
         .into_iter()
         .map(|ix| Group {
             key: keys[ix].clone(),
+            value: std::mem::replace(&mut values[ix], Value::Null),
             rows: std::mem::take(&mut buckets[ix]),
         })
         .collect();
     (groups, all)
+}
+
+/// The label a grouped view's headings carry before the value: the grouped
+/// property's column header — its `displayName` when the base gives one, the
+/// bare name of a formula, Obsidian's own label for a `file.*` property.
+///
+/// **Observed** on 1.15.1 (`2026-12-10-gate-day6.json`, `s30`,
+/// `.bases-group-property`): `state`, `Status` under a `displayName`,
+/// `double` for `formula.double`, `folder`, `file tags`, `file extension`.
+/// `None` for a view that does not group.
+pub fn group_label(base: &Base, view: &View) -> Option<String> {
+    let group_by = view.group_by.as_ref()?;
+    Some(column(base, &group_by.property).display)
 }
 
 // ---------------------------------------------------------------------------
@@ -583,11 +705,11 @@ fn image_property(view: &View) -> Option<String> {
 ///    the files over in. The nine rows of `Cells.base` came out in the vault's
 ///    own name order with no `sort` at all, so this engine never reorders on
 ///    its own; whoever fills [`Env::files`] decides.
-/// 4. **Limit**, applied to the sorted rows **before** grouping. *Unprobed*:
-///    the one limited view in the run had `limit: 10` over four results, so
-///    nothing cut. The results panel calls the control "Limit number of
-///    results" and offers "Show all (4)" beside it, counting rows rather than
-///    groups, which is why the cut lands here.
+/// 4. **Limit**, applied to the sorted rows **before** grouping. Observed on
+///    1.15.1 (`2026-12-10-gate-day6.json`, `s40` `the foot under a limit`):
+///    `limit: 3` over a view grouped by `state` kept the first three notes
+///    and drew one in each of three groups, where a cut after grouping
+///    would have kept the first group whole.
 /// 5. **Group**, by `groupBy`. A `groupOrder` names the groups that show
 ///    and their order; without one every group shows in the `groupBy`
 ///    direction's order. [`Table::all_groups`] lists every group either way.
@@ -701,6 +823,7 @@ pub fn build(base: &Base, view_ix: usize, env: &Env) -> Table {
         None => (
             vec![Group {
                 key: None,
+                value: Value::Null,
                 rows: keyed.into_iter().map(|k| k.row).collect(),
             }],
             Vec::new(),

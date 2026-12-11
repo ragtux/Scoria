@@ -8,9 +8,8 @@
 //! - a view with any `summaries` draws a **footer** row
 //!   (`.bases-tr.bases-table-footer`, 30 px) under its rows, and a grouped
 //!   view draws a `.bases-table-group-summary-row` right **under each group
-//!   heading**, before the group's rows, and no footer. A view with no
-//!   summaries draws neither (the `Minimal.base` embed had no footer class
-//!   at all);
+//!   heading**, before the group's rows. A view with no summaries draws
+//!   neither (the `Minimal.base` embed had no footer class at all);
 //! - a summary cell with nothing set shows the placeholder *Summary* in
 //!   `#666`, with a `chevrons-up-down` expand button 30 px in (14 px wide)
 //!   and the text at 44; one with a summary set shows its name and the
@@ -34,6 +33,28 @@
 //! writes when the formula parses, which is the one point the run's bytes
 //! were read after; whether Obsidian writes a half-typed formula is unseen.
 //!
+//! **Observed** on 1.15.1 (`tools/obsidian-probe/results/2026-12-10-gate-day6.json`,
+//! `s31` `style`, `s40`, `s41`), which is where the rows are drawn from:
+//!
+//! - *Where.* A grouped view draws the row under each heading **and** the
+//!   foot row after the whole table (the 1.14.5 run read no footer while
+//!   grouped); an ungrouped one only the foot. The foot follows the last row
+//!   and stays at the bottom of the pane when the table scrolls. A folded
+//!   group keeps its summary row.
+//! - *The cell.* `.bases-table-summary-content` is a flex row pushed to the
+//!   cell's right (`justify-content: flex-end`, 6 px gap, the cell padded
+//!   `0 8px 0 2px`): the function's name as the view writes it
+//!   (`.summary-function-name`, 11.375 px, 4 px of left padding) and then
+//!   its value (13 px), both muted.
+//! - *No value.* A summary with nothing to work on reads `Empty` where its
+//!   value would be (`Sum Empty`), as does a name that is no summary
+//!   ([`scoria_bases::summary::NO_VALUE`]).
+//! - *What the foot counts.* Every row of the view after its filters and
+//!   its `limit` (`Sum 24` under `limit: 3`), the rows of folded groups
+//!   among them (`Sum 53` with `blocked` folded). With a query in the
+//!   toolbar's search row it counts what the search leaves (`Sum 25`) and
+//!   the **per-group rows are not drawn at all**.
+//!
 //! **Unprobed**: whether the page's search field takes focus on open; it does
 //! here, like the properties panel's.
 
@@ -46,7 +67,7 @@ use crate::bases::writes::same_property;
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER, ICON_SIZE};
 use gpui::{div, prelude::*, px, AnyElement, Context, Pixels, Point, SharedString, Window};
 use scoria_bases::summary::{class_of, compute, icon_of, options, SummaryOption, ValueClass};
-use scoria_bases::Value;
+use scoria_bases::{Table, Value};
 use scoria_formats::base::{Base, View};
 use serde_json::json;
 
@@ -56,6 +77,9 @@ pub const NEW_SUMMARY_NAME: &str = "new summary";
 
 /// The Add summary page's formula placeholder, as observed.
 const FORMULA_PLACEHOLDER: &str = "values.reduce( ... )";
+
+/// `.summary-function-name`'s font size, as computed: 11.375 px.
+const SUMMARY_NAME_SIZE: f32 = 11.375;
 
 /// The height of a summary row: the footer measured 30 px, as did the row
 /// under a group heading.
@@ -87,21 +111,78 @@ pub fn summary_of<'a>(view: &'a View, id: &str) -> Option<&'a str> {
         .map(|(_, v)| v.as_str())
 }
 
+/// The values of column `column` a summary row works on: a group's rows, or
+/// for the foot every row of the resolved table -- which is the view after
+/// its filters, its `limit` and the toolbar's search, and is not narrowed by
+/// a fold.
+pub fn summary_values_of(table: &Table, column: usize, group: Option<usize>) -> Vec<Value> {
+    let rows = match group {
+        Some(g) => table.groups.get(g).map(|g| &g.rows[..]).unwrap_or(&[]),
+        None => &table.rows[..],
+    };
+    rows.iter()
+        .filter_map(|r| r.cells.get(column).map(|c| c.value.clone()))
+        .collect()
+}
+
 impl BasesView {
     // ----- the values ---------------------------------------------------------
 
     /// The values of column `column` over the footer's rows or a group's.
     fn summary_values(&self, column: usize, group: Option<usize>) -> Vec<Value> {
-        let Some(table) = self.table() else {
-            return Vec::new();
+        self.table()
+            .map(|table| summary_values_of(table, column, group))
+            .unwrap_or_default()
+    }
+
+    /// Whether the table draws a summary row under each group heading: the
+    /// view has `summaries`, and no query is in the toolbar's search row
+    /// (observed, `s40` `the foot under a search`: the one group left had a
+    /// heading and its rows, and only the foot summed).
+    pub(super) fn group_summaries_drawn(&self) -> bool {
+        self.view().is_some_and(has_summaries) && !self.search_active()
+    }
+
+    /// What the control socket reports under `bases.summaries`: the summary
+    /// cells as drawn -- the foot row's, and each group's row's -- or null
+    /// when the view draws no summary row at all. A cell is its column's id,
+    /// the function's name and the value's text; a column with no summary
+    /// set (the *Summary* placeholder) has none.
+    pub(super) fn summaries_json(&self) -> serde_json::Value {
+        use scoria_bases::Layout;
+        let (Some(view), Some(table)) = (self.view(), self.table()) else {
+            return serde_json::Value::Null;
         };
-        let rows = match group {
-            Some(g) => table.groups.get(g).map(|g| &g.rows[..]).unwrap_or(&[]),
-            None => &table.rows[..],
+        if !matches!(self.layout(), Layout::Table(_) | Layout::Unknown(_))
+            || !has_summaries(view)
+            || table.rows.is_empty()
+        {
+            return serde_json::Value::Null;
+        }
+        let cells = |group: Option<usize>| -> Vec<serde_json::Value> {
+            table
+                .columns
+                .iter()
+                .enumerate()
+                .filter_map(|(c, column)| {
+                    let name = summary_of(view, &column.id)?;
+                    let value = self.summary_text(name, &summary_values_of(table, c, group));
+                    Some(json!({ "column": column.id, "name": name, "value": value }))
+                })
+                .collect()
         };
-        rows.iter()
-            .filter_map(|r| r.cells.get(column).map(|c| c.value.clone()))
-            .collect()
+        let grouped = view.group_by.is_some();
+        let groups: Vec<serde_json::Value> = if grouped && self.group_summaries_drawn() {
+            table
+                .groups
+                .iter()
+                .enumerate()
+                .map(|(g, group)| json!({ "key": group.key, "cells": cells(Some(g)) }))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        json!({ "foot": cells(None), "groups": groups })
     }
 
     /// The text a summary cell draws for `name` over `values`.
@@ -652,7 +733,11 @@ impl BasesView {
                     .as_deref()
                     .map(|name| self.summary_text(name, &self.summary_values(c, group)));
                 // Observed: the expand button sits 30 px in (14 wide) and
-                // shows on hover; the content starts at 44 either way.
+                // shows on hover. A cell with nothing set starts its
+                // placeholder at 44; one with a summary pushes its content
+                // to the right edge (`justify-content: flex-end`, the cell
+                // padded `0 8px 0 2px`, a 6 px gap between name and value).
+                let is_set = set.is_some();
                 let mut cell = div()
                     .id(("bases-summary-cell", group.map_or(0, |g| g + 1) * 4096 + c))
                     .group("bases-summary-cell")
@@ -661,9 +746,10 @@ impl BasesView {
                     .flex_row()
                     .items_center()
                     .h_full()
-                    .pl(px(44.))
+                    .pl(px(if is_set { 2. } else { 44. }))
                     .pr(px(CELL_PAD))
-                    .gap(px(4.))
+                    .gap(px(if is_set { 6. } else { 4. }))
+                    .when(is_set, |d| d.justify_end())
                     .overflow_hidden()
                     .text_size(px(FONT_UI_SMALL))
                     .cursor_pointer()
@@ -697,15 +783,21 @@ impl BasesView {
                         .child(icon("chevrons-up-down", 14., theme.tokens.text_faint)),
                 );
                 match (set, text) {
-                    // `.summary-function-name` and `.summary-content` are
-                    // both muted; the `.placeholder` is hidden until the
+                    // `.summary-function-name` (11.375 px, 4 px of left
+                    // padding) and `.summary-content` (13 px) are both
+                    // muted; the `.placeholder` is hidden until the
                     // pointer is over the cell, then faint.
                     (Some(name), Some(value)) => cell
                         .child(
+                            // In a column too narrow for both, the name
+                            // gives way and the value stays whole.
                             div()
-                                .flex_shrink_0()
+                                .min_w_0()
                                 .whitespace_nowrap()
-                                .text_size(px(FONT_UI_SMALLER))
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .pl(px(4.))
+                                .text_size(px(SUMMARY_NAME_SIZE))
                                 .text_color(theme.tokens.text_muted)
                                 .child(SharedString::from(name)),
                         )
@@ -726,5 +818,134 @@ impl BasesView {
                 }
             }))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scoria_bases::table::{build, Env};
+    use scoria_bases::FileData;
+    use std::sync::Arc;
+
+    /// The gate's notes as far as `state` and `score` go, in the vault's
+    /// order (`2026-12-10-gate-day6.json`, `s40`).
+    fn env() -> Env {
+        let note = |name: &str, state: Option<&str>, score: Option<f64>| {
+            let mut properties = indexmap::IndexMap::new();
+            if let Some(state) = state {
+                properties.insert("state".to_string(), Value::Str(state.into()));
+            }
+            if let Some(score) = score {
+                properties.insert("score".to_string(), Value::Number(score));
+            }
+            Arc::new(FileData {
+                name: name.into(),
+                basename: name.into(),
+                path: format!("{name}.md"),
+                ext: "md".into(),
+                properties,
+                ..FileData::default()
+            })
+        };
+        Env {
+            files: vec![
+                note("Item 1", Some("open"), Some(11.)),
+                note("Item 2", Some("done"), Some(8.)),
+                note("Item 3", Some("blocked"), Some(5.)),
+                note("Item 4", Some("open"), Some(14.)),
+                note("Item 5", Some("done"), Some(8.)),
+                note("Item 6", Some("blocked"), Some(5.)),
+                note("Item 7", None, Some(2.)),
+                note("Item 8", None, None),
+                note("Loose A", None, None),
+                note("Loose B", None, None),
+                note("Loose C", None, None),
+            ],
+            base_file: None,
+            now: chrono::NaiveDate::from_ymd_opt(2026, 12, 10)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap(),
+        }
+    }
+
+    fn table(extra: &str) -> Table {
+        let yaml = format!(
+            "views:\n  - type: table\n    name: Table\n    groupBy:\n      property: state\n      direction: ASC\n    summaries:\n      score: Sum\n    order:\n      - file.name\n      - state\n      - score\n{extra}"
+        );
+        let base = Base::from_yaml(&yaml).expect("the fixture parses");
+        build(&base, 0, &env())
+    }
+
+    fn sums(table: &Table, name: &str) -> (String, Vec<String>) {
+        let foot = compute(name, None, &summary_values_of(table, 2, None));
+        let groups = (0..table.groups.len())
+            .map(|g| compute(name, None, &summary_values_of(table, 2, Some(g))))
+            .collect();
+        (foot, groups)
+    }
+
+    #[test]
+    fn the_foot_sums_every_row_and_each_group_its_own() {
+        // `s40` `Sum, grouped`: Sum 10, 16, 25, 2 and the foot's Sum 53.
+        let table = table("");
+        assert_eq!(
+            sums(&table, "Sum"),
+            (
+                "53".to_string(),
+                vec!["10".into(), "16".into(), "25".into(), "2".into()]
+            )
+        );
+        assert_eq!(
+            sums(&table, "Average"),
+            (
+                "4.82".to_string(),
+                vec!["5".into(), "8".into(), "12.5".into(), "0.4".into()]
+            )
+        );
+        assert_eq!(
+            sums(&table, "Unique"),
+            (
+                "6".to_string(),
+                vec!["1".into(), "1".into(), "2".into(), "2".into()]
+            )
+        );
+    }
+
+    #[test]
+    fn the_foot_counts_what_a_limit_leaves() {
+        // `s40` `the foot under a limit`: three results, one in each of
+        // three groups, Sum 5, 8, 11 and the foot's Sum 24.
+        let table = table("    limit: 3\n");
+        assert_eq!(table.rows.len(), 3);
+        assert_eq!(
+            sums(&table, "Sum"),
+            ("24".to_string(), vec!["5".into(), "8".into(), "11".into()])
+        );
+    }
+
+    #[test]
+    fn a_group_with_no_numbers_reads_empty() {
+        // `s40`, Item 7 left out: the None group's `Sum Empty`, foot 51.
+        let mut env = env();
+        env.files.remove(6);
+        let base = Base::from_yaml(
+            "views:\n  - type: table\n    name: Table\n    groupBy:\n      property: state\n    summaries:\n      score: Sum\n    order:\n      - file.name\n      - state\n      - score\n",
+        )
+        .unwrap();
+        let table = build(&base, 0, &env);
+        assert_eq!(
+            sums(&table, "Sum"),
+            (
+                "51".to_string(),
+                vec!["10".into(), "16".into(), "25".into(), "Empty".into()]
+            )
+        );
+        // The `state` column has no numbers anywhere.
+        assert_eq!(
+            compute("Sum", None, &summary_values_of(&table, 1, None)),
+            "Empty"
+        );
     }
 }

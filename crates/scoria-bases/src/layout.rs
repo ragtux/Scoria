@@ -655,23 +655,26 @@ pub fn add_column(view: &mut View, shown: &[String], id: &str) {
     }
 }
 
-/// The name *Add formula* gives a new formula: `Untitled`, then `Untitled 1`,
-/// `Untitled 2`, … while the name is taken. Only `Untitled` itself is
-/// observed (s16 `fileAfterAddFormula`); the numbering is **unprobed**.
+/// The name *Add formula* gives a new formula: the first free of `Untitled`,
+/// `Untitled 2`, `Untitled 3`, … — there is no `Untitled 1`. Observed on
+/// 1.15.1 (`2026-12-10-gate-day6.json`, `s11-formula-cases`, "name
+/// untouched, three in a row"). **Unprobed**: whether a name differing only
+/// in case counts as taken; here it does, as everywhere else names compare.
 pub fn next_formula_name(base: &Base) -> String {
     let taken = |name: &str| base.formulas.keys().any(|k| k.eq_ignore_ascii_case(name));
     if !taken("Untitled") {
         return "Untitled".to_string();
     }
-    (1..)
+    (2..)
         .map(|n| format!("Untitled {n}"))
         .find(|name| !taken(name))
         .expect("the integers do not run out")
 }
 
-/// *Add formula*, observed on s16: writes `formulas: { Untitled: "" }` and
-/// appends `formula.Untitled` to the view's `order`. `shown` is what
-/// [`add_column`] needs for a view with no `order`. Answers the name.
+/// *Add formula*, observed on s16 and again on 1.15.1 (`s10-formula-page`):
+/// the click at once writes `formulas: { Untitled: "" }` and appends
+/// `formula.Untitled` to the view's `order`. `shown` is what [`add_column`]
+/// needs for a view with no `order`. Answers the name.
 pub fn add_formula(base: &mut Base, view_ix: usize, shown: &[String]) -> String {
     let name = next_formula_name(base);
     base.formulas.insert(name.clone(), String::new());
@@ -679,6 +682,53 @@ pub fn add_formula(base: &mut Base, view_ix: usize, shown: &[String]) -> String 
         add_column(view, shown, &format!("formula.{name}"));
     }
     name
+}
+
+/// The *Add formula* page's name field, committed: the formula `old` becomes
+/// `new`, its key renamed where it stands in `formulas`, and the `ix`th
+/// view's `order` entry `formula.<old>` renamed with it. Observed on 1.15.1
+/// (`2026-12-10-gate-day6.json`, `s11-formula-cases`):
+///
+/// - the name is trimmed (`" pad "` wrote `pad`), and nothing else is done
+///   to it: an emptied one is the empty key (`"": score`, order `formula.`);
+/// - a name another formula already has replaces that formula — one key is
+///   left, holding the new formula's statement — and nothing is taken out of
+///   `order`, which then names `formula.<new>` twice;
+/// - no `properties` entry is written or moved: a formula just added has
+///   none, and an existing formula's page never renames its key (`s12`).
+///
+/// Not reproduced, on purpose: in `s11` "named, saved, then named again"
+/// only the first rename of a visit to the page reached `order`; the second
+/// renamed the key and left `formula.first` in `order`, so the column
+/// vanished. Here the entry follows the key every time.
+///
+/// Answers the name written, which is `old` when the base has no such
+/// formula. **Unprobed**: where the surviving key stands when the replaced
+/// formula came later in `formulas` (the probe had it first); it stays where
+/// the renamed one stood.
+pub fn rename_formula(base: &mut Base, view_ix: usize, old: &str, new: &str) -> String {
+    let new = new.trim();
+    if new == old || !base.formulas.contains_key(old) {
+        return old.to_string();
+    }
+    base.formulas = std::mem::take(&mut base.formulas)
+        .into_iter()
+        .filter(|(key, _)| key != new)
+        .map(|(key, statement)| {
+            if key == old {
+                (new.to_string(), statement)
+            } else {
+                (key, statement)
+            }
+        })
+        .collect();
+    let (from, to) = (format!("formula.{old}"), format!("formula.{new}"));
+    if let Some(order) = base.views.get_mut(view_ix).and_then(|v| v.order.as_mut()) {
+        for entry in order.iter_mut().filter(|entry| **entry == from) {
+            *entry = to.clone();
+        }
+    }
+    new.to_string()
 }
 
 /// The formula editor's write: `formulas.<name>`, the statement verbatim. A
@@ -1179,16 +1229,147 @@ mod tests {
             base.to_yaml(),
             "formulas:\n  score: rating * 2\n  Untitled: \"\"\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - status\n      - formula.Untitled\n"
         );
-        assert_eq!(add_formula(&mut base, 0, &[]), "Untitled 1");
+        // `s11-formula-cases`, "name untouched, three in a row": `Untitled`,
+        // `Untitled 2`, `Untitled 3` -- there is no `Untitled 1`.
         assert_eq!(add_formula(&mut base, 0, &[]), "Untitled 2");
+        assert_eq!(add_formula(&mut base, 0, &[]), "Untitled 3");
         assert_eq!(
             base.formulas.keys().collect::<Vec<_>>(),
-            ["score", "Untitled", "Untitled 1", "Untitled 2"]
+            ["score", "Untitled", "Untitled 2", "Untitled 3"]
         );
         assert_eq!(
             base.views[0].order.as_deref().unwrap().last().unwrap(),
-            "formula.Untitled 2"
+            "formula.Untitled 3"
         );
+        // The first free one, not one past the highest.
+        base.formulas.shift_remove("Untitled 2");
+        assert_eq!(next_formula_name(&base), "Untitled 2");
+        base.formulas.shift_remove("Untitled");
+        assert_eq!(next_formula_name(&base), "Untitled");
+    }
+
+    /// The base every case of `s11-formula-cases` starts from, and the bytes
+    /// *Add formula* then a name and the statement `statement` leave.
+    const D51_BASE: &str = "filters:\n  and:\n    - file.ext == \"md\"\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - score\n";
+
+    fn named_formula(name: &str, statement: &str) -> String {
+        let mut base = Base::from_yaml(D51_BASE).unwrap();
+        let key = add_formula(&mut base, 0, &[]);
+        let key = rename_formula(&mut base, 0, &key, name);
+        set_formula(&mut base, &key, statement);
+        base.to_yaml()
+    }
+
+    fn d51_bytes(key: &str, statement: &str, entry: &str) -> String {
+        format!(
+            "filters:\n  and:\n    - file.ext == \"md\"\nformulas:\n  {key}: {statement}\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - score\n      - {entry}\n"
+        )
+    }
+
+    #[test]
+    fn naming_a_new_formula_renames_its_key_and_its_order_entry() {
+        // `s11-formula-cases`, "named double": `formulas` between `filters`
+        // and `views`, no `properties` block.
+        assert_eq!(
+            named_formula("double", "score * 2"),
+            "filters:\n  and:\n    - file.ext == \"md\"\nformulas:\n  double: score * 2\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - score\n      - formula.double\n"
+        );
+        // "name only": the rename alone, the statement still empty.
+        let mut base = Base::from_yaml(D51_BASE).unwrap();
+        add_formula(&mut base, 0, &[]);
+        assert_eq!(rename_formula(&mut base, 0, "Untitled", "lonely"), "lonely");
+        assert_eq!(
+            base.to_yaml(),
+            d51_bytes("lonely", "\"\"", "formula.lonely")
+        );
+        assert!(base.properties.is_empty());
+        // The name it has, and a formula the base does not have: no change.
+        let before = base.to_yaml();
+        assert_eq!(rename_formula(&mut base, 0, "lonely", " lonely "), "lonely");
+        assert_eq!(rename_formula(&mut base, 0, "nothing", "other"), "nothing");
+        assert_eq!(base.to_yaml(), before);
+    }
+
+    #[test]
+    fn a_formula_is_renamed_where_it_stands_and_only_in_the_showing_view() {
+        let mut base = Base::from_yaml(
+            "formulas:\n  a: x\n  Untitled: y\n  b: z\nviews:\n  - type: table\n    name: One\n    order:\n      - formula.a\n      - formula.Untitled\n      - formula.b\n  - type: table\n    name: Two\n    order:\n      - formula.Untitled\n",
+        )
+        .unwrap();
+        rename_formula(&mut base, 0, "Untitled", "mid");
+        assert_eq!(
+            base.to_yaml(),
+            "formulas:\n  a: x\n  mid: y\n  b: z\nviews:\n  - type: table\n    name: One\n    order:\n      - formula.a\n      - formula.mid\n      - formula.b\n  - type: table\n    name: Two\n    order:\n      - formula.Untitled\n"
+        );
+    }
+
+    #[test]
+    fn every_rename_of_a_new_formula_reaches_order() {
+        // `s11-formula-cases`, "named, saved, then named again": Obsidian's
+        // second rename left `formula.first` in `order`. Not reproduced.
+        let mut base = Base::from_yaml(D51_BASE).unwrap();
+        let key = add_formula(&mut base, 0, &[]);
+        let key = rename_formula(&mut base, 0, &key, "first");
+        set_formula(&mut base, &key, "score * 2");
+        rename_formula(&mut base, 0, &key, "second");
+        assert_eq!(
+            base.to_yaml(),
+            d51_bytes("second", "score * 2", "formula.second")
+        );
+    }
+
+    #[test]
+    fn a_name_another_formula_has_replaces_that_formula() {
+        // `s11-formula-cases`, "a name another formula has": one key, the
+        // new formula's statement, and `formula.double` twice in `order`.
+        let mut base = Base::from_yaml(
+            "filters:\n  and:\n    - file.ext == \"md\"\nformulas:\n  double: score * 2\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - score\n      - formula.double\n",
+        )
+        .unwrap();
+        let key = add_formula(&mut base, 0, &[]);
+        let key = rename_formula(&mut base, 0, &key, "double");
+        assert_eq!(
+            base.to_yaml(),
+            "filters:\n  and:\n    - file.ext == \"md\"\nformulas:\n  double: \"\"\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - score\n      - formula.double\n      - formula.double\n"
+        );
+        set_formula(&mut base, &key, "score * 3");
+        assert_eq!(
+            base.to_yaml(),
+            "filters:\n  and:\n    - file.ext == \"md\"\nformulas:\n  double: score * 3\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - score\n      - formula.double\n      - formula.double\n"
+        );
+    }
+
+    #[test]
+    fn a_formulas_name_is_trimmed_and_quoted_as_obsidian_quotes_it() {
+        // `s11-formula-cases`: the name, the key as written under
+        // `formulas`, and the entry as written in `order`.
+        for (name, key, entry) in [
+            ("my total", "my total", "formula.my total"),
+            ("a.b", "a.b", "formula.a.b"),
+            ("x: y", "\"x: y\"", "\"formula.x: y\""),
+            ("# h", "\"# h\"", "formula.# h"),
+            ("it's", "it's", "formula.it's"),
+            ("\"q\"", "'\"q\"'", "formula.\"q\""),
+            (" pad ", "pad", "formula.pad"),
+            ("[x]", "\"[x]\"", "formula.[x]"),
+            ("1", "\"1\"", "formula.1"),
+            ("true", "\"true\"", "formula.true"),
+            ("Ünï-code_2", "Ünï-code_2", "formula.Ünï-code_2"),
+            ("score", "score", "formula.score"),
+            ("file.name", "file.name", "formula.file.name"),
+            // "name emptied": the empty key, kept as observed.
+            ("", "\"\"", "formula."),
+        ] {
+            let bytes = named_formula(name, "score");
+            assert_eq!(bytes, d51_bytes(key, "score", entry), "{name:?}");
+            // ... and the base reads back as it was written.
+            let read = Base::from_yaml(&bytes).unwrap();
+            assert_eq!(
+                read.formulas.get(name.trim()).map(String::as_str),
+                Some("score")
+            );
+            assert_eq!(read.to_yaml(), bytes, "{name:?}");
+        }
     }
 
     #[test]

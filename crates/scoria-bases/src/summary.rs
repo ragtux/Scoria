@@ -23,9 +23,42 @@
 //! `values` bound to the column's values, the way the base's own
 //! `customMean: values.mean().round(2)` reads.
 //!
-//! **Unprobed**: whether *Stddev* is the population or the sample deviation
-//! — the list method of the same name decides here — and what *Add summary*
-//! creates.
+//! **Observed** on 1.15.1 (`tools/obsidian-probe/results/2026-12-10-gate-day6.json`,
+//! `s40`, `s41`), over eleven rows whose `score` is 11, 8, 5, 14, 8, 5, 2 and
+//! four times nothing, and whose `big` is 1234567.891, 1000, 0.5 and eight
+//! times nothing:
+//!
+//! | Name | `score` | `big` |
+//! | --- | --- | --- |
+//! | Sum | 53 | 1235568.39 |
+//! | Average | 4.82 | 112324.4 |
+//! | Min | 2 | 0.5 |
+//! | Max | 14 | 1234567.891 |
+//! | Median | 8 | 1000 |
+//! | Range | 12 | 1234567.391 |
+//! | Stddev | 3.74 | 581745.21 |
+//! | Empty | 4 | 8 |
+//! | Filled | 7 | 3 |
+//! | Unique | 6 | 4 |
+//!
+//! So: *Average* divides the sum by **every row**, the empty ones included
+//! (53 / 11, where the seven notes alone answered 7.57); *Stddev* is the
+//! **population** deviation of the numbers alone (3.74 with or without the
+//! empty rows); *Min*, *Max*, *Median* and *Range* read the numbers alone
+//! and show the full value, while *Sum*, *Average* and *Stddev* round to at
+//! most two decimals with trailing zeros dropped; nothing takes a thousands
+//! separator. *Unique* counts **empty as a value** (five scores and the
+//! empty one). An empty list is *Filled*, not *Empty*: a `tags` column with
+//! one `tags: []` and five notes without the key read `Empty 5`,
+//! `Filled 6`, `Unique 6`.
+//!
+//! A summary with nothing to work on shows [`NO_VALUE`] where its value
+//! would be — `Sum Empty` for a group with no numbers, `Range Empty` for one
+//! with no dates — and so does a name that is no summary at all, the wrong
+//! case included (`sum Empty`, `Nonsense Empty`).
+//!
+//! **Unprobed**: whether an empty *string* counts as *Empty* (it does here),
+//! and what a custom summary that answers null draws.
 
 use crate::context::SimpleContext;
 use crate::eval::eval_str;
@@ -140,28 +173,39 @@ pub fn icon_of(name: &str, class: ValueClass, custom: bool) -> &'static str {
     }
 }
 
-/// Whether a value counts as empty for *Empty* and *Filled*.
+/// What a built-in summary shows when it has nothing to work on, and what
+/// a name that is no summary shows: observed, `Sum Empty`, `sum Empty`.
+pub const NO_VALUE: &str = "Empty";
+
+/// Whether a value counts as empty for *Empty* and *Filled*. An empty list
+/// does not (observed: `tags: []` is *Filled*); an empty string does, which
+/// is unprobed.
 fn is_empty(value: &Value) -> bool {
     match value {
         Value::Null => true,
         Value::Str(s) => s.is_empty(),
-        Value::List(items) => items.is_empty(),
-        Value::Tags(tags) => tags.is_empty(),
         _ => false,
     }
 }
 
-/// A number as a summary shows it: rounded to two decimals, printed the way
-/// a cell prints one.
+/// A number as *Sum*, *Average* and *Stddev* show it: rounded to two
+/// decimals, printed the way a cell prints one, so trailing zeros drop
+/// (`112324.4`, `12.5`) and there is no separator.
 fn number_text(n: f64) -> String {
     let rounded = (n * 100.).round() / 100.;
     Value::Number(rounded).to_string()
 }
 
+/// A number as *Min*, *Max*, *Median* and *Range* show it: in full
+/// (`1234567.891`, `1234567.391`).
+fn full_text(n: f64) -> String {
+    Value::Number(n).to_string()
+}
+
 /// What `name` computes over `values` — the text the summary cell draws.
 /// `custom` is the statement of a `summaries` formula when `name` is one.
-/// An empty string is a summary with nothing to say (a *Max* over no
-/// numbers), which the cell draws as such.
+/// A built-in with nothing to work on (a *Max* over no numbers) and a name
+/// that is neither a built-in nor a custom summary answer [`NO_VALUE`].
 pub fn compute(name: &str, custom: Option<&str>, values: &[Value]) -> String {
     if let Some(statement) = custom {
         return evaluate_custom(statement, values);
@@ -184,12 +228,19 @@ pub fn compute(name: &str, custom: Option<&str>, values: &[Value]) -> String {
     match name {
         "Empty" => (values.len() - filled.len()).to_string(),
         "Filled" => filled.len().to_string(),
+        // Empty is a value like any other, and a list is told from a
+        // string of the same text: five scores and the empty one are 6.
         "Unique" => {
-            let mut seen: Vec<String> = Vec::new();
-            for v in &filled {
-                let text = v.to_string();
-                if !seen.contains(&text) {
-                    seen.push(text);
+            let mut seen: Vec<(u8, String)> = Vec::new();
+            for v in values {
+                let class = match v {
+                    Value::Null => 0,
+                    Value::List(_) | Value::Tags(_) => 1,
+                    _ => 2,
+                };
+                let entry = (class, v.to_string());
+                if !seen.contains(&entry) {
+                    seen.push(entry);
                 }
             }
             seen.len().to_string()
@@ -208,23 +259,26 @@ pub fn compute(name: &str, custom: Option<&str>, values: &[Value]) -> String {
             .iter()
             .min_by_key(|d| d.at)
             .map(|d| d.at.format("%Y-%m-%dT%H:%M:%S").to_string())
-            .unwrap_or_default(),
+            .unwrap_or_else(|| NO_VALUE.to_string()),
         "Latest" => dates
             .iter()
             .max_by_key(|d| d.at)
             .map(|d| d.at.format("%Y-%m-%dT%H:%M:%S").to_string())
-            .unwrap_or_default(),
+            .unwrap_or_else(|| NO_VALUE.to_string()),
         "Range" if !dates.is_empty() && numbers.is_empty() => {
             let earliest = dates.iter().min_by_key(|d| d.at).unwrap();
             let latest = dates.iter().max_by_key(|d| d.at).unwrap();
             humanize(&between(earliest, latest))
         }
-        _ if numbers.is_empty() => String::new(),
-        "Average" => number_text(numbers.iter().sum::<f64>() / numbers.len() as f64),
+        "Average" | "Sum" | "Max" | "Min" | "Range" | "Median" | "Stddev" if numbers.is_empty() => {
+            NO_VALUE.to_string()
+        }
+        // Over every row, the empty ones included: 53 / 11 is 4.82.
+        "Average" => number_text(numbers.iter().sum::<f64>() / values.len() as f64),
         "Sum" => number_text(numbers.iter().sum()),
-        "Max" => number_text(numbers.iter().cloned().fold(f64::MIN, f64::max)),
-        "Min" => number_text(numbers.iter().cloned().fold(f64::MAX, f64::min)),
-        "Range" => number_text(
+        "Max" => full_text(numbers.iter().cloned().fold(f64::MIN, f64::max)),
+        "Min" => full_text(numbers.iter().cloned().fold(f64::MAX, f64::min)),
+        "Range" => full_text(
             numbers.iter().cloned().fold(f64::MIN, f64::max)
                 - numbers.iter().cloned().fold(f64::MAX, f64::min),
         ),
@@ -237,10 +291,17 @@ pub fn compute(name: &str, custom: Option<&str>, values: &[Value]) -> String {
             } else {
                 (sorted[n / 2 - 1] + sorted[n / 2]) / 2.
             };
-            number_text(median)
+            full_text(median)
         }
-        "Stddev" => evaluate_custom("values.stddev()", values),
-        _ => String::new(),
+        // The population deviation of the numbers alone: 3.74 over the
+        // seven scores, whether or not the four empty rows are there.
+        "Stddev" => {
+            let n = numbers.len() as f64;
+            let mean = numbers.iter().sum::<f64>() / n;
+            let variance = numbers.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n;
+            number_text(variance.sqrt())
+        }
+        _ => NO_VALUE.to_string(),
     }
 }
 
@@ -357,7 +418,7 @@ mod tests {
         assert_eq!(compute("Filled", None, &values), "7");
         assert_eq!(compute("Empty", None, &values), "0");
         assert_eq!(compute("Average", None, &[n(3.), n(4.), n(7.)]), "4.67");
-        assert_eq!(compute("Average", None, &[Value::Null]), "");
+        assert_eq!(compute("Average", None, &[Value::Null]), "Empty");
         // A custom statement runs over `values`.
         assert_eq!(
             compute("customMean", Some("values.mean().round(2)"), &values),
@@ -376,7 +437,8 @@ mod tests {
         assert_eq!(compute("Range", None, &values), "3 months");
         assert_eq!(compute("Empty", None, &values), "1");
         assert_eq!(compute("Filled", None, &values), "2");
-        assert_eq!(compute("Unique", None, &values), "2");
+        // Two dates and the empty one, which counts as a value.
+        assert_eq!(compute("Unique", None, &values), "3");
     }
 
     #[test]
@@ -397,5 +459,160 @@ mod tests {
             icon_of("customMean", ValueClass::Number, true),
             "square-function"
         );
+    }
+
+    /// The eleven rows of the gate's vault, in the view's order, and the
+    /// four groups `state` splits them into (`2026-12-10-gate-day6.json`,
+    /// `s41` `byName`).
+    fn scores() -> Vec<Value> {
+        let e = Value::Null;
+        vec![
+            n(11.),
+            n(8.),
+            n(5.),
+            n(14.),
+            n(8.),
+            n(5.),
+            n(2.),
+            e.clone(),
+            e.clone(),
+            e.clone(),
+            e,
+        ]
+    }
+
+    fn score_groups() -> [Vec<Value>; 4] {
+        let e = Value::Null;
+        [
+            vec![n(5.), n(5.)],
+            vec![n(8.), n(8.)],
+            vec![n(14.), n(11.)],
+            vec![n(2.), e.clone(), e.clone(), e.clone(), e],
+        ]
+    }
+
+    fn big() -> Vec<Value> {
+        let mut values = vec![n(1234567.891), n(1000.), n(0.5)];
+        values.extend(std::iter::repeat_n(Value::Null, 8));
+        values
+    }
+
+    #[test]
+    fn the_foot_of_the_gates_table_reads_as_obsidians_does() {
+        let foot = |name: &str| compute(name, None, &scores());
+        assert_eq!(foot("Sum"), "53");
+        // Over all eleven rows, not the seven with a score.
+        assert_eq!(foot("Average"), "4.82");
+        assert_eq!(foot("Min"), "2");
+        assert_eq!(foot("Max"), "14");
+        assert_eq!(foot("Median"), "8");
+        assert_eq!(foot("Range"), "12");
+        // The population deviation.
+        assert_eq!(foot("Stddev"), "3.74");
+        assert_eq!(foot("Empty"), "4");
+        assert_eq!(foot("Filled"), "7");
+        // Empty counts as a value.
+        assert_eq!(foot("Unique"), "6");
+        // `onlyNotesWithAScore`: the seven alone.
+        let seven = &scores()[..7];
+        assert_eq!(compute("Average", None, seven), "7.57");
+        assert_eq!(compute("Stddev", None, seven), "3.74");
+        assert_eq!(compute("Unique", None, seven), "5");
+    }
+
+    #[test]
+    fn each_group_of_the_gates_table_reads_as_obsidians_does() {
+        let per = |name: &str| -> Vec<String> {
+            score_groups()
+                .iter()
+                .map(|values| compute(name, None, values))
+                .collect()
+        };
+        assert_eq!(per("Sum"), ["10", "16", "25", "2"]);
+        assert_eq!(per("Average"), ["5", "8", "12.5", "0.4"]);
+        assert_eq!(per("Min"), ["5", "8", "11", "2"]);
+        assert_eq!(per("Max"), ["5", "8", "14", "2"]);
+        assert_eq!(per("Median"), ["5", "8", "12.5", "2"]);
+        assert_eq!(per("Range"), ["0", "0", "3", "0"]);
+        assert_eq!(per("Stddev"), ["0", "0", "1.5", "0"]);
+        assert_eq!(per("Empty"), ["0", "0", "0", "4"]);
+        assert_eq!(per("Filled"), ["2", "2", "2", "1"]);
+        assert_eq!(per("Unique"), ["1", "1", "2", "2"]);
+    }
+
+    #[test]
+    fn large_numbers_round_only_where_obsidian_rounds_them() {
+        let of = |name: &str| compute(name, None, &big());
+        assert_eq!(of("Sum"), "1235568.39");
+        assert_eq!(of("Average"), "112324.4");
+        assert_eq!(of("Min"), "0.5");
+        assert_eq!(of("Max"), "1234567.891");
+        assert_eq!(of("Median"), "1000");
+        assert_eq!(of("Range"), "1234567.391");
+        assert_eq!(of("Stddev"), "581745.21");
+        assert_eq!(of("Empty"), "8");
+        assert_eq!(of("Filled"), "3");
+        assert_eq!(of("Unique"), "4");
+    }
+
+    #[test]
+    fn a_summary_with_nothing_to_work_on_reads_empty() {
+        // `s40`: the None group once Item 7's score is gone, `Sum Empty`.
+        let none = vec![Value::Null; 4];
+        for name in [
+            "Sum", "Average", "Min", "Max", "Median", "Range", "Stddev", "Earliest", "Latest",
+        ] {
+            assert_eq!(compute(name, None, &none), "Empty", "{name}");
+        }
+        // A text column has no numbers either (`s41` `footCells`).
+        let text = vec![Value::Str("open".into()), Value::Str("done".into())];
+        assert_eq!(compute("Sum", None, &text), "Empty");
+        // A name that is no summary, the wrong case included.
+        assert_eq!(compute("sum", None, &scores()), "Empty");
+        assert_eq!(compute("Nonsense", None, &scores()), "Empty");
+        // The counts are counts, never `Empty`.
+        assert_eq!(compute("Empty", None, &none), "4");
+        assert_eq!(compute("Filled", None, &none), "0");
+        assert_eq!(compute("Unique", None, &none), "1");
+        assert_eq!(compute("Checked", None, &none), "0");
+    }
+
+    #[test]
+    fn an_empty_list_is_filled_and_its_own_value() {
+        // `s41` `summaries on other types`, the `tags` column: four distinct
+        // lists over five notes, one `tags: []`, five notes without the key
+        // read Empty 5, Filled 6, Unique 6.
+        let list =
+            |items: &[&str]| Value::List(items.iter().map(|s| Value::Str((*s).into())).collect());
+        let mut values = vec![
+            list(&["red", "blue"]),
+            list(&["red"]),
+            list(&["blue"]),
+            list(&["blue", "red"]),
+            list(&["red"]),
+            list(&[]),
+        ];
+        values.extend(std::iter::repeat_n(Value::Null, 5));
+        assert_eq!(compute("Empty", None, &values), "5");
+        assert_eq!(compute("Filled", None, &values), "6");
+        assert_eq!(compute("Unique", None, &values), "6");
+    }
+
+    #[test]
+    fn the_gates_dates_and_checkboxes() {
+        // `s41`: Earliest 2026-12-11T00:00:00, Latest 2026-12-16T00:00:00,
+        // Range `5 days`; six unchecked boxes read Checked 0, Unchecked 6.
+        let mut dates: Vec<Value> = (11..=16).map(|d| date(2026, 12, d)).collect();
+        dates.extend(std::iter::repeat_n(Value::Null, 5));
+        assert_eq!(compute("Earliest", None, &dates), "2026-12-11T00:00:00");
+        assert_eq!(compute("Latest", None, &dates), "2026-12-16T00:00:00");
+        assert_eq!(compute("Range", None, &dates), "5 days");
+        assert_eq!(compute("Unique", None, &dates), "7");
+        assert_eq!(compute("Range", None, &[Value::Null]), "Empty");
+        let mut boxes = vec![Value::Bool(false); 6];
+        boxes.extend(std::iter::repeat_n(Value::Null, 5));
+        assert_eq!(compute("Checked", None, &boxes), "0");
+        assert_eq!(compute("Unchecked", None, &boxes), "6");
+        assert_eq!(compute("Unique", None, &boxes), "2");
     }
 }

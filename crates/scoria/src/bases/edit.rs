@@ -542,6 +542,7 @@ impl BasesView {
         page: super::toolbar::Page,
         cx: &mut Context<Self>,
     ) {
+        self.settle_formula_name(cx);
         self.toolbar.pinned_at = self.header_page_anchor(column);
         self.toolbar.panel = super::toolbar::Panel::Properties;
         self.toolbar.page = page;

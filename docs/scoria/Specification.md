@@ -6991,7 +6991,8 @@ the failure is silent in the view's body, not in its chrome.
 and `{}` both parse to `views: [{type: table, name: View}]`, and the run's own
 22-note vault rendered 22 rows.
 
-**The no-value group comes first under an ascending `groupBy`.** The copied
+**Superseded on 1.15.1: the no-value group is last under either direction**
+([[#A grouped table's groups, headings and folds]]). What 1.14.5 showed: **The no-value group comes first under an ascending `groupBy`.** The copied
 TSV of a view grouped by `status` ascending, sorted by `status` descending,
 is `status\tPrice per unit` then two blank-status rows and then the `todo`
 ones — so grouping orders the rows before the sort does, and the group with no
@@ -13095,3 +13096,182 @@ made `Daily/Untitled.canvas`. It left `canvas.json` byte-identical.
 - The embedding note was compared in reading view only (the title row with its icon and the
   minimap agree); Scoria's Live Preview of it was not captured.
 - Scoria's exported PNG was not saved by hand: the size is the estimate's and the test's.
+
+## Observed on the Parity gate's day 6, Obsidian 1.15
+
+Two sources. A hand run on the gate vault, 2026-12-10, read from the bytes each app left and
+from screenshots: six notes `D6/Item 1.md` to `Item 6.md` carry `state`, `score`, `due`, `done`,
+`owner` and a tag, each app made a base over them through its own toolbar (`D6 Scoria.base`,
+`D6 Obsidian.base`), and a note embeds both. And `tools/obsidian-probe/gate-day6.mjs` on 1.15.1
+the same night, in a private headless sway, results in
+`tools/obsidian-probe/results/2026-12-10-gate-day6.json` (steps `s00` to `s41`): the same items
+with two more (`Item 7`, a `score` and no `state`; `Item 8`, an empty `state:`), three notes
+with no front matter, and `tags` and a `big` number on some.
+
+### A formula is named, not given a display name
+
+**Add formula** opens a page titled `Edit property`: a text field with no label, holding and
+showing as placeholder the default name, focused with the whole of it selected; then `Formula`
+over an editor (placeholder `x + y`) and a status line, `Valid formula` (for an empty editor
+too) or `Invalid formula`. The default is the first free of `Untitled`, `Untitled 2`,
+`Untitled 3`. The click itself adds `formulas: Untitled: ""` and appends `formula.Untitled` to
+the showing view's `order`.
+
+The field is the formula's **key**. Typing changes nothing; Enter, or the field losing focus by
+any road, renames the key where it stands and the view's `order` entry with it, trimmed:
+
+| Name | In `formulas` | In `order` |
+| --- | --- | --- |
+| `double`, formula `score * 2` | `  double: score * 2` | `      - formula.double` |
+| left alone | `  Untitled: score + 1` | `formula.Untitled` |
+| `my total` | `  my total: score` | `formula.my total` |
+| `x: y` | `  "x: y": score` | `- "formula.x: y"` |
+| `1`, `true`, `[x]`, `# h`, `"q"` | `"1"`, `"true"`, `"[x]"`, `"# h"`, `'"q"'` | `formula.1`, `formula.true`, `formula.[x]`, `formula.# h`, `formula."q"` |
+| emptied | `  "": score` | `formula.` |
+
+`formulas` sits between `filters` and `views`, and this page writes no `properties` block. A
+name another formula has replaces that formula, leaving one key and `formula.<name>` twice in
+`order`, with no warning. Only the first rename of a visit reaches `order`: named `first`,
+saved, then renamed `second`, the key is `second` and the column, still `formula.first`, is
+gone.
+
+An **existing** formula's page (its gear in Properties, or the header menu's *Edit formula...*)
+is titled `Edit <key>` and has `Display name` (the display name, or else the key; placeholder
+the key) and `Formula`. That field never renames: it writes `properties: formula.<key>:
+displayName: <text>`, and emptying it removes the entry and, when it was the only one, the
+block. So the shape Scoria wrote before, `Untitled` with a display name, reads as it always did.
+
+This replaces [[#Observed Bases toolbar and panels, Obsidian 1.14.5 (installer build 1.13.7)]]'s
+account of *Add formula*, where the first page's field was a display name.
+
+Scoria: `Page::NewFormula` and `layout::rename_formula` (tests in `scoria_bases::layout`,
+`naming_a_new_formula_renames_its_key_and_its_order_entry` and its neighbours). It renames the
+`order` entry on every rename, not only the first. Three things it does not copy: Escape on the
+page closes the panel where Obsidian goes back to the list; an existing formula's display name
+is written as it is typed where Obsidian waits for the blur; and a formula is written only once
+it parses, where Obsidian writes a half-typed one if its two seconds fall there.
+
+### The file property's filter row
+
+A section with no filter already shows one row, `where` · `file` · `links to` · an empty value.
+With `file` picked the operators are *links to* (the default), *in folder*, *has tag*, *has
+property*, *does not link to*, *is not in folder*, *does not have tag*, *does not have
+property*. Picking `file`, or an operator, writes nothing until there is a value.
+
+| Operator | Value control | Written |
+| --- | --- | --- |
+| links to / does not link to | a text field suggesting every file | `file.hasLink("D6/Item 1.md")`, `'!file.hasLink("D6/Item 1.md")'` |
+| in folder / is not in folder | a text field suggesting folders (`/`, `D6`) | `file.inFolder("D6")`, `'!file.inFolder("D6")'` |
+| has tag / does not have tag | tag pills | `file.hasTag("red")`, `'!file.hasTag("red")'` |
+| has property / does not have property | a property combobox | `file.hasProperty("state")`, `'!file.hasProperty("state")'` |
+
+A picked suggestion commits at once. Text typed in the link and folder fields commits on blur,
+not on Enter, as typed. Read back, each of the eight is its simple row; `file.hasTag("red",
+"blue")` is two pills, `file.hasLink(link("D6/Item 1"))` shows `[[D6/Item 1]]`, and a statement
+with an empty argument, `== false`, `!( … )` or `file == ""` stays in advanced mode.
+
+Scoria read these statements as rows already, but picking `file` in a new row gave the text
+operators and `file == ""`: `kind_of` qualified the bare `file` to `note.file` before asking
+whether it was the file. Fixed in both lookups. Scoria still writes `file.hasLink("")` the
+moment `file` is picked, where Obsidian waits for a value.
+
+### A grouped table's groups, headings and folds
+
+**Order.** The group of notes with no value is **last under both directions**, for every type
+of property; the direction reverses only the groups that have a value (`state` ascending:
+blocked, done, open, None; descending: open, done, blocked, None; numbers in numeric order,
+dates by date, lists by their text). Rows inside a group follow `sort`.
+
+**No value.** A missing key, an empty `state:`, `null`, `~` and a note with no front matter are
+one group, headed `None`. `state: ""` is its own group with an empty heading, `" "` one headed
+by a space, `[]` one with an empty list. `file.tags` has no `None`: notes without tags are an
+empty-list group, first ascending and last descending.
+
+**The heading.** One 30 px row a group: the grouped property's label as the column header has
+it (a display name, the bare formula name, `folder`, `file tags`, `file extension`), 12 px and
+muted; the value, about 13 px, weight 600; then a small chevron, down when open and right when
+folded. No count. The value is the string for text, the plain number for a number (`1234567.891`,
+no separators), a disabled checkbox for a checkbox (unchecked first ascending), the system's
+short date for a date, and the list's own pills for a list, one group for each distinct list in
+its written order.
+
+**A click** anywhere on the heading folds the group: its rows go, its summary row stays, the
+result count does not change and the `.base` is not written. Obsidian keeps the folds outside
+the file, by base and view.
+
+Scoria: `table::grouped`, `Group::heading_text`, `table::group_label`, the heading in
+`bases/cells.rs` (tests in `scoria-bases/tests/table.rs`). Folds are kept in memory on the open
+view. Dates in a heading are Scoria's ISO text, as in its cells (D55). Not copied: `state: 0`
+falling in with `""`, which the probe saw once and could not explain.
+
+### Summaries
+
+Grouped, a summary row sits under each group's heading and one more at the foot of the table,
+pinned to the bottom of the pane when the table scrolls; not grouped, only the foot row. A cell
+is the function's name as written and its value, right-aligned and muted. Where the function
+has nothing to work on the value is `Empty`, as it is for an unknown name or the wrong case
+(`sum Empty`). The foot counts every row the view's filters and `limit` leave, folded groups
+included; under a toolbar search it counts what the search leaves and the group rows are not
+drawn.
+
+Over eleven rows, scores 11, 8, 5, 14, 8, 5, 2 and four with none, grouped by `state`:
+
+| Name | Foot | blocked, done, open, None |
+| --- | --- | --- |
+| Sum | 53 | 10, 16, 25, 2 |
+| Average | 4.82 | 5, 8, 12.5, 0.4 |
+| Min / Max | 2 / 14 | 5, 8, 11, 2 / 5, 8, 14, 2 |
+| Median | 8 | 5, 8, 12.5, 2 |
+| Range | 12 | 0, 0, 3, 0 |
+| Stddev | 3.74 | 0, 0, 1.5, 0 |
+| Empty / Filled | 4 / 7 | 0, 0, 0, 4 / 2, 2, 2, 1 |
+| Unique | 6 | 1, 1, 2, 2 |
+
+Average divides by every row, the empty ones too; Unique counts empty as a value; Sum, Average
+and Stddev round to two decimals with trailing zeros dropped, the others show the whole value;
+there are no thousands separators (`1235568.39`). Dates give `Earliest 2026-12-11T00:00:00`,
+`Latest …` and `Range 5 days`; a checkbox `Checked 0`, `Unchecked 6`.
+
+Scoria: `scoria_bases::summary` and the foot row in `bases/table.rs` (tests in both, the tables
+above among them).
+
+### Other things 1.15.1 does that the 1.14.5 sections record otherwise
+
+- The toolbar has nine items: a **Display** item sits between the result count and Sort.
+- A filter row's remove button is an `x`, not a bin.
+- A panel edit reaches the disk two seconds after the first unsaved change, not within one.
+- `groupBy` with no `direction`, or written as a bare string, drew no table at all.
+
+### The two bases, and each opened in the other app
+
+Apart from the formula's name, the files the two apps wrote by hand are the same shape, key for
+key: `formulas`, then `views`, and in the table view `type`, `name`, `filters` (`and:` with one
+statement), `groupBy` (`property`, `direction: ASC`), `order`, `sort` (`property`, `direction`),
+`summaries` (`score: Sum`), then `- type: cards`, `list` and `kanban` views of two keys each.
+Obsidian showed `D6 Scoria.base` as Scoria does, and Scoria read `D6 Obsidian.base` without
+error: 79 rows, the same seven columns.
+
+### A cell edit and a range paste
+
+`score` of `Item 4` typed as 14 in Obsidian's table left the note byte for byte the shape
+Scoria's edit of `Item 1` left. A paste of two `due` cells onto two others wrote both notes in
+both apps. Scoria's one Ctrl+Z put both back byte-identical. By hand in Obsidian Ctrl+Z "did not
+seem to do anything" and the two notes kept the pasted dates;
+[[#Observed Bases cell undo, Obsidian 1.15.1]] has the probe undoing a paste in one step when
+the table itself has the keys, so this is taken as focus having been elsewhere.
+
+### New, in a base's toolbar
+
+Two notes appeared during the Obsidian half, `Untitled 1.md` and `Untitled 2.md`, each
+`"---\nstate:\nscore:\ndue:\ndone:\nowner:\n---\n"`: the view's note properties in column
+order, every one empty. The toolbar's **New** makes them.
+
+### Not settled: day 6
+
+- What Scoria's **New** writes; it was not pressed.
+- The Cards, List and Kanban views were made in both apps and not compared on screen. Scoria's
+  list and cards headings now take the table's label-and-value shape, unprobed.
+- Whether an empty string counts as Empty in a summary, and what a one-date group's Range reads.
+- The Display toolbar item, the summary panel's *Add summary* and *Hide summary*, and dragging
+  groups into a manual order.
+- Why Ctrl+Z did nothing by hand in Obsidian after the paste.

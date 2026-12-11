@@ -1229,6 +1229,7 @@ mod tests {
     fn group(key: Option<&str>, rows: Vec<Row>) -> Group {
         Group {
             key: key.map(str::to_string),
+            value: scoria_bases::Value::Null,
             rows,
         }
     }
