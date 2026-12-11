@@ -368,6 +368,73 @@ rows' date and size, Copy and Restore; the Settings rows of File recovery.
 
 No byte moved that nobody touched. The day's snapshot is `snapshot-2026-12-07b`.
 
+## Day 4, 2026-12-10 — Daily notes, Templates, Note composer
+
+**Morning check.** Release build of HEAD `aff91b8` (day 3's fixes, committed as `30dcd25`, and
+its record), 820 app tests, harness 16/16, no file moved since `snapshot-2026-12-07b`.
+
+**The Scoria half** was driven over the control socket on the desktop, 20:33–20:34, after a
+rehearsal on a copy. It wrote the day's fixtures first, twice over: seven notes `D4 S …` for
+itself and the same seven as `D4 O …` for Obsidian, alike but for the letter, and
+`Templates/Sub/Day 4 Sub Template.md`. **The Obsidian half** was done by hand, 20:41–21:05,
+from a list of 12 items, with four screenshots kept outside the vault.
+
+What Scoria showed in its half:
+
+- **Daily notes.** Today's note from the template, `# 2026.12.10` and
+  `Created 2026-12-10 at 20:33:45 from the template.`; previous to `2026.11.09`, to `2026.11.08`,
+  then "No previous daily note", and next back the same way to "No next daily note". With the
+  template cleared in Settings, an empty note. Each of the two was deleted again, and the
+  template picked again.
+- **Templates.** The picker listed `Day 4 Sub Template`, `Day 4 Template`; the first, inserted on
+  an empty line, wrote `Sub template: D4 S Template target on 2026-12-10 at 20:34:13, year 2026,
+  hour 20.`
+- **Note composer.** `Merge A` into `Merge B` with Enter: the confirmation, "This will affect 8
+  links in 3 files", Just once, "Updated 8 links in 3 files.", the front matter joined and the tab
+  on the target. `Merge C` into `Merge D` with Shift+Enter: the source on top, 2 links in 2 files.
+  The selection extracted to `D4 S Picked` (23 bytes, no newline) and the heading to
+  `S Moved Heading`, each leaving its wikilink.
+
+What Obsidian showed is in [[Specification#Observed on the Parity gate's day 4, Obsidian 1.15]].
+The kinds were agreed on 2026-12-10: D38 to D40 fixed, D41 and D42 accepted. The fixes were built
+to `tools/obsidian-probe/gate-day4.mjs`, run on Obsidian 1.15.1 the same evening, which also read
+what the hand run had not (previous and next) and found D43.
+
+| # | Difference | Kind |
+| --- | --- | --- |
+| D38 | A daily note's `{{time}}`: Scoria wrote `20:33:45`, the Templates plugin's `timeFormat`; Obsidian wrote `20:41`, the default `HH:mm` | **fixed**: a daily note takes the default date and time formats, as the probe's `s02` did ([[Specification#A daily note's template takes the default formats]]; test `a_daily_note_expands_its_template_with_the_default_formats`); read back: `at 21:23` |
+| D39 | Insert template's rows: Scoria `Day 4 Sub Template`, `Day 4 Template`; Obsidian `Day 4 Template`, `Sub/Day 4 Sub Template` | **fixed** ([[Specification#Insert template names a template by its path under the folder]]; test `insert_template_lists_paths_under_the_folder_ignoring_case`); read back on a copy of the vault |
+| D40 | Extract this heading: Obsidian rewrote the third note's two links into the section (`[[D4 O Extract#O Moved Heading]]` to `[[O Moved Heading#O Moved Heading]]`, "Updated 2 links in 1 file"); Scoria left them, and they no longer resolved | **fixed**, for both extractions: the Update links question, the other notes' links, the source's own and the ones inside the text ([[Specification#An extraction takes the links into what it moves]]; tests in `scoria_cache::links` and `extract_heading_takes_the_links_into_its_section_along`); read back on a copy: the question, Just once, "Updated 2 links in 1 file.", and the linker's bytes Obsidian's |
+| D41 | A merge's target that links to the source: Obsidian wrote the new link at the old offset and damaged the line, in both merges (`Beta body,[[D4 O Merge B]] O Merge A]].`); Scoria rewrote the link in place | accepted, Obsidian's fault ([[Specification#A merge writes the target's own link to the source at its old offset]]) |
+| D42 | A deleted note with `trashOption` unset: Obsidian uses the trash of the vault's file system, Scoria the home trash | accepted |
+| D43 | Found by the probe: past the first or last daily note Obsidian says "There's no daily note before this one." or "…after this one.", and off a daily note the two commands do nothing; Scoria said "No previous daily note" and "No next daily note", and stepped from today off a daily note | **fixed** ([[Specification#Open previous and next daily note]]); read back |
+| — | Open previous and Open next daily note | not run by hand, **read** by the probe's `s03`: the steps agree with Scoria's, a future note included, and the notices are D43 |
+| — | (day 3) Ctrl+A in a property's name, and the All properties sort menu | **read**: Ctrl+A selects the name; the menu's four rows and its checked row are Scoria's |
+
+**Matched.** The daily note's name, folder, heading and date, the current tab, and the empty note
+without a template; what clearing and picking the template writes to `daily-notes.json`
+(Obsidian rewrote it byte-identical to Scoria's); the inserted template, but for its second of
+the clock; the merge confirmation, the Update links prompt and both counts; the joined front
+matter and the third note's seven rewritten links; `D4 O Extract.md`, `D4 O Picked.md` and
+`O Moved Heading.md`, byte-identical to Scoria's once `O` is read for `S`.
+
+**Bytes.** Every change since `snapshot-2026-12-07b` has an author:
+
+- **Scoria, 2026-12-10:** the fourteen fixture notes and `Templates/Sub/Day 4 Sub Template.md`;
+  `D4 S Template target.md`, `D4 S Merge B.md`, `D4 S Merge D.md`, `D4 S Extract.md`,
+  `D4 S Linker.md`, and the new `D4 S Picked.md` and `S Moved Heading.md`; `D4 S Merge A.md` and
+  `D4 S Merge C.md` to the trash; `daily-notes.json`, whose `template` was
+  `Templates/Day 4 Template` and is `Templates/Day 4 Template.md` since the picker wrote it.
+- **Obsidian, 2026-12-10:** the same six `D4 O` notes and `O Moved Heading.md`, with
+  `D4 O Merge A.md` and `D4 O Merge C.md` to the trash; `Daily/2026.12.10.md`, empty, made
+  without the template; `daily-notes.json` (20:49) rewritten byte-identical; `Untitled.canvas`,
+  `{}`, a new canvas made at 20:46 that was not on the list.
+- **You:** nothing in the vault.
+
+No byte moved that nobody touched. `D4 O Merge B.md` and `D4 O Merge D.md` hold the lines D41
+damaged; they are Obsidian's own edit and stay as evidence. The day's snapshot is
+`snapshot-2026-12-10`.
+
 ## The verdict
 
 Not run yet.
@@ -380,3 +447,4 @@ Not run yet.
 | 1 | 2026-11-27/28 | socket, headless sway | by hand | D1–D16: 4 fixed (D2, D6, D13, D14), 1 listed, 10 accepted, D4 matched (settled on day 2); see [[#Day 1, 2026-11-27 and 28 — Files, Quick switcher, Command palette, Bookmarks, Search]] | all gestures of the day (Scoria, Obsidian, you); none unattributed; baseline `snapshot-2026-11-28` | passed |
 | 2 | 2026-12-07 | socket, headless sway | by hand | D17–D26: 9 fixed (D17–D25), D26 carried to day 3, D4 of day 1 closed as matched; Obsidian's Outgoing links pane not read, carried to day 3; see [[#Day 2, 2026-12-07 — Backlinks, Outgoing links, Outline, Tags, Page preview, Graph]] | all gestures of the day (Scoria, Obsidian, you) and Obsidian's `showRibbon` from before it; none unattributed; baseline `snapshot-2026-12-07` | passed, bar Outgoing links |
 | 3 | 2026-12-07 | socket, headless sway | by hand | D26–D37: 8 fixed (D26–D33), 4 accepted (D34–D37), 1 listed; day 2's Outgoing links read; see [[#Day 3, 2026-12-07 — Properties, Word count, the status bar, File recovery]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-07b` | passed |
+| 4 | 2026-12-10 | socket, on the desktop | by hand | D38–D43: 4 fixed (D38–D40, D43), 2 accepted (D41, D42); previous and next daily note read by a probe; day 3's two unread items read; see [[#Day 4, 2026-12-10 — Daily notes, Templates, Note composer]] | all gestures of the day (Scoria, Obsidian); none unattributed; baseline `snapshot-2026-12-10` | passed |
