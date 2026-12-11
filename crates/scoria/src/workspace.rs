@@ -97,6 +97,7 @@ mod linked_view;
 mod local_graph_pane;
 mod local_graph_tab;
 mod stacked;
+mod vault_git;
 
 use doc_backlinks::{listen, DocBacklinks, SectionsOwner};
 
@@ -277,6 +278,12 @@ pub const ACTIVE_FILE_ONLY: &[&str] = &[
 /// Command ids the workspace can run today; the palette lists only these,
 /// the way Obsidian hides commands whose check callback fails.
 pub const RUNNABLE: &[&str] = &[
+    "scoria-git:status",
+    "scoria-git:diff",
+    "scoria-git:commit",
+    "scoria-git:pull",
+    "scoria-git:push",
+    "scoria-git:sync",
     "command-palette:open",
     "theme:switch",
     "editor:save-file",
@@ -3940,6 +3947,8 @@ pub struct Workspace {
     _watcher: Option<watch::Watcher>,
     /// Pending autosave, two seconds after the last edit.
     save_task: Option<Task<()>>,
+    git_busy: bool,
+    git_timer: Option<Task<()>>,
     /// Whether the startup flags have been applied. A client driving the
     /// control socket needs to know that the window has stopped arranging
     /// itself, not just that the vault finished indexing.
@@ -4852,6 +4861,8 @@ impl Workspace {
             properties: 0,
             _watcher: None,
             save_task: None,
+            git_busy: false,
+            git_timer: None,
             started: false,
             _subscriptions: subscriptions,
         };
@@ -4925,6 +4936,7 @@ impl Workspace {
     /// [`Self::leave_vault`] less the writes: every group and popout
     /// closed and everything read from the vault dropped.
     fn forget_vault(&mut self, cx: &mut Context<Self>) {
+        self.git_timer = None;
         let ids: Vec<u64> = self.groups.iter().map(|g| g.id).collect();
         for id in ids {
             self.close_group(id, false, cx);
@@ -5179,6 +5191,7 @@ impl Workspace {
         self.apply_app_config(&state, cx);
         self.refresh_vault_views(cx);
         self.start_watching(&state, cx);
+        self.start_git_timer(state.root.clone(), cx);
         // The theme from the vault's files and the desktop's scheme: the
         // window opened on a theme read before it could say whether the
         // desktop is dark, and `set_system_dark`, run before the vault was
@@ -6391,6 +6404,12 @@ impl Workspace {
             self.recent_commands.truncate(20);
         }
         match id {
+            "scoria-git:status" => self.run_vault_git(vault_git::Operation::Status, cx),
+            "scoria-git:diff" => self.run_vault_git(vault_git::Operation::Diff, cx),
+            "scoria-git:commit" => self.run_vault_git(vault_git::Operation::Commit, cx),
+            "scoria-git:pull" => self.run_vault_git(vault_git::Operation::Pull, cx),
+            "scoria-git:push" => self.run_vault_git(vault_git::Operation::Push, cx),
+            "scoria-git:sync" => self.run_vault_git(vault_git::Operation::Sync, cx),
             "command-palette:open" => self.open_palette("", window, cx),
             "editor:save-file" => self.flush_save(cx),
             "editor:open-search" => self.open_find("", false, window, cx),
