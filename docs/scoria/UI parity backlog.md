@@ -1738,6 +1738,17 @@ now override it for one run. The row keeps its "on restart" tag because the open
 frame it was opened with. The two header controls are the half still open; see the probe of the
 same day below.
 
+**Landed 2026-12-11, More options on a note** (issue #47): the bookmark action landed on
+2026-11-07, and a markdown leaf's header now ends in More options (`render_more_options`, shared
+with the base leaf's) in all three modes, opening `file_menu::Target::Note`, which also gained
+Add file property, Export to PDF..., Find... and Replace... from the probe's list. Still left out
+of that menu: the two view-mode rows (their Source mode labels were not captured), Publish current
+file, Start presentation (no `lucide-monitor` cut) and Open version history. The three Interface
+rows the 1.14.4 probe listed and `settings.rs` does not draw are still open, each waiting on a
+probe: "Ribbon menu configuration" (its button and its modal were not read), "Zoom level" (a
+range whose limits and step were not read) and "Open settings in new window" (a toggle whose store
+was not found).
+
 **Scoria.** Since [[Development#The frame, the type and the icons, 2026-10-20]] the window draws
 Obsidian's hidden frame by default and `--frame native` / `SCORIA_FRAME=native` asks for the
 desktop's; the Interface tab shows the row with that value but cannot change it, since Scoria has
