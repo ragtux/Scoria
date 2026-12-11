@@ -1551,6 +1551,21 @@ impl VaultState {
     }
 }
 
+/// The plugin host reaches the vault through the open vault's state: the
+/// files it lists, and the checked path every write of the app takes.
+#[cfg(feature = "plugins")]
+impl scoria_plugin::Access for VaultState {
+    fn is_file(&self, path: &str) -> bool {
+        scoria_plugin::Access::is_file(&*self.vault(), path)
+    }
+    fn read_path(&self, path: &str) -> PathBuf {
+        self.vault().absolute(path)
+    }
+    fn write_path(&self, path: &str) -> Result<PathBuf, String> {
+        self.vault().write_path(path).map_err(|e| e.to_string())
+    }
+}
+
 impl reading::EmbedSource for VaultState {
     fn resolve(&self, linktext: &str, source_path: &str) -> Option<String> {
         self.cache()
@@ -5126,35 +5141,65 @@ impl Workspace {
         }
     }
 
+    /// The notes the editors hold, the active group's first: what a
+    /// plugin command reads in place of the file, and changes through.
+    #[cfg(feature = "plugins")]
+    fn open_notes(&self, cx: &App) -> Vec<scoria_plugin::OpenNote> {
+        let active = (self.editor.clone(), self.current.clone(), self.mode);
+        let others = self
+            .groups
+            .iter()
+            .enumerate()
+            .filter(|(ix, _)| *ix != self.active_group)
+            .filter_map(|(_, group)| {
+                let tab = group.tabs.get(group.active_tab)?;
+                Some((group.editor.clone(), tab.path.clone(), tab.mode))
+            });
+        let mut notes: Vec<scoria_plugin::OpenNote> = Vec::new();
+        for (editor, path, mode) in std::iter::once(active).chain(others) {
+            let Some(path) = path else { continue };
+            let editor = editor.read(cx);
+            if editor.name.as_ref() != path.as_str() || notes.iter().any(|n| n.path == path) {
+                continue;
+            }
+            notes.push(scoria_plugin::OpenNote {
+                text: editor.text().to_string(),
+                editable: mode.is_editing(),
+                path,
+            });
+        }
+        notes
+    }
+
     #[cfg(feature = "plugins")]
     fn run_native_plugin(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        // Use the actual editor buffer, including unsaved edits. Only an
-        // editing leaf may accept a replacement; normal undo/autosave applies.
+        // A plugin reads an open note as its editor holds it, unsaved edits
+        // included, and changes it as an edit there (with undo and
+        // autosave); any other file of the vault goes through the host.
+        let open = self.open_notes(cx);
         let active = self
             .current
-            .as_ref()
-            .filter(|path| path.ends_with(".md"))
-            .and_then(|path| {
-                let editor = self.editor.read(cx);
-                (editor.name.as_ref() == path.as_str())
-                    .then(|| (path.clone(), editor.text().to_string()))
-            });
-        let editable = self.mode.is_editing() && active.is_some();
-        let result = self
-            .native_plugins
-            .borrow_mut()
-            .run(id, active.clone(), editable);
+            .clone()
+            .filter(|path| path.ends_with(".md") && open.first().is_some_and(|n| &n.path == path));
+        let context = scoria_plugin::RunContext {
+            active,
+            open,
+            access: self
+                .state
+                .clone()
+                .map(|state| state as Arc<dyn scoria_plugin::Access>),
+        };
+        let result = self.native_plugins.borrow_mut().run(id, context);
         match result {
             Ok(outcome) => {
-                if let (Some(replacement), Some((_, previous))) = (outcome.replacement, active) {
-                    if editable && replacement != previous {
-                        self.editor.update(cx, |editor, cx| {
-                            editor.replace_range(0..previous.len(), &replacement, window, cx);
-                        });
-                    }
+                for (path, text) in outcome.edits {
+                    self.apply_plugin_edit(&path, &text, window, cx);
                 }
                 for notice in outcome.notices {
                     self.report(notice, cx);
+                }
+                for error in outcome.errors {
+                    self.report(format!("Community plugin: {error}"), cx);
                 }
                 if !self.running_from_slash {
                     self.recent_commands.retain(|r| r != id);
@@ -5165,6 +5210,31 @@ impl Workspace {
             Err(error) => self.report(format!("Community plugin: {error}"), cx),
         }
         cx.notify();
+    }
+
+    /// Makes a plugin's new text for an open note an edit in the editor
+    /// holding it: the one span between what the two texts share at either
+    /// end, so the cursor and the undo step cover only what changed.
+    #[cfg(feature = "plugins")]
+    fn apply_plugin_edit(
+        &mut self,
+        path: &str,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editor = std::iter::once(&self.editor)
+            .chain(self.groups.iter().map(|g| &g.editor))
+            .find(|e| e.read(cx).name.as_ref() == path)
+            .cloned();
+        let Some(editor) = editor else {
+            self.report(format!("Community plugin: {path} is no longer open"), cx);
+            return;
+        };
+        editor.update(cx, |editor, cx| {
+            let (start, old_end, new_end) = changed_span(editor.text(), text);
+            editor.replace_range(start..old_end, &text[start..new_end], window, cx);
+        });
     }
 
     fn rebuild_commands(

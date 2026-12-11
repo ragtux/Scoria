@@ -13419,9 +13419,10 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   `manifest.json` (Obsidian's manifest, plus a `scoria` object) and `scoria.wasm`, a WebAssembly
   component of the world `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`). The id is
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
-- **The `scoria` object.** `apiVersion` (1), and the capabilities `readActiveNote` and
-  `writeActiveNote`, each false when absent. A key the host does not know makes the plugin fail to
-  load, so a capability is never granted by being ignored.
+- **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
+  `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
+  (any file the vault lists). A key the host does not know makes the plugin fail to load, so a
+  capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
@@ -13430,10 +13431,17 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 - **Commands.** A plugin's command `<command>` is registered as `<id>:<command>`, as Obsidian
   namespaces a community plugin's. Every built-in id and every built-in namespace is reserved, the
   ones of a core plugin that is off included; a plugin claiming one is not loaded.
-- **What a command may do.** Read the active note's text as the editor holds it, replace it (only
-  in an editing view; the replacement is an edit like any other, with undo and autosave), and post
-  notices. No other path, no file system, no network, no clock: the component is linked against
-  the world's three interfaces and nothing else.
+- **What a command may do.** `vault.read(path)` and `vault.modify(path, text)`, each as its
+  capability allows, and post notices. The paths are the files the vault lists: never the
+  configuration folder or another dot-folder, never outside the vault, and `modify` changes a file
+  that exists and creates none. A note open in an editor is read as the editor holds it, unsaved
+  edits included, and changed as an edit there (only in an editing view; with undo and autosave),
+  so the buffer and the file never part. Any other file is read with its byte order mark and
+  `\r\n` endings taken off, and written with them put back (the dominant ending, as a save
+  does), only when its text changed, and only over the bytes the command read: a file that changed
+  on disk while the command ran is left alone and the failure reported. Changes are made when the
+  command returns; one that fails, traps or runs out of time changes nothing. No file system, no
+  network, no clock: the component is linked against the world's interfaces and nothing else.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
   command and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,

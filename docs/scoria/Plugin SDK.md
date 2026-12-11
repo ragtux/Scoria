@@ -177,7 +177,7 @@ Out of the milestone, in rough order after it: settings tabs as data, vault and 
 
 Milestone steps 1 and 2, in part, as an experiment (2026-12, from a contribution by Mars, `MarsLuay`): `crates/scoria-plugin` hosts the spike's world on wasmtime 48 behind the `plugins` feature, and the app lists, binds and runs a plugin's commands. What the app reads and writes is in [[Specification#Scoria plugins (experimental)]]. Where it stops short of the milestone, or chose ahead of an open question:
 
-- `vault.read` and `vault.modify` reach the active note only, as the editor holds it, and a replacement is an editor edit; step 2's vault-wide, capability-gated calls through `scoria_vault` are not there.
+- `vault.read` and `vault.modify` reach the whole vault under `readVault` and `writeVault` (the narrower `readActiveNote` and `writeActiveNote` stay). A note an editor holds is read from and changed through that editor; any other file through the host, keeping its BOM and line endings, never written unchanged, and never over bytes that changed while the command ran. A command's changes are made when it returns, so one that fails changes nothing.
 - The plugin lives in `.obsidian/plugins/<id>/` beside whatever Obsidian keeps there, and the enabled list is a file of Scoria's own, `scoria-community-plugins.json`. Both were decided on 2026-12-11, ahead of the probes in [[#Open questions]], which are still worth running for what Obsidian does beside a shared folder.
 - Restricted mode is not read.
 - Time is the only budget (epochs). Fuel beside it ran out on a word count of a 200 KB note in 0.6 ms, and was dropped.

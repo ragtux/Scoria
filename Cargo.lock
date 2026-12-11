@@ -6203,6 +6203,7 @@ dependencies = [
 name = "scoria-plugin"
 version = "0.8.0"
 dependencies = [
+ "scoria-text",
  "scoria-vault",
  "serde",
  "serde_json",

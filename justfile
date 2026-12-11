@@ -92,7 +92,7 @@ marks:
 
 # Rebuild crates/scoria-plugin/tests/guest.wasm, the component the plugin host's tests load
 plugin-guest:
-    nix-shell -p lld wasm-tools --run crates/scoria-plugin/tests/guest/build.sh
+    nix-shell -p lld wasm-tools --run 'bash crates/scoria-plugin/tests/guest/build.sh'
 
 # Wrap a release build in Scoria.app, the only place macOS looks for an icon (run on a Mac)
 macos-app:

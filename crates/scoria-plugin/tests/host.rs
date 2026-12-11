@@ -1,8 +1,9 @@
 //! The host against a real component: `guest.wasm`, built from `guest/` by
 //! `just plugin-guest`, in a vault made for each test.
 
-use scoria_plugin::Runtime;
+use scoria_plugin::{Access, OpenNote, Outcome, RunContext, Runtime};
 use scoria_vault::Vault;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const GUEST: &[u8] = include_bytes!("guest.wasm");
@@ -32,8 +33,31 @@ fn loaded(scoria: &str) -> (tempfile::TempDir, Runtime) {
     (dir, runtime)
 }
 
-fn note(text: &str) -> Option<(String, String)> {
-    Some(("Note.md".to_string(), text.to_string()))
+/// `Note.md` open in an editor and active, holding `text`.
+fn note(text: &str, editable: bool) -> RunContext {
+    RunContext {
+        active: Some("Note.md".to_string()),
+        open: vec![OpenNote {
+            path: "Note.md".to_string(),
+            text: text.to_string(),
+            editable,
+        }],
+        access: None,
+    }
+}
+
+/// No note open, no vault.
+fn nothing() -> RunContext {
+    RunContext::default()
+}
+
+/// `note` in the vault at `dir`, as the app hands it over.
+fn in_vault(dir: &tempfile::TempDir, text: &str, editable: bool) -> RunContext {
+    let vault = Vault::open(dir.path()).expect("the vault");
+    RunContext {
+        access: Some(Arc::new(vault) as Arc<dyn Access>),
+        ..note(text, editable)
+    }
 }
 
 fn id(command: &str) -> String {
@@ -47,7 +71,7 @@ fn commands_are_listed_under_the_plugin_id_and_name() {
         .commands()
         .map(|c| (c.id.as_str(), c.name.as_str()))
         .collect();
-    assert_eq!(commands.len(), 6);
+    assert_eq!(commands.len(), 9);
     assert_eq!(
         commands[0],
         ("test-guest:count-words", "Test Guest: Count words")
@@ -74,7 +98,7 @@ fn the_check_decides_whether_a_command_can_run() {
     // No check callback: always offered.
     assert!(runtime.can_run(&id("append-line"), None));
     assert!(runtime
-        .run(&id("count-words"), None, false)
+        .run(&id("count-words"), nothing())
         .expect_err("the check refuses")
         .contains("unavailable"));
 }
@@ -83,47 +107,50 @@ fn the_check_decides_whether_a_command_can_run() {
 fn a_command_reads_the_active_note_and_posts_a_notice() {
     let (_dir, mut runtime) = loaded(ALL);
     let outcome = runtime
-        .run(&id("count-words"), note("one two three\n"), false)
+        .run(&id("count-words"), note("one two three\n", false))
         .expect("runs");
     assert_eq!(outcome.notices, ["Note.md: 3 words"]);
-    assert_eq!(outcome.replacement, None);
+    assert_eq!(outcome.edits, Vec::<(String, String)>::new());
 }
 
 #[test]
 fn a_command_replaces_the_active_note_only_where_it_may() {
     let (_dir, mut runtime) = loaded(ALL);
     let outcome = runtime
-        .run(&id("append-line"), note("one"), true)
+        .run(&id("append-line"), note("one", true))
         .expect("runs");
     assert_eq!(
-        outcome.replacement.as_deref(),
-        Some("one\nAppended by the test guest.\n")
+        outcome.edits,
+        [(
+            "Note.md".to_string(),
+            "one\nAppended by the test guest.\n".to_string()
+        )]
     );
     assert_eq!(outcome.notices, ["Appended"]);
     // Reading view: nothing to edit.
-    assert!(runtime.run(&id("append-line"), note("one"), false).is_err());
+    assert!(runtime.run(&id("append-line"), note("one", false)).is_err());
     // Any other path is refused, whatever is in the vault.
     assert!(runtime
-        .run(&id("read-other"), note("one"), true)
+        .run(&id("read-other"), note("one", true))
         .expect_err("only the active note")
         .contains("only the active note"));
     // And the refusals left the plugin running.
-    assert!(runtime.run(&id("append-line"), note("one"), true).is_ok());
+    assert!(runtime.run(&id("append-line"), note("one", true)).is_ok());
 }
 
 #[test]
 fn the_manifest_grants_reading_and_writing_separately() {
     let (_dir, mut read_only) = loaded(r#"{"apiVersion":1,"readActiveNote":true}"#);
     assert!(read_only
-        .run(&id("count-words"), note("one two"), true)
+        .run(&id("count-words"), note("one two", true))
         .is_ok());
     assert!(read_only
-        .run(&id("append-line"), note("one"), true)
+        .run(&id("append-line"), note("one", true))
         .expect_err("no write permission")
         .contains("write permission denied"));
     let (_dir, mut nothing) = loaded(r#"{"apiVersion":1}"#);
     assert!(nothing
-        .run(&id("count-words"), note("one two"), true)
+        .run(&id("count-words"), note("one two", true))
         .expect_err("no read permission")
         .contains("read permission denied"));
 }
@@ -134,7 +161,7 @@ fn a_large_note_is_within_the_budget() {
     // Just under the 2 MiB a note may be.
     let text = "word ".repeat(400_000);
     let outcome = runtime
-        .run(&id("count-words"), note(&text), false)
+        .run(&id("count-words"), note(&text, false))
         .expect("runs");
     assert_eq!(outcome.notices, ["Note.md: 400000 words"]);
 }
@@ -144,12 +171,12 @@ fn a_command_that_never_returns_is_stopped_and_the_plugin_goes_on() {
     let (_dir, mut runtime) = loaded(ALL);
     let started = Instant::now();
     let error = runtime
-        .run(&id("spin"), note("one"), true)
+        .run(&id("spin"), note("one", true))
         .expect_err("stopped");
     assert!(error.contains("time limit"), "{error}");
     assert!(started.elapsed() < Duration::from_secs(5));
     let outcome = runtime
-        .run(&id("count-words"), note("one two"), false)
+        .run(&id("count-words"), note("one two", false))
         .expect("the plugin was started again");
     assert_eq!(outcome.notices, ["Note.md: 2 words"]);
 }
@@ -158,15 +185,18 @@ fn a_command_that_never_returns_is_stopped_and_the_plugin_goes_on() {
 fn a_command_that_traps_leaves_the_others_running() {
     let (_dir, mut runtime) = loaded(ALL);
     let error = runtime
-        .run(&id("crash"), note("one"), true)
+        .run(&id("crash"), note("one", true))
         .expect_err("trapped");
     assert!(error.contains("the plugin stopped"), "{error}");
     assert!(runtime.can_run(&id("count-words"), Some("Note.md")));
-    assert!(runtime
-        .run(&id("append-line"), note("one"), true)
-        .expect("the plugin was started again")
-        .replacement
-        .is_some());
+    assert!(
+        runtime
+            .run(&id("append-line"), note("one", true))
+            .expect("the plugin was started again")
+            .edits
+            .len()
+            == 1
+    );
 }
 
 #[test]
@@ -176,7 +206,7 @@ fn a_check_that_never_answers_hides_its_command_only() {
     assert!(!runtime.can_run(&id("slow-check"), Some("Note.md")));
     assert!(started.elapsed() < Duration::from_secs(5));
     assert!(runtime.can_run(&id("count-words"), Some("Note.md")));
-    assert!(runtime.run(&id("count-words"), note("one"), false).is_ok());
+    assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
 }
 
 #[test]
@@ -226,4 +256,135 @@ fn a_plugin_claiming_a_reserved_command_is_rejected_whole() {
     assert_eq!(runtime.commands().count(), 0);
     assert_eq!(errors.len(), 1);
     assert!(errors[0].contains("test-guest:spin"), "{errors:?}");
+}
+
+const VAULT: &str = r#"{"apiVersion":1,"readVault":true,"writeVault":true}"#;
+
+/// A vault with the guest granted `scoria`, and `Other.md` holding `other`.
+fn with_other(scoria: &str, other: &[u8]) -> (tempfile::TempDir, Runtime) {
+    let (dir, runtime) = loaded(scoria);
+    std::fs::write(dir.path().join("Other.md"), other).expect("Other.md");
+    (dir, runtime)
+}
+
+fn other(dir: &tempfile::TempDir) -> Vec<u8> {
+    std::fs::read(dir.path().join("Other.md")).expect("Other.md")
+}
+
+#[test]
+fn the_vault_grant_reads_any_file_without_its_bom_or_crs() {
+    let (dir, mut runtime) = with_other(
+        r#"{"apiVersion":1,"readVault":true}"#,
+        b"\xef\xbb\xbfa\r\nb\r\n",
+    );
+    let outcome = runtime
+        .run(&id("read-other"), in_vault(&dir, "one", false))
+        .expect("reads");
+    assert_eq!(outcome.notices, ["Other.md: 4 bytes"]);
+    // The active note alone is not the vault.
+    let (dir, mut runtime) = with_other(ALL, b"a\n");
+    assert!(runtime
+        .run(&id("read-other"), in_vault(&dir, "one", false))
+        .expect_err("active note only")
+        .contains("only the active note"));
+}
+
+#[test]
+fn a_vault_write_keeps_the_files_bom_and_line_endings() {
+    let (dir, mut runtime) = with_other(VAULT, b"\xef\xbb\xbfa\r\nb\r\n");
+    let outcome = runtime
+        .run(&id("append-other"), in_vault(&dir, "one", false))
+        .expect("writes");
+    assert_eq!(outcome.written, ["Other.md"]);
+    assert!(outcome.edits.is_empty() && outcome.errors.is_empty());
+    // It read back its own change before the write.
+    assert_eq!(outcome.notices, ["Other.md: 32 bytes"]);
+    assert_eq!(
+        other(&dir),
+        b"\xef\xbb\xbfa\r\nb\r\nAppended by the test guest.\r\n"
+    );
+    // Mixed endings: the dominant one wins once the text changes, as a save does.
+    let (dir, mut runtime) = with_other(VAULT, b"a\r\nb\nc\r\n");
+    runtime
+        .run(&id("append-other"), in_vault(&dir, "one", false))
+        .expect("writes");
+    assert_eq!(
+        other(&dir),
+        b"a\r\nb\r\nc\r\nAppended by the test guest.\r\n"
+    );
+}
+
+#[test]
+fn an_unchanged_file_is_not_written() {
+    let (dir, mut runtime) = with_other(VAULT, b"a\r\nb\nc\r\n");
+    // Read-only, so a write would come back as an error.
+    let path = dir.path().join("Other.md");
+    let mut permissions = std::fs::metadata(&path).expect("meta").permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&path, permissions).expect("read-only");
+    let outcome = runtime
+        .run(&id("same-other"), in_vault(&dir, "one", false))
+        .expect("runs");
+    assert!(
+        outcome.written.is_empty() && outcome.errors.is_empty(),
+        "{outcome:?}"
+    );
+    assert_eq!(other(&dir), b"a\r\nb\nc\r\n");
+}
+
+#[test]
+fn a_command_that_fails_writes_nothing() {
+    let (dir, mut runtime) = with_other(VAULT, b"a\n");
+    let error = runtime
+        .run(&id("append-then-fail"), in_vault(&dir, "one", false))
+        .expect_err("fails");
+    assert_eq!(error, "failed after the change");
+    assert_eq!(other(&dir), b"a\n");
+}
+
+#[test]
+fn an_open_note_is_changed_through_its_editor() {
+    let (dir, mut runtime) = with_other(VAULT, b"on disk\n");
+    let mut context = in_vault(&dir, "one", false);
+    context.open.push(OpenNote {
+        path: "Other.md".to_string(),
+        text: "in the editor".to_string(),
+        editable: true,
+    });
+    let outcome: Outcome = runtime
+        .run(&id("append-other"), context.clone())
+        .expect("runs");
+    assert_eq!(
+        outcome.edits,
+        [(
+            "Other.md".to_string(),
+            "in the editor\nAppended by the test guest.\n".to_string()
+        )]
+    );
+    assert!(outcome.written.is_empty());
+    assert_eq!(other(&dir), b"on disk\n");
+    // In reading view it cannot be changed at all.
+    context.open[1].editable = false;
+    assert!(runtime
+        .run(&id("append-other"), context)
+        .expect_err("reading view")
+        .contains("reading view"));
+    assert_eq!(other(&dir), b"on disk\n");
+}
+
+#[test]
+fn only_the_files_the_vault_lists_are_reachable() {
+    let (dir, mut runtime) = loaded(r#"{"apiVersion":1,"readVault":true}"#);
+    std::fs::write(dir.path().join(".obsidian/Secret.md"), "s").expect("a file");
+    // `count-words` reads whatever path it is given as the active note.
+    for path in [".obsidian/Secret.md", "../Secret.md", "Missing.md"] {
+        let context = RunContext {
+            active: Some(path.to_string()),
+            ..in_vault(&dir, "", false)
+        };
+        let error = runtime
+            .run(&id("count-words"), context)
+            .expect_err("not a vault file");
+        assert!(error.contains("not a file in the vault"), "{path}: {error}");
+    }
 }

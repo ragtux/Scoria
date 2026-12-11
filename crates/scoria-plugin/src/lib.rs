@@ -1,9 +1,16 @@
 //! Experimental capability-limited component host. No WASI, direct guest
 //! filesystem access, network, subprocesses or native artifact loading.
+use scoria_text::FileText;
 use scoria_vault::Vault;
 use serde::Deserialize;
 use std::{
-    collections::BTreeMap, fs::File, io::Read, path::Path, sync::mpsc, thread, time::Duration,
+    collections::BTreeMap,
+    fs::File,
+    io::Read,
+    path::{Path, PathBuf},
+    sync::{mpsc, Arc},
+    thread,
+    time::Duration,
 };
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
@@ -17,14 +24,43 @@ const RUN_EPOCHS: u64 = 20;
 const MAX_COMPONENT: usize = 8 * 1024 * 1024;
 const MAX_NOTE: usize = 2 * 1024 * 1024;
 
+/// What a plugin's manifest asks for, under its `scoria` key. Every
+/// capability is off unless the manifest says `true`, and a key the host
+/// does not know fails the load rather than being ignored.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Permissions {
     pub api_version: u32,
+    /// `vault.read` of the active note, as its editor holds it.
     #[serde(default)]
     pub read_active_note: bool,
+    /// `vault.modify` of the active note, as an edit in its editor.
     #[serde(default)]
     pub write_active_note: bool,
+    /// `vault.read` of any file in the vault.
+    #[serde(default)]
+    pub read_vault: bool,
+    /// `vault.modify` of any file in the vault.
+    #[serde(default)]
+    pub write_vault: bool,
+}
+impl Permissions {
+    /// What the capabilities let a plugin do, in words, for the toggle that
+    /// enables it: the wider grant of a pair names it alone.
+    pub fn grants(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.read_vault {
+            out.push("read the vault");
+        } else if self.read_active_note {
+            out.push("read the active note");
+        }
+        if self.write_vault {
+            out.push("edit the vault");
+        } else if self.write_active_note {
+            out.push("edit the active note");
+        }
+        out
+    }
 }
 #[derive(Deserialize)]
 struct Manifest {
@@ -59,14 +95,128 @@ fn bounded_file(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// The vault as the host reaches it while a command runs: the app's open
+/// vault, or a test's. Paths are vault-relative with `/`. Only the files the
+/// vault lists are reachable -- its configuration folder and every other
+/// dot-folder are not among them -- and every write goes to the path
+/// [`Access::write_path`] gives, which refuses anything outside the vault.
+pub trait Access: Send + Sync {
+    /// Whether `path` is a file the vault lists.
+    fn is_file(&self, path: &str) -> bool;
+    /// Where to read `path` from.
+    fn read_path(&self, path: &str) -> PathBuf;
+    /// Where a write to `path` may go: [`Vault::write_path`].
+    fn write_path(&self, path: &str) -> Result<PathBuf, String>;
+}
+
+/// A vault on its own, with no app around it: what the tests and a headless
+/// caller hand the host.
+impl Access for Vault {
+    fn is_file(&self, path: &str) -> bool {
+        self.files()
+            .binary_search_by(|f| f.path.as_str().cmp(path))
+            .is_ok()
+    }
+    fn read_path(&self, path: &str) -> PathBuf {
+        self.absolute(path)
+    }
+    fn write_path(&self, path: &str) -> Result<PathBuf, String> {
+        Vault::write_path(self, path).map_err(|e| e.to_string())
+    }
+}
+
+/// A note an editor holds while a command runs. A plugin reads it as the
+/// editor has it, unsaved edits included, and a change to it comes back as
+/// an edit for that editor to make rather than a write, so the buffer and
+/// the file never part ways.
+#[derive(Clone, Debug)]
+pub struct OpenNote {
+    pub path: String,
+    /// The text with `\n` endings and no byte order mark, as the editor holds it.
+    pub text: String,
+    /// Whether the editor is in an editing mode. A note open in reading view
+    /// is read like any other and cannot be changed.
+    pub editable: bool,
+}
+
+/// Everything one command runs against.
+#[derive(Clone, Default)]
+pub struct RunContext {
+    /// The active note's path: what `check` and `run` are told.
+    pub active: Option<String>,
+    /// The notes open in an editor, the active one first. A path listed
+    /// twice is taken from its first entry.
+    pub open: Vec<OpenNote>,
+    /// The vault, for a plugin granted `readVault` or `writeVault`.
+    pub access: Option<Arc<dyn Access>>,
+}
+
+/// What a command did, once it returned.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    /// New text for open notes, path first, for their editors to apply as
+    /// edits. Only notes whose text changed are listed.
+    pub edits: Vec<(String, String)>,
+    /// Files written to disk.
+    pub written: Vec<String>,
+    pub notices: Vec<String>,
+    /// Writes that could not be made after the command returned: the file
+    /// changed on disk while it ran, or the write failed.
+    pub errors: Vec<String>,
+}
+
+/// One change a command asked for, held until it returns: a failed or
+/// stopped command changes nothing.
+struct Change {
+    path: String,
+    text: String,
+    /// The file's bytes when the command first read or changed it, or
+    /// `None` for a note an editor holds.
+    disk: Option<String>,
+}
+
+/// The state of one command while it runs.
+#[derive(Default)]
+struct Call {
+    active: Option<String>,
+    open: Vec<OpenNote>,
+    access: Option<Arc<dyn Access>>,
+    /// The bytes of each vault file read so far, so a change is written
+    /// only over the bytes it was made from.
+    seen: BTreeMap<String, String>,
+    changes: Vec<Change>,
+}
+
+impl Call {
+    fn open_note(&self, path: &str) -> Option<&OpenNote> {
+        self.open.iter().find(|note| note.path == path)
+    }
+    fn change(&self, path: &str) -> Option<&Change> {
+        self.changes.iter().find(|change| change.path == path)
+    }
+    /// A vault file's bytes, read once per call and bounded like a note.
+    fn disk(&mut self, path: &str) -> Result<String, String> {
+        if let Some(raw) = self.seen.get(path) {
+            return Ok(raw.clone());
+        }
+        let access = self.access.as_ref().ok_or("no vault is open")?;
+        if !access.is_file(path) {
+            return Err(format!("{path} is not a file in the vault"));
+        }
+        let bytes = bounded_file(&access.read_path(path), MAX_NOTE)
+            .map_err(|_| format!("{path} is not a regular file within 2 MiB"))?;
+        let raw = String::from_utf8(bytes).map_err(|_| format!("{path} is not UTF-8 text"))?;
+        self.seen.insert(path.to_string(), raw.clone());
+        Ok(raw)
+    }
+}
+
 struct Host {
     permissions: Permissions,
     limits: StoreLimits,
-    active: Option<(String, String)>,
-    editable: bool,
-    changed: Option<String>,
+    /// Set while a command runs; every vault call outside one is refused.
+    call: Option<Call>,
     notices: Vec<String>,
-    running: bool,
 }
 impl Host {
     fn new(permissions: Permissions) -> Self {
@@ -79,69 +229,121 @@ impl Host {
                 .tables(16)
                 .memories(16)
                 .build(),
-            active: None,
-            editable: false,
-            changed: None,
+            call: None,
             notices: Vec::new(),
-            running: false,
         }
     }
     fn clear(&mut self) {
-        self.active = None;
-        self.editable = false;
-        self.changed = None;
+        self.call = None;
         self.notices.clear();
-        self.running = false;
     }
 }
 impl scoria::plugin::types::Host for Host {}
 impl scoria::plugin::vault::Host for Host {
     fn read(&mut self, path: String) -> Result<String, String> {
-        if !self.running || !self.permissions.read_active_note {
-            return Err("active-note read permission denied".into());
+        let p = &self.permissions;
+        let (vault, active) = (p.read_vault, p.read_active_note);
+        let call = self.call.as_mut().ok_or("read permission denied")?;
+        let is_active = call.active.as_deref() == Some(path.as_str());
+        if !(vault || active && is_active) {
+            return Err(if active {
+                "only the active note is accessible".into()
+            } else {
+                "read permission denied".into()
+            });
         }
-        let (active_path, text) = self.active.as_ref().ok_or("no active Markdown note")?;
-        if path != *active_path {
-            return Err("only the active note is accessible".into());
+        if let Some(change) = call.change(&path) {
+            return Ok(change.text.clone());
         }
-        Ok(self.changed.as_ref().unwrap_or(text).clone())
+        if let Some(note) = call.open_note(&path) {
+            return Ok(note.text.clone());
+        }
+        Ok(FileText::parse(&call.disk(&path)?).text)
     }
     fn modify(&mut self, path: String, text: String) -> Result<(), String> {
-        if !self.running || !self.permissions.write_active_note || !self.editable {
-            return Err("active-note write permission denied or editor is not editable".into());
-        }
-        if self
-            .active
-            .as_ref()
-            .is_none_or(|(active_path, _)| path != *active_path)
-        {
-            return Err("only the active note is accessible".into());
+        let p = &self.permissions;
+        let (vault, active) = (p.write_vault, p.write_active_note);
+        let call = self.call.as_mut().ok_or("write permission denied")?;
+        let is_active = call.active.as_deref() == Some(path.as_str());
+        if !(vault || active && is_active) {
+            return Err(if active {
+                "only the active note is accessible".into()
+            } else {
+                "write permission denied".into()
+            });
         }
         if text.len() > MAX_NOTE || text.contains('\r') || text.contains('\0') {
             return Err("invalid note replacement (use LF text within 2 MiB)".into());
         }
-        self.changed = Some(text);
+        let disk = match call.open_note(&path) {
+            Some(note) if !note.editable => {
+                return Err(format!(
+                    "{path} is open in reading view; switch to editing to change it"
+                ))
+            }
+            Some(_) => None,
+            None => Some(call.disk(&path)?),
+        };
+        match call.changes.iter_mut().find(|change| change.path == path) {
+            Some(change) => change.text = text,
+            None => call.changes.push(Change { path, text, disk }),
+        }
         Ok(())
     }
 }
 impl scoria::plugin::workspace::Host for Host {
     fn notice(&mut self, message: String) {
-        if self.running && self.notices.len() < 8 && message.len() <= 4096 {
+        if self.call.is_some() && self.notices.len() < 8 && message.len() <= 4096 {
             self.notices.push(message);
         }
     }
 }
+
+/// Makes the changes a command that returned asked for: an open note's as
+/// an edit for its editor, a file's as a write -- with the file's own byte
+/// order mark and line endings, only when the text differs, and only over
+/// the bytes the change was made from.
+fn commit(mut call: Call, outcome: &mut Outcome) {
+    for change in std::mem::take(&mut call.changes) {
+        let Some(disk) = change.disk else {
+            if call
+                .open_note(&change.path)
+                .is_some_and(|note| note.text != change.text)
+            {
+                outcome.edits.push((change.path, change.text));
+            }
+            continue;
+        };
+        let file = FileText::parse(&disk);
+        if file.text == change.text {
+            continue;
+        }
+        let Some(access) = call.access.as_ref() else {
+            continue;
+        };
+        let path = &change.path;
+        let written = access.write_path(path).and_then(|absolute| {
+            match std::fs::read(&absolute) {
+                Ok(now) if now == disk.as_bytes() => {}
+                Ok(_) => return Err("it changed on disk while the command ran".into()),
+                Err(error) => return Err(error.to_string()),
+            }
+            let bytes = FileText::join(file.bom, file.crlf, &change.text);
+            scoria_vault::write_no_follow(&absolute, bytes.as_bytes()).map_err(|e| e.to_string())
+        });
+        match written {
+            Ok(()) => outcome.written.push(change.path),
+            Err(error) => outcome.errors.push(format!("{path} not written: {error}")),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct RegisteredCommand {
     pub id: String,
     pub name: String,
     guest_id: String,
     has_check: bool,
-}
-#[derive(Debug, Default)]
-pub struct Outcome {
-    pub replacement: Option<String>,
-    pub notices: Vec<String>,
 }
 struct Loaded {
     /// The linked component and what its manifest was granted, kept to
@@ -377,31 +579,39 @@ impl Runtime {
             }
         }
     }
-    pub fn run(
-        &mut self,
-        id: &str,
-        active: Option<(String, String)>,
-        editable: bool,
-    ) -> Result<Outcome, String> {
-        let active = active.filter(|(_, text)| text.len() <= MAX_NOTE);
-        let active_path = active.as_ref().map(|(path, _)| path.clone());
-        if !self.can_run(id, active_path.as_deref()) {
+    /// Runs a command. What it changed is made only once it returns `Ok`:
+    /// an error, a trap or the time limit discards every change it asked for.
+    pub fn run(&mut self, id: &str, context: RunContext) -> Result<Outcome, String> {
+        let RunContext {
+            active,
+            open,
+            access,
+        } = context;
+        let open = open
+            .into_iter()
+            .filter(|note| note.text.len() <= MAX_NOTE)
+            .collect();
+        if !self.can_run(id, active.as_deref()) {
             return Err("plugin command is unavailable".into());
         }
         let (p, c) = self.find(id).ok_or("plugin command is not loaded")?;
         arm(&mut p.store, RUN_EPOCHS);
         let host = p.store.data_mut();
         host.clear();
-        host.active = active;
-        host.editable = editable;
-        host.running = true;
+        host.call = Some(Call {
+            active: active.clone(),
+            open,
+            access,
+            ..Call::default()
+        });
         let result = p
             .instance
-            .call_run(&mut p.store, &c.guest_id, active_path.as_deref());
+            .call_run(&mut p.store, &c.guest_id, active.as_deref());
         let host = p.store.data_mut();
-        let outcome = Outcome {
-            replacement: host.changed.take(),
+        let call = host.call.take();
+        let mut outcome = Outcome {
             notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
         };
         host.clear();
         match result {
@@ -411,6 +621,9 @@ impl Runtime {
                 return Err(failure(&error));
             }
         }
+        if let Some(call) = call {
+            commit(call, &mut outcome);
+        }
         Ok(outcome)
     }
 }
@@ -419,6 +632,29 @@ impl Runtime {
 mod tests {
     use super::*;
     use scoria::plugin::vault::Host as _;
+
+    fn permissions(read_active: bool, write_active: bool, vault: bool) -> Permissions {
+        Permissions {
+            api_version: 1,
+            read_active_note: read_active,
+            write_active_note: write_active,
+            read_vault: vault,
+            write_vault: vault,
+        }
+    }
+
+    fn running(host: &mut Host, editable: bool) {
+        host.call = Some(Call {
+            active: Some("Note.md".into()),
+            open: vec![OpenNote {
+                path: "Note.md".into(),
+                text: "hello".into(),
+                editable,
+            }],
+            ..Call::default()
+        });
+    }
+
     #[test]
     fn command_ids_match_the_sdk_contract() {
         assert_eq!(
@@ -435,18 +671,13 @@ mod tests {
     }
     #[test]
     fn active_note_only_and_permissions() {
-        let mut host = Host::new(Permissions {
-            api_version: 1,
-            read_active_note: true,
-            write_active_note: true,
-        });
-        host.active = Some(("Note.md".into(), "hello".into()));
+        let mut host = Host::new(permissions(true, true, false));
         assert!(host.read("Note.md".into()).is_err());
-        host.running = true;
+        running(&mut host, false);
         assert_eq!(host.read("Note.md".into()).unwrap(), "hello");
         assert!(host.read("../secret".into()).is_err());
         assert!(host.modify("Note.md".into(), "new".into()).is_err());
-        host.editable = true;
+        running(&mut host, true);
         assert!(host.modify("other.md".into(), "new".into()).is_err());
         host.modify("Note.md".into(), "new".into()).unwrap();
         assert_eq!(host.read("Note.md".into()).unwrap(), "new");
@@ -459,15 +690,42 @@ mod tests {
             assert!(!valid_id(id));
         }
         assert!(valid_id("word-count"));
-        let mut host = Host::new(Permissions {
-            api_version: 1,
-            read_active_note: false,
-            write_active_note: false,
-        });
-        host.active = Some(("Note.md".into(), "hello".into()));
-        host.running = true;
-        host.editable = true;
+        let mut host = Host::new(permissions(false, false, false));
+        running(&mut host, true);
         assert!(host.read("Note.md".into()).is_err());
         assert!(host.modify("Note.md".into(), "new".into()).is_err());
+    }
+    #[test]
+    fn the_vault_grant_reaches_no_vault_when_none_is_open() {
+        let mut host = Host::new(permissions(false, false, true));
+        running(&mut host, true);
+        // The open note is read from its editor; anything else needs a vault.
+        assert_eq!(host.read("Note.md".into()).unwrap(), "hello");
+        assert!(host
+            .read("Other.md".into())
+            .unwrap_err()
+            .contains("no vault"));
+        assert!(host.modify("Other.md".into(), "x".into()).is_err());
+    }
+    #[test]
+    fn a_file_that_changed_while_the_command_ran_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Other.md"), "before\n").unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let mut host = Host::new(permissions(false, false, true));
+        host.call = Some(Call {
+            access: Some(Arc::new(vault)),
+            ..Call::default()
+        });
+        host.modify("Other.md".into(), "mine\n".into()).unwrap();
+        std::fs::write(dir.path().join("Other.md"), "theirs\n").unwrap();
+        let mut outcome = Outcome::default();
+        commit(host.call.take().unwrap(), &mut outcome);
+        assert!(outcome.written.is_empty());
+        assert!(outcome.errors[0].contains("changed on disk"), "{outcome:?}");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("Other.md")).unwrap(),
+            "theirs\n"
+        );
     }
 }

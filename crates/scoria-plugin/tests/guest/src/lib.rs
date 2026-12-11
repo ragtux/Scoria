@@ -1,5 +1,5 @@
-//! The guest of `tests/host.rs`: two commands that behave, and four that
-//! do what a plugin should not, one each.
+//! The guest of `tests/host.rs`: commands that behave, one for each thing a
+//! plugin should not do, and the vault calls each capability gates.
 
 wit_bindgen::generate!({
     world: "plugin",
@@ -18,6 +18,16 @@ fn command(id: &str, name: &str, has_check: bool) -> Command {
     }
 }
 
+/// Adds a line to the end of a note, through `vault.read` and `vault.modify`.
+fn append(path: &str) -> Result<(), String> {
+    let mut text = vault::read(path)?;
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str("Appended by the test guest.\n");
+    vault::modify(path, &text)
+}
+
 #[allow(clippy::empty_loop)]
 fn spin() -> ! {
     loop {}
@@ -32,6 +42,9 @@ impl Guest for TestGuest {
             command("spin", "Never return", false),
             command("crash", "Trap", false),
             command("slow-check", "Never answer its check", true),
+            command("append-other", "Append a line to Other.md", false),
+            command("same-other", "Write Other.md back unchanged", false),
+            command("append-then-fail", "Append to Other.md, then fail", false),
         ]
     }
 
@@ -62,7 +75,23 @@ impl Guest for TestGuest {
                 workspace::notice("Appended");
                 Ok(())
             }
-            "read-other" => vault::read("Other.md").map(|_| ()),
+            "read-other" => {
+                let text = vault::read("Other.md")?;
+                workspace::notice(&format!("Other.md: {} bytes", text.len()));
+                Ok(())
+            }
+            "append-other" => {
+                append("Other.md")?;
+                // What it wrote is what it reads back, before it is on disk.
+                let text = vault::read("Other.md")?;
+                workspace::notice(&format!("Other.md: {} bytes", text.len()));
+                Ok(())
+            }
+            "same-other" => vault::modify("Other.md", &vault::read("Other.md")?),
+            "append-then-fail" => {
+                append("Other.md")?;
+                Err("failed after the change".into())
+            }
             "spin" => spin(),
             "crash" => unreachable!("the test guest's trap"),
             other => Err(format!("unknown command {other}")),
