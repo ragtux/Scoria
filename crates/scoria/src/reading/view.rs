@@ -248,11 +248,13 @@ fn collect_runs<'a>(blocks: &'a [RBlock], block: usize, out: &mut Vec<Run<'a>>) 
                 push(summary, "\n", out);
                 collect_runs(body, block, out);
             }
+            RBlock::Processed(blocks) => collect_runs(blocks, block, out),
             RBlock::Properties(_)
             | RBlock::ThematicBreak
             | RBlock::Code { .. }
             | RBlock::Html(_)
-            | RBlock::Math(_) => {}
+            | RBlock::Math(_)
+            | RBlock::ProcessorError { .. } => {}
         }
     }
 }
@@ -3314,6 +3316,32 @@ impl<'a> Renderer<'a> {
                 }
             }
             RBlock::Math(text) => self.math_block(text, gap),
+            // What a plugin's code-block processor made of a fence: its
+            // blocks keep their own gaps, as an embedded note's do.
+            RBlock::Processed(blocks) => div()
+                .flex()
+                .flex_col()
+                .children(self.blocks(blocks, tight))
+                .into_any_element(),
+            RBlock::ProcessorError { source, message } => div()
+                .mb(gap)
+                .bg(t.tokens.code_background)
+                .rounded_md()
+                .py_2()
+                .px_3()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .text_color(math::error_color())
+                .child(SharedString::from(message.clone()))
+                .child(
+                    div()
+                        .font_family(t.mono_font.clone())
+                        .text_size(px(base * style.code_size))
+                        .line_height(px(base * style.code_size * 1.5))
+                        .child(SharedString::from(source.clone())),
+                )
+                .into_any_element(),
             RBlock::Footnotes(notes) => div()
                 .mt(px(base * 2.))
                 .pt(px(base))

@@ -4033,9 +4033,15 @@ impl SettingsView {
                     })
                     .filter(|p| p.api_version == 1)
                 {
+                    let grants = permissions.grants();
                     let description = format!(
-                        "{} · Scoria WASM · Active note read: {} · Active note edit: {}",
-                        m.description, permissions.read_active_note, permissions.write_active_note
+                        "{} · Scoria WASM · May: {}",
+                        m.description,
+                        if grants.is_empty() {
+                            "post notices only".to_string()
+                        } else {
+                            grants.join(", ")
+                        }
                     );
                     items.push(toggle(
                         &title,

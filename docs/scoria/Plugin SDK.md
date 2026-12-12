@@ -177,13 +177,16 @@ Out of the milestone, in rough order after it: settings tabs as data, vault and 
 
 Milestone steps 1 and 2, in part, as an experiment (2026-12, from a contribution by Mars, `MarsLuay`): `crates/scoria-plugin` hosts the spike's world on wasmtime 48 behind the `plugins` feature, and the app lists, binds and runs a plugin's commands. What the app reads and writes is in [[Specification#Scoria plugins (experimental)]]. Where it stops short of the milestone, or chose ahead of an open question:
 
-- `vault.read` and `vault.modify` reach the active note only, as the editor holds it, and a replacement is an editor edit; step 2's vault-wide, capability-gated calls through `scoria_vault` are not there.
+- `vault.read` and `vault.modify` reach the whole vault under `readVault` and `writeVault` (the narrower `readActiveNote` and `writeActiveNote` stay). A note an editor holds is read from and changed through that editor; any other file through the host, keeping its BOM and line endings, never written unchanged, and never over bytes that changed while the command ran. A command's changes are made when it returns, so one that fails changes nothing.
 - The plugin lives in `.obsidian/plugins/<id>/` beside whatever Obsidian keeps there, and the enabled list is a file of Scoria's own, `scoria-community-plugins.json`. Both were decided on 2026-12-11, ahead of the probes in [[#Open questions]], which are still worth running for what Obsidian does beside a shared folder.
 - Restricted mode is not read.
 - Time is the only budget (epochs). Fuel beside it ran out on a word count of a 200 KB note in 0.6 ms, and was dropped.
 - A component that traps cannot be entered again, so the host starts the plugin anew after a trap or a missed deadline.
-- A component is compiled at every vault open (about 30 ms for a 23 KB guest in a debug build); `Component::serialize` into a cache is not done.
-- Steps 3 to 6 (code-block processors, metadata, `data.json`, the manual page) are not started; `examples/community-plugin` is the sample's command half.
+- A component's compiled code is kept by `Component::serialize` in Scoria's configuration folder, outside the vault, as `plugin-cache/<sha256>.cwasm`: the name hashes the component's bytes with wasmtime's `precompile_compatibility_hash`, so a changed plugin or wasmtime is a new entry, and the file carries a SHA-256 of the code that is checked before it is deserialized. At most 64 entries are kept. Without the cache a component is compiled at every vault open (about 30 ms for a 23 KB guest in a debug build).
+- Code-block processors (step 3) render in the reading view and in exports; Live Preview still shows a claimed fence as source. A processor gets no vault, so its answer is cached by the block's language, source and note.
+- Read-only metadata (step 4): `vault.files()`, `metadata.file(path)` as WIT records mirroring `CachedMetadata`, and `metadata.resolve(linktext, source)`, all under `readVault`.
+- `data.json` (step 5) under `pluginData`: loaded and saved by commands only, written as the plugin's JSON text with the file's BOM kept, and skipped when the bytes are unchanged.
+- The sample (step 6), `examples/community-plugin`: word counts of the active note and of the vault (the last total kept in `data.json`), an appended line, and a `chart` fence drawn as a table of bars. The manual's page is `site/sites/scoria/content/docs/plugins.md`.
 
 ## Spike, 2026-11-16
 

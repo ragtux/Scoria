@@ -1,12 +1,13 @@
 {
   "id": "example-plugin",
   "name": "Example Plugin",
-  "version": "0.1.0",
-  "description": "Count words and append a line to the active Markdown note.",
+  "version": "0.2.0",
+  "description": "Count words, append a line to the active note, and draw chart fences as bars.",
   "author": "Scoria community",
   "scoria": {
     "apiVersion": 1,
-    "readActiveNote": true,
-    "writeActiveNote": true
+    "readVault": true,
+    "writeActiveNote": true,
+    "pluginData": true
   }
 }

@@ -138,6 +138,9 @@ The **Community plugins** tab lists your installed plugins, read from
 > interface of Scoria's own is the last planned phase. See [Obsidian
 > compatibility](/docs/reference/compatibility/).
 
+A plugin folder holding a `scoria.wasm` is one of [Scoria's own plugins](/docs/plugins/), an
+experiment in builds from source: its row has a working toggle and says what the plugin may do.
+
 ## Not shown
 
 Some settings are absent rather than disabled, because the specification does not yet record

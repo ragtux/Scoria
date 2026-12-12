@@ -1,9 +1,17 @@
 //! Experimental capability-limited component host. No WASI, direct guest
 //! filesystem access, network, subprocesses or native artifact loading.
-use scoria_vault::Vault;
+use scoria_cache::CachedMetadata;
+use scoria_text::FileText;
+use scoria_vault::{Vault, VaultFile};
 use serde::Deserialize;
 use std::{
-    collections::BTreeMap, fs::File, io::Read, path::Path, sync::mpsc, thread, time::Duration,
+    collections::BTreeMap,
+    fs::File,
+    io::Read,
+    path::{Path, PathBuf},
+    sync::{mpsc, Arc},
+    thread,
+    time::Duration,
 };
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
@@ -16,15 +24,58 @@ const CHECK_EPOCHS: u64 = 2;
 const RUN_EPOCHS: u64 = 20;
 const MAX_COMPONENT: usize = 8 * 1024 * 1024;
 const MAX_NOTE: usize = 2 * 1024 * 1024;
+/// A plugin's fence languages, and the code-block results kept per runtime.
+const MAX_LANGUAGES: usize = 16;
+const MAX_PROCESSED: usize = 512;
 
+/// The fence languages Obsidian renders itself, which a plugin cannot claim:
+/// `mermaid` diagrams, the Search plugin's `query` and the Bases plugin's
+/// `base`. Obsidian refuses a second processor for a language with an error.
+pub const RESERVED_LANGUAGES: &[&str] = &["mermaid", "query", "base"];
+
+/// What a plugin's manifest asks for, under its `scoria` key. Every
+/// capability is off unless the manifest says `true`, and a key the host
+/// does not know fails the load rather than being ignored.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Permissions {
     pub api_version: u32,
+    /// `vault.read` of the active note, as its editor holds it.
     #[serde(default)]
     pub read_active_note: bool,
+    /// `vault.modify` of the active note, as an edit in its editor.
     #[serde(default)]
     pub write_active_note: bool,
+    /// `vault.read` of any file in the vault.
+    #[serde(default)]
+    pub read_vault: bool,
+    /// `vault.modify` of any file in the vault.
+    #[serde(default)]
+    pub write_vault: bool,
+    /// `data.load` and `data.save` of the plugin's own `data.json`.
+    #[serde(default)]
+    pub plugin_data: bool,
+}
+impl Permissions {
+    /// What the capabilities let a plugin do, in words, for the toggle that
+    /// enables it: the wider grant of a pair names it alone.
+    pub fn grants(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.read_vault {
+            out.push("read the vault");
+        } else if self.read_active_note {
+            out.push("read the active note");
+        }
+        if self.write_vault {
+            out.push("edit the vault");
+        } else if self.write_active_note {
+            out.push("edit the active note");
+        }
+        if self.plugin_data {
+            out.push("keep its settings");
+        }
+        out
+    }
 }
 #[derive(Deserialize)]
 struct Manifest {
@@ -59,19 +110,160 @@ fn bounded_file(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// The vault as the host reaches it while a command runs: the app's open
+/// vault, or a test's. Paths are vault-relative with `/`. Only the files the
+/// vault lists are reachable -- its configuration folder and every other
+/// dot-folder are not among them -- and every write goes to the path
+/// [`Access::write_path`] gives, which refuses anything outside the vault.
+pub trait Access: Send + Sync {
+    /// Whether `path` is a file the vault lists.
+    fn is_file(&self, path: &str) -> bool;
+    /// Where to read `path` from.
+    fn read_path(&self, path: &str) -> PathBuf;
+    /// Where a write to `path` may go: [`Vault::write_path`].
+    fn write_path(&self, path: &str) -> Result<PathBuf, String>;
+    /// Every file the vault lists, sorted by path.
+    fn files(&self) -> Vec<VaultFile>;
+    /// The metadata cache's record of the note at `path`.
+    fn metadata(&self, path: &str) -> Option<CachedMetadata>;
+    /// The file `linktext` resolves to from the note at `source`.
+    fn resolve(&self, linktext: &str, source: &str) -> Option<String>;
+}
+
+/// A vault on its own, with no app around it: what the tests and a headless
+/// caller hand the host.
+impl Access for Vault {
+    fn is_file(&self, path: &str) -> bool {
+        self.files()
+            .binary_search_by(|f| f.path.as_str().cmp(path))
+            .is_ok()
+    }
+    fn read_path(&self, path: &str) -> PathBuf {
+        self.absolute(path)
+    }
+    fn write_path(&self, path: &str) -> Result<PathBuf, String> {
+        Vault::write_path(self, path).map_err(|e| e.to_string())
+    }
+    fn files(&self) -> Vec<VaultFile> {
+        Vault::files(self).to_vec()
+    }
+    /// Indexed from the file as it is now: a vault alone keeps no cache.
+    fn metadata(&self, path: &str) -> Option<CachedMetadata> {
+        let file = Vault::files(self)
+            .iter()
+            .find(|f| f.path == path && f.kind == scoria_formats::FileKind::Markdown)?;
+        let text = std::fs::read_to_string(self.absolute(&file.path)).ok()?;
+        Some(scoria_cache::index_markdown(&text))
+    }
+    fn resolve(&self, linktext: &str, source: &str) -> Option<String> {
+        self.link_resolver()
+            .resolve(linktext, source)
+            .map(str::to_string)
+    }
+}
+
+/// A note an editor holds while a command runs. A plugin reads it as the
+/// editor has it, unsaved edits included, and a change to it comes back as
+/// an edit for that editor to make rather than a write, so the buffer and
+/// the file never part ways.
+#[derive(Clone, Debug)]
+pub struct OpenNote {
+    pub path: String,
+    /// The text with `\n` endings and no byte order mark, as the editor holds it.
+    pub text: String,
+    /// Whether the editor is in an editing mode. A note open in reading view
+    /// is read like any other and cannot be changed.
+    pub editable: bool,
+}
+
+/// Everything one command runs against.
+#[derive(Clone, Default)]
+pub struct RunContext {
+    /// The active note's path: what `check` and `run` are told.
+    pub active: Option<String>,
+    /// The notes open in an editor, the active one first. A path listed
+    /// twice is taken from its first entry.
+    pub open: Vec<OpenNote>,
+    /// The vault, for a plugin granted `readVault` or `writeVault`.
+    pub access: Option<Arc<dyn Access>>,
+}
+
+/// What a command did, once it returned.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    /// New text for open notes, path first, for their editors to apply as
+    /// edits. Only notes whose text changed are listed.
+    pub edits: Vec<(String, String)>,
+    /// Files written to disk.
+    pub written: Vec<String>,
+    pub notices: Vec<String>,
+    /// Writes that could not be made after the command returned: the file
+    /// changed on disk while it ran, or the write failed.
+    pub errors: Vec<String>,
+}
+
+/// One change a command asked for, held until it returns: a failed or
+/// stopped command changes nothing.
+struct Change {
+    path: String,
+    text: String,
+    /// The file's bytes when the command first read or changed it, or
+    /// `None` for a note an editor holds.
+    disk: Option<String>,
+}
+
+/// The state of one command while it runs.
+#[derive(Default)]
+struct Call {
+    active: Option<String>,
+    open: Vec<OpenNote>,
+    access: Option<Arc<dyn Access>>,
+    /// The bytes of each vault file read so far, so a change is written
+    /// only over the bytes it was made from.
+    seen: BTreeMap<String, String>,
+    changes: Vec<Change>,
+    /// `data.json` as the command last saved it, written when it returns.
+    data: Option<String>,
+}
+
+impl Call {
+    fn open_note(&self, path: &str) -> Option<&OpenNote> {
+        self.open.iter().find(|note| note.path == path)
+    }
+    fn change(&self, path: &str) -> Option<&Change> {
+        self.changes.iter().find(|change| change.path == path)
+    }
+    /// A vault file's bytes, read once per call and bounded like a note.
+    fn disk(&mut self, path: &str) -> Result<String, String> {
+        if let Some(raw) = self.seen.get(path) {
+            return Ok(raw.clone());
+        }
+        let access = self.access.as_ref().ok_or("no vault is open")?;
+        if !access.is_file(path) {
+            return Err(format!("{path} is not a file in the vault"));
+        }
+        let bytes = bounded_file(&access.read_path(path), MAX_NOTE)
+            .map_err(|_| format!("{path} is not a regular file within 2 MiB"))?;
+        let raw = String::from_utf8(bytes).map_err(|_| format!("{path} is not UTF-8 text"))?;
+        self.seen.insert(path.to_string(), raw.clone());
+        Ok(raw)
+    }
+}
+
 struct Host {
     permissions: Permissions,
+    /// The plugin's `data.json`, vault-relative: `<config>/plugins/<id>/data.json`.
+    data_path: String,
     limits: StoreLimits,
-    active: Option<(String, String)>,
-    editable: bool,
-    changed: Option<String>,
+    /// Set while a command runs; every vault call outside one is refused.
+    call: Option<Call>,
     notices: Vec<String>,
-    running: bool,
 }
 impl Host {
     fn new(permissions: Permissions) -> Self {
         Self {
             permissions,
+            data_path: String::new(),
             limits: StoreLimitsBuilder::new()
                 .memory_size(32 * 1024 * 1024)
                 .table_elements(10_000)
@@ -79,69 +271,371 @@ impl Host {
                 .tables(16)
                 .memories(16)
                 .build(),
-            active: None,
-            editable: false,
-            changed: None,
+            call: None,
             notices: Vec::new(),
-            running: false,
         }
     }
     fn clear(&mut self) {
-        self.active = None;
-        self.editable = false;
-        self.changed = None;
+        self.call = None;
         self.notices.clear();
-        self.running = false;
     }
 }
 impl scoria::plugin::types::Host for Host {}
 impl scoria::plugin::vault::Host for Host {
     fn read(&mut self, path: String) -> Result<String, String> {
-        if !self.running || !self.permissions.read_active_note {
-            return Err("active-note read permission denied".into());
+        let p = &self.permissions;
+        let (vault, active) = (p.read_vault, p.read_active_note);
+        let call = self.call.as_mut().ok_or("read permission denied")?;
+        let is_active = call.active.as_deref() == Some(path.as_str());
+        if !(vault || active && is_active) {
+            return Err(if active {
+                "only the active note is accessible".into()
+            } else {
+                "read permission denied".into()
+            });
         }
-        let (active_path, text) = self.active.as_ref().ok_or("no active Markdown note")?;
-        if path != *active_path {
-            return Err("only the active note is accessible".into());
+        if let Some(change) = call.change(&path) {
+            return Ok(change.text.clone());
         }
-        Ok(self.changed.as_ref().unwrap_or(text).clone())
+        if let Some(note) = call.open_note(&path) {
+            return Ok(note.text.clone());
+        }
+        Ok(FileText::parse(&call.disk(&path)?).text)
+    }
+    fn files(&mut self) -> Result<Vec<wit::FileStat>, String> {
+        Ok(self
+            .vault_to_read()?
+            .files()
+            .into_iter()
+            .map(|f| wit::FileStat {
+                path: f.path,
+                size: f.size,
+                ctime: f.ctime,
+                mtime: f.mtime,
+            })
+            .collect())
     }
     fn modify(&mut self, path: String, text: String) -> Result<(), String> {
-        if !self.running || !self.permissions.write_active_note || !self.editable {
-            return Err("active-note write permission denied or editor is not editable".into());
-        }
-        if self
-            .active
-            .as_ref()
-            .is_none_or(|(active_path, _)| path != *active_path)
-        {
-            return Err("only the active note is accessible".into());
+        let p = &self.permissions;
+        let (vault, active) = (p.write_vault, p.write_active_note);
+        let call = self.call.as_mut().ok_or("write permission denied")?;
+        let is_active = call.active.as_deref() == Some(path.as_str());
+        if !(vault || active && is_active) {
+            return Err(if active {
+                "only the active note is accessible".into()
+            } else {
+                "write permission denied".into()
+            });
         }
         if text.len() > MAX_NOTE || text.contains('\r') || text.contains('\0') {
             return Err("invalid note replacement (use LF text within 2 MiB)".into());
         }
-        self.changed = Some(text);
+        let disk = match call.open_note(&path) {
+            Some(note) if !note.editable => {
+                return Err(format!(
+                    "{path} is open in reading view; switch to editing to change it"
+                ))
+            }
+            Some(_) => None,
+            None => Some(call.disk(&path)?),
+        };
+        match call.changes.iter_mut().find(|change| change.path == path) {
+            Some(change) => change.text = text,
+            None => call.changes.push(Change { path, text, disk }),
+        }
         Ok(())
+    }
+}
+impl Host {
+    /// The vault, for a call `readVault` gates.
+    fn vault_to_read(&self) -> Result<Arc<dyn Access>, String> {
+        let call = self.call.as_ref().filter(|_| self.permissions.read_vault);
+        let call = call.ok_or("vault read permission denied")?;
+        call.access.clone().ok_or_else(|| "no vault is open".into())
+    }
+}
+/// A plugin's `data.json` as it is on disk: `None` when there is none.
+fn data_on_disk(access: &dyn Access, path: &str) -> Result<Option<String>, String> {
+    let absolute = access.write_path(path)?;
+    match std::fs::symlink_metadata(&absolute) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+        Ok(_) => {}
+    }
+    let bytes = bounded_file(&absolute, MAX_NOTE)
+        .map_err(|_| "data.json is not a regular file within 2 MiB".to_string())?;
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| "data.json is not UTF-8 text".into())
+}
+
+impl Host {
+    /// The open vault, for a call `pluginData` gates.
+    fn data_access(&self) -> Result<Arc<dyn Access>, String> {
+        let call = self.call.as_ref().filter(|_| self.permissions.plugin_data);
+        let call = call.ok_or("plugin data permission denied")?;
+        call.access.clone().ok_or_else(|| "no vault is open".into())
+    }
+}
+impl scoria::plugin::data::Host for Host {
+    fn load(&mut self) -> Result<Option<String>, String> {
+        let access = self.data_access()?;
+        if let Some(saved) = self.call.as_ref().and_then(|c| c.data.clone()) {
+            return Ok(Some(saved));
+        }
+        Ok(data_on_disk(access.as_ref(), &self.data_path)?
+            .map(|raw| raw.strip_prefix('\u{feff}').unwrap_or(&raw).to_string()))
+    }
+    fn save(&mut self, json: String) -> Result<(), String> {
+        self.data_access()?;
+        if json.len() > MAX_NOTE {
+            return Err("plugin data is larger than 2 MiB".into());
+        }
+        if serde_json::from_str::<serde_json::Value>(&json).is_err() {
+            return Err("plugin data is not JSON".into());
+        }
+        if let Some(call) = self.call.as_mut() {
+            call.data = Some(json);
+        }
+        Ok(())
+    }
+}
+impl scoria::plugin::metadata::Host for Host {
+    fn file(&mut self, path: String) -> Result<Option<wit::CachedMetadata>, String> {
+        Ok(self
+            .vault_to_read()?
+            .metadata(&path)
+            .map(|m| wit::metadata(&m)))
+    }
+    fn resolve(&mut self, linktext: String, source: String) -> Result<Option<String>, String> {
+        Ok(self.vault_to_read()?.resolve(&linktext, &source))
     }
 }
 impl scoria::plugin::workspace::Host for Host {
     fn notice(&mut self, message: String) {
-        if self.running && self.notices.len() < 8 && message.len() <= 4096 {
+        if self.call.is_some() && self.notices.len() < 8 && message.len() <= 4096 {
             self.notices.push(message);
         }
     }
 }
+
+/// Writes a plugin's `data.json` exactly as the plugin wrote the JSON -- the
+/// host never reformats it, since Obsidian's half of a plugin may share the
+/// file -- keeping a byte order mark the file had, and only when the bytes
+/// differ, so a plugin that saves what it loaded changes nothing on disk.
+fn save_data(
+    access: &dyn Access,
+    path: &str,
+    json: &str,
+    outcome: &mut Outcome,
+) -> Result<(), String> {
+    let old = data_on_disk(access, path)?;
+    let bom = old
+        .as_deref()
+        .is_some_and(|raw| raw.starts_with('\u{feff}'));
+    let new = if bom {
+        format!("\u{feff}{json}")
+    } else {
+        json.to_string()
+    };
+    if old.as_deref() == Some(new.as_str()) {
+        return Ok(());
+    }
+    let absolute = access.write_path(path)?;
+    scoria_vault::write_no_follow(&absolute, new.as_bytes()).map_err(|e| e.to_string())?;
+    outcome.written.push(path.to_string());
+    Ok(())
+}
+
+/// The cache's records in the world's shapes.
+mod wit {
+    pub use super::scoria::plugin::types::{
+        BlockCache, CachedMetadata, FileStat, FootnoteCache, FrontmatterLinkCache, HeadingCache,
+        LinkCache, ListItemCache, Loc, Pos, SectionCache, TagCache,
+    };
+    use scoria_cache as cache;
+
+    fn pos(p: cache::Pos) -> Pos {
+        Pos {
+            line: p.line,
+            col: p.col,
+            offset: p.offset as u64,
+        }
+    }
+    fn loc(l: cache::Loc) -> Loc {
+        Loc {
+            start: pos(l.start),
+            end: pos(l.end),
+        }
+    }
+    fn link(l: &cache::LinkCache) -> LinkCache {
+        LinkCache {
+            link: l.link.clone(),
+            original: l.original.clone(),
+            display_text: l.display_text.clone(),
+            position: loc(l.position),
+        }
+    }
+    fn footnote(f: &cache::FootnoteCache) -> FootnoteCache {
+        FootnoteCache {
+            id: f.id.clone(),
+            position: loc(f.position),
+        }
+    }
+
+    /// YAML as JSON, the way Obsidian hands frontmatter to a plugin: a key
+    /// that is not a string is written as one, a tag is dropped for its value.
+    fn json(value: &serde_yaml::Value) -> serde_json::Value {
+        use serde_yaml::Value as Y;
+        match value {
+            Y::Null => serde_json::Value::Null,
+            Y::Bool(b) => (*b).into(),
+            Y::Number(n) => match (n.as_i64(), n.as_u64(), n.as_f64()) {
+                (Some(i), _, _) => i.into(),
+                (_, Some(u), _) => u.into(),
+                (_, _, Some(f)) => serde_json::Number::from_f64(f)
+                    .map(serde_json::Value::Number)
+                    .unwrap_or(serde_json::Value::Null),
+                _ => serde_json::Value::Null,
+            },
+            Y::String(s) => s.clone().into(),
+            Y::Sequence(items) => items.iter().map(json).collect(),
+            Y::Mapping(map) => map
+                .iter()
+                .map(|(k, v)| {
+                    let key = match k {
+                        Y::String(s) => s.clone(),
+                        other => match json(other) {
+                            serde_json::Value::String(s) => s,
+                            other => other.to_string(),
+                        },
+                    };
+                    (key, json(v))
+                })
+                .collect::<serde_json::Map<_, _>>()
+                .into(),
+            Y::Tagged(tagged) => json(&tagged.value),
+        }
+    }
+
+    pub fn metadata(m: &cache::CachedMetadata) -> CachedMetadata {
+        CachedMetadata {
+            links: m.links.iter().map(link).collect(),
+            embeds: m.embeds.iter().map(link).collect(),
+            tags: m
+                .tags
+                .iter()
+                .map(|t| TagCache {
+                    tag: t.tag.clone(),
+                    position: loc(t.position),
+                })
+                .collect(),
+            headings: m
+                .headings
+                .iter()
+                .map(|h| HeadingCache {
+                    heading: h.heading.clone(),
+                    level: h.level,
+                    position: loc(h.position),
+                })
+                .collect(),
+            sections: m
+                .sections
+                .iter()
+                .map(|s| SectionCache {
+                    type_: s.kind.as_str().to_string(),
+                    id: s.id.clone(),
+                    position: loc(s.position),
+                })
+                .collect(),
+            list_items: m
+                .list_items
+                .iter()
+                .map(|i| ListItemCache {
+                    parent: i.parent,
+                    task: i.task,
+                    id: i.id.clone(),
+                    position: loc(i.position),
+                })
+                .collect(),
+            blocks: m
+                .blocks
+                .values()
+                .map(|b| BlockCache {
+                    id: b.id.clone(),
+                    position: loc(b.position),
+                })
+                .collect(),
+            frontmatter: m.frontmatter.as_ref().map(|f| json(f).to_string()),
+            frontmatter_position: m.frontmatter_position.map(loc),
+            frontmatter_links: m
+                .frontmatter_links
+                .iter()
+                .map(|l| FrontmatterLinkCache {
+                    key: l.key.clone(),
+                    link: l.link.clone(),
+                    original: l.original.clone(),
+                    display_text: l.display_text.clone(),
+                })
+                .collect(),
+            footnotes: m.footnotes.iter().map(footnote).collect(),
+            footnote_refs: m.footnote_refs.iter().map(footnote).collect(),
+        }
+    }
+}
+
+/// Makes the changes a command that returned asked for: an open note's as
+/// an edit for its editor, a file's as a write -- with the file's own byte
+/// order mark and line endings, only when the text differs, and only over
+/// the bytes the change was made from.
+fn commit(mut call: Call, data_path: &str, outcome: &mut Outcome) {
+    if let (Some(json), Some(access)) = (call.data.take(), call.access.as_ref()) {
+        if let Err(error) = save_data(access.as_ref(), data_path, &json, outcome) {
+            outcome
+                .errors
+                .push(format!("data.json not written: {error}"));
+        }
+    }
+    for change in std::mem::take(&mut call.changes) {
+        let Some(disk) = change.disk else {
+            if call
+                .open_note(&change.path)
+                .is_some_and(|note| note.text != change.text)
+            {
+                outcome.edits.push((change.path, change.text));
+            }
+            continue;
+        };
+        let file = FileText::parse(&disk);
+        if file.text == change.text {
+            continue;
+        }
+        let Some(access) = call.access.as_ref() else {
+            continue;
+        };
+        let path = &change.path;
+        let written = access.write_path(path).and_then(|absolute| {
+            match std::fs::read(&absolute) {
+                Ok(now) if now == disk.as_bytes() => {}
+                Ok(_) => return Err("it changed on disk while the command ran".into()),
+                Err(error) => return Err(error.to_string()),
+            }
+            let bytes = FileText::join(file.bom, file.crlf, &change.text);
+            scoria_vault::write_no_follow(&absolute, bytes.as_bytes()).map_err(|e| e.to_string())
+        });
+        match written {
+            Ok(()) => outcome.written.push(change.path),
+            Err(error) => outcome.errors.push(format!("{path} not written: {error}")),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct RegisteredCommand {
     pub id: String,
     pub name: String,
     guest_id: String,
     has_check: bool,
-}
-#[derive(Debug, Default)]
-pub struct Outcome {
-    pub replacement: Option<String>,
-    pub notices: Vec<String>,
 }
 struct Loaded {
     /// The linked component and what its manifest was granted, kept to
@@ -151,6 +645,8 @@ struct Loaded {
     instance: Plugin,
     store: Store<Host>,
     commands: Vec<RegisteredCommand>,
+    /// The fence languages its code-block processor renders.
+    languages: Vec<String>,
 }
 // One ticker per loaded runtime, not per plugin. Dropping the runtime stops
 // its ticker, including when a vault closes or plugins are reloaded.
@@ -185,9 +681,18 @@ impl Drop for EpochTicker {
     }
 }
 
+/// A code block a processor has seen: its language, source and note.
+type Processed = (String, String, String);
+
 #[derive(Default)]
 pub struct Runtime {
     plugins: BTreeMap<String, Loaded>,
+    /// Fence language to the id of the plugin that renders it.
+    languages: BTreeMap<String, String>,
+    /// What each code block came out as, so a note drawn again does not
+    /// call into the plugin again: a processor sees no vault, so its block's
+    /// language, source and note are all its answer can depend on.
+    processed: std::collections::HashMap<Processed, Result<String, String>>,
     _ticker: Option<EpochTicker>,
 }
 
@@ -205,8 +710,11 @@ fn instantiate(
     engine: &Engine,
     pre: &PluginPre<Host>,
     permissions: Permissions,
+    data_path: &str,
 ) -> Result<(Plugin, Store<Host>), String> {
-    let mut store = Store::new(engine, Host::new(permissions));
+    let mut host = Host::new(permissions);
+    host.data_path = data_path.to_string();
+    let mut store = Store::new(engine, host);
     store.limiter(|host| &mut host.limits);
     store.epoch_deadline_trap();
     arm(&mut store, RUN_EPOCHS);
@@ -223,6 +731,16 @@ fn failure(error: &wasmtime::Error) -> String {
     }
 }
 
+/// A fence's language as the reading view reads it: the info string's first
+/// word, so no whitespace, and no backtick (a fence's info string has none).
+fn valid_language(language: &str) -> bool {
+    !language.is_empty()
+        && language.len() <= 64
+        && !language
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '`')
+}
+
 fn command_id(plugin: &str, command: &str) -> String {
     format!("{plugin}:{command}")
 }
@@ -232,7 +750,107 @@ fn engine() -> Result<Engine, String> {
     config.epoch_interruption(true);
     Engine::new(&config).map_err(|e| e.to_string())
 }
-fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> {
+/// How many compiled components the cache keeps; the least recently written
+/// go first.
+const MAX_CACHED: usize = 64;
+
+/// Feeds what wasmtime hashes into SHA-256.
+struct Sha(sha2::Sha256);
+impl std::hash::Hasher for Sha {
+    fn write(&mut self, bytes: &[u8]) {
+        sha2::Digest::update(&mut self.0, bytes);
+    }
+    fn finish(&self) -> u64 {
+        0
+    }
+}
+
+/// The name a component's compiled code is kept under: the component's
+/// bytes and everything about the engine that compiled code depends on --
+/// wasmtime's version, its configuration, the machine -- so a new plugin or
+/// a new wasmtime is a new name rather than stale code.
+fn cache_key(engine: &Engine, bytes: &[u8]) -> String {
+    use sha2::Digest;
+    use std::hash::Hash;
+    let mut sha = Sha(sha2::Sha256::new());
+    engine.precompile_compatibility_hash().hash(&mut sha);
+    sha.0.update((bytes.len() as u64).to_le_bytes());
+    sha.0.update(bytes);
+    sha.0
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A compiled component as the cache keeps it: the SHA-256 of the code, then
+/// the code `Component::serialize` wrote.
+fn from_cache(engine: &Engine, stored: &[u8]) -> Option<Component> {
+    use sha2::Digest;
+    let (digest, code) = stored.split_at_checked(32)?;
+    if sha2::Sha256::digest(code).as_slice() != digest {
+        return None;
+    }
+    // SAFETY: `deserialize` runs the bytes as native code without checking
+    // them. These are what `Component::serialize` wrote for an engine with
+    // this one's compatibility hash (it is in the file's name), read back
+    // whole -- the digest beside them matches -- from Scoria's own folder
+    // outside the vault, which only the user's own programs can write.
+    unsafe { Component::deserialize(engine, code) }.ok()
+}
+
+/// A component compiled for `engine`, from `cache` when it holds the code
+/// already, and kept there when it did not. Without a cache, or when the
+/// cache cannot be read or written, the component is simply compiled.
+fn compile(engine: &Engine, bytes: &[u8], cache: Option<&Path>) -> Result<Component, String> {
+    let Some(dir) = cache else {
+        return Component::new(engine, bytes).map_err(|e| e.to_string());
+    };
+    let file = dir.join(format!("{}.cwasm", cache_key(engine, bytes)));
+    if let Some(component) = std::fs::read(&file)
+        .ok()
+        .and_then(|stored| from_cache(engine, &stored))
+    {
+        return Ok(component);
+    }
+    let component = Component::new(engine, bytes).map_err(|e| e.to_string())?;
+    if let Ok(code) = component.serialize() {
+        let _ = keep(dir, &file, &code);
+    }
+    Ok(component)
+}
+
+/// Writes compiled code into the cache beside a digest of it, through a
+/// temporary file so a reader never sees half of one, and drops the oldest
+/// entries past [`MAX_CACHED`].
+fn keep(dir: &Path, file: &Path, code: &[u8]) -> std::io::Result<()> {
+    use sha2::Digest;
+    std::fs::create_dir_all(dir)?;
+    let mut stored = sha2::Sha256::digest(code).to_vec();
+    stored.extend_from_slice(code);
+    let temporary = file.with_extension(format!("tmp{}", std::process::id()));
+    std::fs::write(&temporary, &stored)?;
+    std::fs::rename(&temporary, file)?;
+    let mut entries: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir)?
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "cwasm"))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if entries.len() > MAX_CACHED {
+        entries.sort();
+        for (_, old) in &entries[..entries.len() - MAX_CACHED] {
+            let _ = std::fs::remove_file(old);
+        }
+    }
+    Ok(())
+}
+
+fn load_one(
+    engine: &Engine,
+    vault: &Vault,
+    id: &str,
+    cache: Option<&Path>,
+) -> Result<Loaded, String> {
     if !valid_id(id) {
         return Err("invalid plugin id".into());
     }
@@ -252,8 +870,7 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
     let path = vault
         .write_path(&format!("{folder}/scoria.wasm"))
         .map_err(|e| e.to_string())?;
-    let component =
-        Component::new(engine, bounded_file(&path, MAX_COMPONENT)?).map_err(|e| e.to_string())?;
+    let component = compile(engine, &bounded_file(&path, MAX_COMPONENT)?, cache)?;
     let mut linker = Linker::<Host>::new(engine);
     Plugin::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |host| host)
         .map_err(|e| e.to_string())?;
@@ -263,7 +880,8 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
             .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    let (instance, mut store) = instantiate(engine, &pre, manifest.scoria.clone())?;
+    let data_path = format!("{folder}/data.json");
+    let (instance, mut store) = instantiate(engine, &pre, manifest.scoria.clone(), &data_path)?;
     arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
         .call_commands(&mut store)
@@ -287,12 +905,30 @@ fn load_one(engine: &Engine, vault: &Vault, id: &str) -> Result<Loaded, String> 
             has_check: c.has_check,
         });
     }
+    arm(&mut store, RUN_EPOCHS);
+    let languages = instance
+        .call_code_blocks(&mut store)
+        .map_err(|e| e.to_string())?;
+    if languages.len() > MAX_LANGUAGES {
+        return Err("too many code-block languages".into());
+    }
+    for (ix, language) in languages.iter().enumerate() {
+        if !valid_language(language) || languages[..ix].contains(language) {
+            return Err(format!(
+                "invalid or duplicate code-block language {language:?}"
+            ));
+        }
+        if RESERVED_LANGUAGES.contains(&language.as_str()) {
+            return Err(format!("code-block language {language} is Obsidian's own"));
+        }
+    }
     Ok(Loaded {
         pre,
         permissions: manifest.scoria,
         instance,
         store,
         commands,
+        languages,
     })
 }
 impl Loaded {
@@ -301,17 +937,32 @@ impl Loaded {
     /// registered; whatever the guest held in memory is gone.
     fn restart(&mut self) {
         let engine = self.store.engine().clone();
-        if let Ok((instance, store)) = instantiate(&engine, &self.pre, self.permissions.clone()) {
+        let data_path = self.store.data().data_path.clone();
+        let restarted = instantiate(&engine, &self.pre, self.permissions.clone(), &data_path);
+        if let Ok((instance, store)) = restarted {
             self.instance = instance;
             self.store = store;
         }
     }
 }
 impl Runtime {
+    /// Loads the enabled plugins, compiling each component afresh.
     pub fn load(
         vault: &Vault,
         enabled: &[String],
         reserved: impl Fn(&str) -> bool,
+    ) -> (Self, Vec<String>) {
+        Self::load_cached(vault, enabled, reserved, None)
+    }
+
+    /// Loads the enabled plugins, keeping their compiled code in `cache`, a
+    /// folder of Scoria's own outside the vault: a component compiled once
+    /// loads again in a fraction of the time, until it or wasmtime changes.
+    pub fn load_cached(
+        vault: &Vault,
+        enabled: &[String],
+        reserved: impl Fn(&str) -> bool,
+        cache: Option<PathBuf>,
     ) -> (Self, Vec<String>) {
         let mut runtime = Self::default();
         let mut errors = Vec::new();
@@ -333,11 +984,22 @@ impl Runtime {
             if runtime.plugins.contains_key(id) {
                 continue;
             }
-            match load_one(&engine, vault, id) {
+            match load_one(&engine, vault, id, cache.as_deref()) {
                 Ok(plugin) => {
+                    let taken = plugin
+                        .languages
+                        .iter()
+                        .find_map(|l| Some((l, runtime.languages.get(l)?)));
                     if let Some(command) = plugin.commands.iter().find(|c| reserved(&c.id)) {
                         errors.push(format!("{id}: reserved command id {}", command.id));
+                    } else if let Some((language, owner)) = taken {
+                        errors.push(format!(
+                            "{id}: code-block language {language} is already {owner}'s"
+                        ));
                     } else {
+                        for language in &plugin.languages {
+                            runtime.languages.insert(language.clone(), id.clone());
+                        }
                         runtime.plugins.insert(id.clone(), plugin);
                     }
                 }
@@ -345,6 +1007,64 @@ impl Runtime {
             }
         }
         (runtime, errors)
+    }
+    /// Whether a plugin renders fences of `language`.
+    pub fn claims(&self, language: &str) -> bool {
+        self.languages.contains_key(language)
+    }
+    /// The fence languages plugins render, each with its plugin's id.
+    pub fn languages(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.languages.iter().map(|(l, p)| (l.as_str(), p.as_str()))
+    }
+    /// A fenced block of `language` in the note at `source_path`, rendered
+    /// by the plugin that claims it: Markdown to draw in its place, or what
+    /// went wrong. `None` when no plugin claims the language.
+    pub fn process(
+        &mut self,
+        language: &str,
+        source: &str,
+        source_path: &str,
+    ) -> Option<Result<String, String>> {
+        let plugin_id = self.languages.get(language)?;
+        let key = (
+            language.to_string(),
+            source.to_string(),
+            source_path.to_string(),
+        );
+        if let Some(done) = self.processed.get(&key) {
+            return Some(done.clone());
+        }
+        let p = self.plugins.get_mut(plugin_id)?;
+        let result = if source.len() > MAX_NOTE {
+            Err("the code block is larger than 2 MiB".to_string())
+        } else {
+            p.store.data_mut().clear();
+            arm(&mut p.store, RUN_EPOCHS);
+            match p
+                .instance
+                .call_process(&mut p.store, language, source, source_path)
+            {
+                Ok(Ok(markdown)) if markdown.len() > MAX_NOTE => {
+                    Err("the plugin's Markdown is larger than 2 MiB".into())
+                }
+                Ok(answer) => answer,
+                Err(error) => {
+                    p.restart();
+                    Err(match error.downcast_ref::<wasmtime::Trap>() {
+                        Some(wasmtime::Trap::Interrupt) => {
+                            "the code block ran past its time limit".into()
+                        }
+                        _ => failure(&error),
+                    })
+                }
+            }
+        };
+        p.store.data_mut().clear();
+        if self.processed.len() >= MAX_PROCESSED {
+            self.processed.clear();
+        }
+        self.processed.insert(key, result.clone());
+        Some(result)
     }
     pub fn commands(&self) -> impl Iterator<Item = &RegisteredCommand> {
         self.plugins.values().flat_map(|p| p.commands.iter())
@@ -377,31 +1097,40 @@ impl Runtime {
             }
         }
     }
-    pub fn run(
-        &mut self,
-        id: &str,
-        active: Option<(String, String)>,
-        editable: bool,
-    ) -> Result<Outcome, String> {
-        let active = active.filter(|(_, text)| text.len() <= MAX_NOTE);
-        let active_path = active.as_ref().map(|(path, _)| path.clone());
-        if !self.can_run(id, active_path.as_deref()) {
+    /// Runs a command. What it changed is made only once it returns `Ok`:
+    /// an error, a trap or the time limit discards every change it asked for.
+    pub fn run(&mut self, id: &str, context: RunContext) -> Result<Outcome, String> {
+        let RunContext {
+            active,
+            open,
+            access,
+        } = context;
+        let open = open
+            .into_iter()
+            .filter(|note| note.text.len() <= MAX_NOTE)
+            .collect();
+        if !self.can_run(id, active.as_deref()) {
             return Err("plugin command is unavailable".into());
         }
         let (p, c) = self.find(id).ok_or("plugin command is not loaded")?;
         arm(&mut p.store, RUN_EPOCHS);
         let host = p.store.data_mut();
         host.clear();
-        host.active = active;
-        host.editable = editable;
-        host.running = true;
+        host.call = Some(Call {
+            active: active.clone(),
+            open,
+            access,
+            ..Call::default()
+        });
         let result = p
             .instance
-            .call_run(&mut p.store, &c.guest_id, active_path.as_deref());
+            .call_run(&mut p.store, &c.guest_id, active.as_deref());
         let host = p.store.data_mut();
-        let outcome = Outcome {
-            replacement: host.changed.take(),
+        let call = host.call.take();
+        let data_path = host.data_path.clone();
+        let mut outcome = Outcome {
             notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
         };
         host.clear();
         match result {
@@ -411,6 +1140,9 @@ impl Runtime {
                 return Err(failure(&error));
             }
         }
+        if let Some(call) = call {
+            commit(call, &data_path, &mut outcome);
+        }
         Ok(outcome)
     }
 }
@@ -419,6 +1151,30 @@ impl Runtime {
 mod tests {
     use super::*;
     use scoria::plugin::vault::Host as _;
+
+    fn permissions(read_active: bool, write_active: bool, vault: bool) -> Permissions {
+        Permissions {
+            api_version: 1,
+            read_active_note: read_active,
+            write_active_note: write_active,
+            read_vault: vault,
+            write_vault: vault,
+            plugin_data: false,
+        }
+    }
+
+    fn running(host: &mut Host, editable: bool) {
+        host.call = Some(Call {
+            active: Some("Note.md".into()),
+            open: vec![OpenNote {
+                path: "Note.md".into(),
+                text: "hello".into(),
+                editable,
+            }],
+            ..Call::default()
+        });
+    }
+
     #[test]
     fn command_ids_match_the_sdk_contract() {
         assert_eq!(
@@ -435,18 +1191,13 @@ mod tests {
     }
     #[test]
     fn active_note_only_and_permissions() {
-        let mut host = Host::new(Permissions {
-            api_version: 1,
-            read_active_note: true,
-            write_active_note: true,
-        });
-        host.active = Some(("Note.md".into(), "hello".into()));
+        let mut host = Host::new(permissions(true, true, false));
         assert!(host.read("Note.md".into()).is_err());
-        host.running = true;
+        running(&mut host, false);
         assert_eq!(host.read("Note.md".into()).unwrap(), "hello");
         assert!(host.read("../secret".into()).is_err());
         assert!(host.modify("Note.md".into(), "new".into()).is_err());
-        host.editable = true;
+        running(&mut host, true);
         assert!(host.modify("other.md".into(), "new".into()).is_err());
         host.modify("Note.md".into(), "new".into()).unwrap();
         assert_eq!(host.read("Note.md".into()).unwrap(), "new");
@@ -459,15 +1210,62 @@ mod tests {
             assert!(!valid_id(id));
         }
         assert!(valid_id("word-count"));
-        let mut host = Host::new(Permissions {
-            api_version: 1,
-            read_active_note: false,
-            write_active_note: false,
-        });
-        host.active = Some(("Note.md".into(), "hello".into()));
-        host.running = true;
-        host.editable = true;
+        let mut host = Host::new(permissions(false, false, false));
+        running(&mut host, true);
         assert!(host.read("Note.md".into()).is_err());
         assert!(host.modify("Note.md".into(), "new".into()).is_err());
+    }
+    #[test]
+    fn the_cache_key_changes_with_the_component() {
+        let engine = engine().unwrap();
+        let a = cache_key(&engine, b"one");
+        assert_eq!(a.len(), 64);
+        assert_eq!(a, cache_key(&engine, b"one"));
+        assert_ne!(a, cache_key(&engine, b"two"));
+        // Code that is not what its digest says is never deserialized.
+        assert!(from_cache(&engine, b"short").is_none());
+        assert!(from_cache(&engine, &[0; 40]).is_none());
+    }
+    #[test]
+    fn a_fence_language_is_one_word() {
+        for language in ["chart", "c++", "dataview-js", "日本"] {
+            assert!(valid_language(language), "{language}");
+        }
+        for language in ["", "two words", "tab\there", "a`b", &"x".repeat(65)] {
+            assert!(!valid_language(language), "{language}");
+        }
+    }
+    #[test]
+    fn the_vault_grant_reaches_no_vault_when_none_is_open() {
+        let mut host = Host::new(permissions(false, false, true));
+        running(&mut host, true);
+        // The open note is read from its editor; anything else needs a vault.
+        assert_eq!(host.read("Note.md".into()).unwrap(), "hello");
+        assert!(host
+            .read("Other.md".into())
+            .unwrap_err()
+            .contains("no vault"));
+        assert!(host.modify("Other.md".into(), "x".into()).is_err());
+    }
+    #[test]
+    fn a_file_that_changed_while_the_command_ran_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Other.md"), "before\n").unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let mut host = Host::new(permissions(false, false, true));
+        host.call = Some(Call {
+            access: Some(Arc::new(vault)),
+            ..Call::default()
+        });
+        host.modify("Other.md".into(), "mine\n".into()).unwrap();
+        std::fs::write(dir.path().join("Other.md"), "theirs\n").unwrap();
+        let mut outcome = Outcome::default();
+        commit(host.call.take().unwrap(), "", &mut outcome);
+        assert!(outcome.written.is_empty());
+        assert!(outcome.errors[0].contains("changed on disk"), "{outcome:?}");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("Other.md")).unwrap(),
+            "theirs\n"
+        );
     }
 }

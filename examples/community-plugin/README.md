@@ -1,10 +1,25 @@
 # Scoria community plugins (experimental API 1)
 
-The desktop build enables the `plugins` feature by default. Build Scoria from the repository root using `cargo build -p scoria` (or the project's usual build command). Disable plugin support with `--no-default-features`.
+The sample plugin, and the place to start one of your own. The manual's page on Scoria
+plugins (`site/sites/scoria/content/docs/plugins.md`, scoria.cc/docs/plugins/) says what a
+plugin may do; the interface is `crates/scoria-plugin/wit/plugin.wit` (WIT package
+`scoria:plugin@0.1.0`). The desktop build enables the `plugins` feature by default; build
+without it with `--no-default-features`.
 
-## Build a guest
+What it does:
 
-Install Rust, the wasm32-unknown-unknown target, and wasm-tools (for example via cargo install wasm-tools). From this directory:
+- **Count words** reads the active note and posts a notice.
+- **Append a line** changes the active note through its editor (an editing view only), with
+  undo and autosave.
+- **Count words in the vault** reads every note (`readVault`) and keeps the last total in its
+  `data.json` (`pluginData`), to say how the total moved.
+- A ` ```chart ` fence of `label: value` lines is drawn in reading view as a table of bars;
+  a line that is not one shows the block's source with the message.
+
+## Build it
+
+Install Rust, the wasm32-unknown-unknown target, and wasm-tools (for example via
+`cargo install wasm-tools`). From this directory:
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -12,10 +27,28 @@ cargo build --release --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/scoria_example_plugin.wasm -o scoria.wasm
 ```
 
-Copy `manifest.json` and `scoria.wasm` to your vault's configuration folder (normally `.obsidian/plugins/example-plugin/`). Reopen the vault, then open Settings > Community plugins and enable Example Plugin. Open a Markdown note and search the command palette for Example Plugin. Count words reads the active note; append requires an editing leaf and uses normal undo/autosave.
+On NixOS, `nix-shell -p lld wasm-tools` supplies the linker and wasm-tools.
 
-To make your own plugin, copy this example, choose a unique alphanumeric/hyphen/underscore manifest ID matching its folder, and implement the WIT Guest exports. The SDK is `crates/scoria-plugin/wit/plugin.wit` (WIT package scoria:plugin@0.1.0). The manifest's scoria.apiVersion is 1. Declare only the active-note permissions needed. The build output is a WebAssembly component, not a raw core module or native library.
+Copy `manifest.json` and `scoria.wasm` to `.obsidian/plugins/example-plugin/` in your vault,
+open Settings > Community plugins and enable Example Plugin. Its commands are in the command
+palette under "Example Plugin".
 
-Scoria stores its own enabled IDs in the configuration folder's scoria-community-plugins.json. It does not run Obsidian JS plugins or treat Obsidian's existing enable list as approval. This list is vault-local and can sync, so only use trusted vaults and components. Disable the plugin to unload it. Reopen the vault (or disable and re-enable) after replacing its component. Missing, incompatible, or invalid plugins are reported and skipped. Failed guest runs discard proposed changes. A successful edit goes through the editor rather than direct disk writes.
+## Make your own
 
-Command IDs follow upstream's `<plugin-id>:<command-id>` convention (for example, `example-plugin:count-words`). Built-in command IDs and namespaces are reserved, including disabled core plugins. Commands are listed in the palette and support custom hotkeys. The first API supports only active-note read, active-note replacement, and notices. There is no marketplace, network/WASI, arbitrary vault access, custom settings panels, or background execution. Components have memory, size and time limits. A runtime-owned ticker advances epochs every 5 ms; command checks receive two ticks and execution receives twenty ticks, with scheduling jitter possible. A command that runs past its limit, or traps, is reported, and the plugin is started again, so whatever it held in memory is gone. The ticker stops when its runtime is unloaded. The ABI is experimental; APIs may change.
+Copy this directory, choose an id of ASCII letters, digits, `-` and `_` that matches the
+plugin's folder, and implement the world's exports. Ask in the manifest's `scoria` object only
+for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
+`writeVault`, `pluginData`. A key the host does not know stops the plugin loading.
+
+Scoria keeps its enabled ids in the configuration folder's `scoria-community-plugins.json`. It
+does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to run a component.
+The list is part of the vault and can sync, so enable only components you trust. After
+replacing a component, disable and re-enable the plugin or reopen the vault.
+
+Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).
+Built-in command ids and namespaces are reserved, and so are the fence languages `mermaid`,
+`query` and `base`; a plugin claiming one is not loaded. There is no network, WASI, settings
+tab or background work. A component has memory, size and time limits: a ticker advances the
+engine's epoch every 5 ms, a check has two ticks and a command or a code block twenty. A call
+that runs past its limit, or traps, is reported and the plugin is started again, so whatever it
+held in memory is gone. A command that fails changes nothing.
