@@ -431,6 +431,95 @@ fn an_empty_note_is_still_one_page() {
     assert_eq!(doc.page_count(), 1);
 }
 
+fn png(w: u32, h: u32) -> Arc<Vec<u8>> {
+    let mut png = Vec::new();
+    image::RgbaImage::new(w, h)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    Arc::new(png)
+}
+
+/// A picture among words stands on their baseline, between them, and
+/// makes its line as tall as itself: the words after it are on the same
+/// line, to its right, with their baseline at the picture's foot.
+#[test]
+fn a_picture_among_words_stands_on_their_baseline() {
+    let fonts = fonts();
+    let palette = Palette::light();
+    let blocks = vec![
+        Block::Paragraph(vec![
+            Inline::plain("Look: "),
+            Inline::Image {
+                data: png(80, 40),
+                width: None,
+                height: None,
+            },
+            Inline::plain(" here"),
+        ]),
+        para("next"),
+    ];
+    let (pages, _) = layout::layout(&blocks, None, 500.0, None, &fonts, &palette);
+    let items = &pages[0].items;
+    let (ix, iy, iw, ih) = items
+        .iter()
+        .find_map(|i| match i {
+            Item::Image { x, y, w, h, .. } => Some((*x, *y, *w, *h)),
+            _ => None,
+        })
+        .expect("the picture is drawn");
+    assert_eq!((iw, ih), (80.0, 40.0));
+    let run = |t: &str| {
+        items
+            .iter()
+            .find_map(|i| match i {
+                Item::Text(r) if r.text.contains(t) => Some((r.x, r.y)),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{t} not drawn"))
+    };
+    let (look_x, look_y) = run("Look");
+    let (here_x, here_y) = run("here");
+    assert!(look_x < ix && ix + iw < here_x, "between the words");
+    assert!((look_y - here_y).abs() < 0.01, "one line");
+    assert!((iy + ih - look_y).abs() < 0.01, "the foot on the baseline");
+    // The line's top is the picture's: it starts where the page does, and
+    // the words sit a picture's height down.
+    assert!(iy.abs() < 0.01, "the line rises to hold the picture: {iy}");
+    assert!(look_y >= ih);
+}
+
+/// A picture wider than the line is drawn as wide as the line, its ratio
+/// kept, and its size hint is honoured as a block image's is.
+#[test]
+fn a_picture_among_words_is_capped_at_the_line_and_takes_its_hint() {
+    let fonts = fonts();
+    let palette = Palette::light();
+    let blocks = vec![Block::Paragraph(vec![
+        Inline::plain("a "),
+        Inline::Image {
+            data: png(1000, 100),
+            width: None,
+            height: None,
+        },
+        Inline::plain(" b "),
+        Inline::Image {
+            data: png(80, 40),
+            width: Some(20.0),
+            height: None,
+        },
+    ])];
+    let (pages, _) = layout::layout(&blocks, None, 500.0, None, &fonts, &palette);
+    let sizes: Vec<(f32, f32)> = pages[0]
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Image { w, h, .. } => Some((*w, *h)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sizes, [(500.0, 50.0), (20.0, 10.0)]);
+}
+
 #[test]
 fn an_image_is_drawn_into_the_pdf() {
     let fonts = fonts();

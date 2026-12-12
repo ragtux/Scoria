@@ -159,6 +159,7 @@ pub fn value_text(text: &str, ty: PropertyType, next_id: &mut usize) -> RichText
             text: shown,
             runs,
             links,
+            images: Vec::new(),
         };
     }
     if ty == PropertyType::Tags {
@@ -191,6 +192,7 @@ pub fn value_text(text: &str, ty: PropertyType, next_id: &mut usize) -> RichText
         text: text.to_string(),
         runs,
         links,
+        images: Vec::new(),
     }
 }
 

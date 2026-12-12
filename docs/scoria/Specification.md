@@ -2843,7 +2843,50 @@ shapes the bytes before it on the line through the same Live Preview display
 the line would get -- `- ` as `•`, `- [ ] ` as its box, `> ` as nothing plus
 its bar -- paints that at the widget's foot, and draws the embed after it. The
 lazy-continuation case (an embed sharing its paragraph with text) is the
-inline-placement case and is still drawn as the line's text.
+inline-placement case, [[#Image embeds that share a line with text]] since
+2026-12-11: its line `  ![[pic.png]]` draws the picture at the item's indent.
+
+## Image embeds that share a line with text
+
+What is observed, and what it rests on: the corpus (`crates/scoria-markdown/tests/corpus`,
+`edge/Probe Embeds`) has Obsidian put an embed written among words **inside the paragraph's
+`<p>`**, between them -- `<p>Markdown image external <img alt="ext" src="https://…"> and
+absolute <span alt="abs" src="/root.png" class="internal-embed is-loaded file-embed
+mod-empty-attachment">“/root.png” could not be found.</span>…</p>`, a missing `![[img-1.png|200]]`
+the same span with `width="200"` on it. The 2026-10-18 pass above saw a remote image mid-sentence
+the same way (`<p>Text before <img …> and text after…</p>`), and the 2026-11-04 pass saw Live
+Preview's image as an inline-flex `span.internal-embed.image-embed` in its line, which grows to
+the picture with the text on the picture's baseline at its foot. The corpus holds no vault image
+that resolved, and nothing measured a picture among words in a heading or a table cell: those
+follow from the same `<p>`-like inline content (a heading's and a cell's are), not from a probe.
+
+Scoria (2026-12-11):
+
+- **Which embeds flow.** A picture -- a vault image, an `http(s):` image, or a missing image
+  (its target has an image extension) -- that shares its line of the paragraph with anything
+  that is not blank: words, a link, another picture. One alone on its line stays the block it
+  was, on a row of its own (Obsidian's `<br><img>`), and so does every note, PDF, base, canvas,
+  audio or video embed, wherever it is written. Under "Strict line breaks" a soft break joins
+  the lines, so only a hard break leaves a picture alone. In a heading, a table cell, a
+  callout's title and a link's text every picture flows, `[![ci](https://…/badge.svg)](https://…)`
+  being a picture that follows the link.
+- **Size.** `|W` keeps the picture's ratio, `|WxH` is that box, no hint is the picture's own
+  size (a vault image's read from its header when the note is built), and nothing is ever wider
+  than the text (`max-width: 100%`). A remote image with no hint takes its size when it loads.
+- **Placement.** The picture's foot is on the text's baseline and its line grows to hold it; the
+  words of the line stand at the line's foot. A missing image is the "could not be found" box,
+  its foot on the line's.
+- **Reading view.** The paragraph flows as a wrapping row of words and pictures; a selection,
+  a click on a link and a hover over one are the paragraph's, and copying across a picture
+  copies the words around it and nothing for the picture.
+- **Live Preview.** A picture no cursor touches is drawn over a run of no-break spaces its width;
+  a cursor touching its source shows the source, as a block image embed's does, and the
+  pictures beside it stay drawn. A click on the picture lands at one end of its source, which
+  reveals it. Every wrapped row of a line with a picture is as tall as the line's tallest
+  picture needs, where Obsidian grows only the row the picture is on. A remote
+  picture that failed to load shows its source.
+- **Export to PDF** prints the picture among the words, its line as tall as it; a remote or
+  missing one is its alt text or name, muted.
 
 ## Observed UI rules, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -12745,7 +12788,9 @@ front of it, the bottom half under its whole section.
 `![[PLMCRZY Mindmap.canvas]]` with `#day4` on the next line, one paragraph, is drawn in Live
 Preview as the canvas with the tag under it, as the reading view draws it (the gate vault's
 daily note, by hand). Scoria draws an embed that has a source line to itself; one sharing its
-line with text stays source, which Obsidian was not asked about.
+line with text stays source, which Obsidian was not asked about. A picture sharing its line is
+drawn in the line since 2026-12-11 ([[#Image embeds that share a line with text]]); any other
+embed there still stays source.
 
 ### Not settled: day 2
 - What a drop on a folded Outline row does, and what a section with no blank line after it

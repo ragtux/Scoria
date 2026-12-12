@@ -81,6 +81,14 @@ pub enum Inline {
     Math(String),
     /// A line break.
     Break,
+    /// A picture among the words: an image file's bytes and the size the
+    /// note asks for, as [`Block::Image`] has them. It stands on the
+    /// baseline and makes its line as tall as itself.
+    Image {
+        data: Arc<Vec<u8>>,
+        width: Option<f32>,
+        height: Option<f32>,
+    },
 }
 
 impl Inline {
