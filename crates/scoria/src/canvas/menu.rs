@@ -1,10 +1,10 @@
 //! The canvas's menus: a row of icon buttons that floats above the
-//! selection (and sits at the bottom of the view as the card menu), and the
-//! right-click list anchored at the pointer.
+//! selection, and the lists anchored at the pointer (the right-click lists)
+//! or at a button (the floating row's submenus, the quick settings).
 //!
-//! This is the mechanism only. Which items Obsidian shows in each menu is
-//! being probed; the lists `view.rs` builds from these pieces are
-//! placeholders until that list arrives. Every button names an item id that
+//! This is the mechanism only. What each menu holds is
+//! `scoria_canvas::menus`, Obsidian 1.14.5's lists as observed less the
+//! rows Scoria cannot carry out. Every button names an item id that
 //! [`CanvasView::menu_pick`] dispatches on, so a menu's contents are a
 //! `Vec` of items and nothing else.
 
@@ -12,33 +12,22 @@ use crate::assets::icon;
 use crate::canvas::view::CanvasView;
 use crate::theme::Theme;
 use gpui::{
-    anchored, deferred, div, prelude::*, px, AnyElement, AnyView, App, Context, Div, Pixels, Point,
-    Render, SharedString, Window,
+    anchored, deferred, div, prelude::*, px, Anchor, AnyElement, AnyView, App, Context, Div,
+    Pixels, Point, Render, SharedString, Window,
 };
 
 /// A button in an icon row: the id the pick reports, its Lucide icon, and
 /// the tooltip.
-#[derive(Debug, Clone, Copy)]
-pub struct IconItem {
-    pub id: &'static str,
-    pub icon: &'static str,
-    pub label: &'static str,
-}
+pub type IconItem = scoria_canvas::menus::RowItem;
 
-/// An entry of a right-click list: the id the pick reports and its text.
-#[derive(Debug, Clone, Copy)]
-pub struct ListItem {
-    pub id: &'static str,
-    pub label: &'static str,
-}
+/// An entry of a list: the id the pick reports, its text, and its check.
+pub type ListItem = scoria_canvas::menus::Entry;
 
 /// A button of an icon row, screen pixels.
 pub const ICON_BUTTON: f32 = 32.0;
 /// Gap between buttons and the row's padding.
 pub const ICON_GAP: f32 = 0.0;
 pub const ICON_PAD: f32 = 0.0;
-/// A list entry whose label is this draws a separator line instead.
-pub const SEPARATOR: &str = "---";
 
 /// The width an icon row of `n` buttons takes.
 pub fn icon_row_width(n: usize) -> f32 {
@@ -131,11 +120,13 @@ pub fn icon_row(
     row
 }
 
-/// The right-click list at `position`, drawn over everything else in the
-/// style of the file explorer's menu. A press outside it closes it.
+/// A list with its corner at `position` (window pixels), drawn over
+/// everything else in the style of the file explorer's menu: a checked
+/// row carries a check at its right. A press outside it closes it.
 pub fn context_menu(
     items: &[ListItem],
     position: Point<Pixels>,
+    corner: Anchor,
     theme: &Theme,
     cx: &mut Context<CanvasView>,
 ) -> AnyElement {
@@ -156,7 +147,7 @@ pub fn context_menu(
         .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_context_menu(cx)));
     for (ix, item) in items.iter().enumerate() {
         let id = item.id;
-        if item.label == SEPARATOR {
+        if item.is_separator() {
             list = list.child(
                 div()
                     .my_1()
@@ -168,6 +159,11 @@ pub fn context_menu(
         list = list.child(
             div()
                 .id(("canvas-context-item", ix))
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_4()
                 .px_3()
                 .py_1()
                 .cursor_pointer()
@@ -176,11 +172,17 @@ pub fn context_menu(
                     this.close_context_menu(cx);
                     this.menu_pick(id, window, cx);
                 }))
-                .child(item.label),
+                .child(item.label)
+                // `mod-checked`: a `lucide-check` after the title.
+                .children(
+                    item.checked
+                        .then(|| icon("check", 14.0, theme.tokens.text_normal)),
+                ),
         );
     }
     deferred(
         anchored()
+            .anchor(corner)
             .position(position)
             .snap_to_window_with_margin(px(8.))
             .child(list),

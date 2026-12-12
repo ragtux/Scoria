@@ -2032,3 +2032,268 @@ fn a_card_sent_to_the_back_is_first_in_the_array() {
     );
     assert_eq!(scene.selection.nodes, vec![id]);
 }
+
+// ---- the menus' operations (#48) -------------------------------------------------
+
+/// The probe's three cards (1.14.5, `align-geometry`): box x 2600..3060,
+/// y 0..460, all selected, in file order a1, a2, a3.
+fn align_fixture() -> Scene {
+    let mut scene = Scene::new(canvas(
+        vec![
+            card("a1", 2600.0, 0.0, 160.0, 80.0),
+            card("a2", 2820.0, 160.0, 240.0, 60.0),
+            card("a3", 2660.0, 320.0, 120.0, 140.0),
+        ],
+        vec![],
+    ));
+    scene.selection.nodes = vec!["a3".into(), "a1".into(), "a2".into()];
+    scene
+}
+
+fn aligned(how: Align) -> Vec<(f64, f64, f64, f64)> {
+    let mut scene = align_fixture();
+    let before = scene.canvas.clone();
+    scene.begin();
+    scene.align_selection(how);
+    scene.commit();
+    let after = ["a1", "a2", "a3"]
+        .iter()
+        .map(|id| {
+            let r = rect_of(&scene, id);
+            (r.x, r.y, r.width, r.height)
+        })
+        .collect();
+    // One undo step, and undo puts the ragged layout back exactly.
+    assert_eq!(scene.undo_depth(), 1, "{how:?}");
+    assert!(scene.undo());
+    assert_eq!(scene.canvas, before, "{how:?}");
+    after
+}
+
+#[test]
+fn align_matches_obsidians_numbers_for_the_probes_three_cards() {
+    use Align::*;
+    type Card = (f64, f64, f64, f64);
+    let table: [(Align, [Card; 3]); 12] = [
+        (
+            Left,
+            [
+                (2600., 0., 160., 80.),
+                (2600., 160., 240., 60.),
+                (2600., 320., 120., 140.),
+            ],
+        ),
+        (
+            Center,
+            [
+                (2750., 0., 160., 80.),
+                (2710., 160., 240., 60.),
+                (2770., 320., 120., 140.),
+            ],
+        ),
+        (
+            Right,
+            [
+                (2900., 0., 160., 80.),
+                (2820., 160., 240., 60.),
+                (2940., 320., 120., 140.),
+            ],
+        ),
+        (
+            Top,
+            [
+                (2600., 0., 160., 80.),
+                (2820., 0., 240., 60.),
+                (2660., 0., 120., 140.),
+            ],
+        ),
+        (
+            Middle,
+            [
+                (2600., 190., 160., 80.),
+                (2820., 200., 240., 60.),
+                (2660., 160., 120., 140.),
+            ],
+        ),
+        (
+            Bottom,
+            [
+                (2600., 380., 160., 80.),
+                (2820., 400., 240., 60.),
+                (2660., 320., 120., 140.),
+            ],
+        ),
+        (
+            Row,
+            [
+                (2600., 0., 160., 80.),
+                (2780., 0., 240., 60.),
+                (3040., 0., 120., 140.),
+            ],
+        ),
+        (
+            Column,
+            [
+                (2600., 0., 160., 80.),
+                (2600., 100., 240., 60.),
+                (2600., 180., 120., 140.),
+            ],
+        ),
+        (
+            DistributeHorizontal,
+            [
+                (2600., 0., 160., 80.),
+                (2820., 160., 240., 60.),
+                (2730., 320., 120., 140.),
+            ],
+        ),
+        (
+            DistributeVertical,
+            [
+                (2600., 0., 160., 80.),
+                (2820., 170., 240., 60.),
+                (2660., 320., 120., 140.),
+            ],
+        ),
+        (
+            JustifyHorizontal,
+            [
+                (2600., 0., 460., 80.),
+                (2600., 160., 460., 60.),
+                (2600., 320., 460., 140.),
+            ],
+        ),
+        (
+            JustifyVertical,
+            [
+                (2600., 0., 160., 460.),
+                (2820., 0., 240., 460.),
+                (2660., 0., 120., 460.),
+            ],
+        ),
+    ];
+    for (how, want) in table {
+        assert_eq!(aligned(how), want.to_vec(), "{how:?}");
+    }
+}
+
+#[test]
+fn arranging_follows_the_files_order_not_the_selections() {
+    // The selection lists a3 first; the row still starts with a1.
+    let row = aligned(Align::Row);
+    assert!(row[0].0 < row[1].0 && row[1].0 < row[2].0);
+}
+
+#[test]
+fn align_moves_only_the_selected_nodes() {
+    let mut scene = align_fixture();
+    scene.canvas.nodes.push(card("x", 0.0, 900.0, 50.0, 50.0));
+    scene.align_selection(Align::Left);
+    assert_eq!(rect_of(&scene, "x"), Rect::new(0.0, 900.0, 50.0, 50.0));
+    // Nothing selected: nothing to align.
+    scene.selection.clear();
+    let before = scene.canvas.clone();
+    scene.align_selection(Align::Right);
+    assert_eq!(scene.canvas, before);
+}
+
+#[test]
+fn line_direction_sets_and_reads_the_arrows() {
+    let mut scene = two_cards();
+    scene.selection = Selection::only_edge("ab");
+    assert_eq!(
+        scene.selection_direction(),
+        Some(Direction::Unidirectional),
+        "a new edge points at its `to` end"
+    );
+    for d in Direction::ALL {
+        scene.begin();
+        scene.set_selection_direction(d);
+        scene.commit();
+        assert_eq!(scene.selection_direction(), Some(d));
+        assert_eq!(edge_ends(scene.edge("ab").unwrap()), d.ends());
+    }
+    // An arrow at the `from` end alone is none of the three rows.
+    let e = scene.edge_mut("ab").unwrap();
+    e.from_end = Some(EndStyle::Arrow);
+    e.to_end = Some(EndStyle::None);
+    assert_eq!(scene.selection_direction(), None);
+    // Back to unidirectional writes neither end's key.
+    scene.set_selection_direction(Direction::Unidirectional);
+    let e = scene.edge("ab").unwrap();
+    assert_eq!((e.from_end, e.to_end), (None, None));
+}
+
+#[test]
+fn edit_label_on_an_edge_and_a_group_is_one_undo_step_each() {
+    let mut scene = Scene::new(canvas(
+        vec![
+            group("g", -50.0, -50.0, 600.0, 300.0),
+            card("a", 0.0, 0.0, 100.0, 100.0),
+            card("b", 300.0, 0.0, 100.0, 100.0),
+        ],
+        vec![sided("ab", "a", Side::Right, "b", Side::Left)],
+    ));
+    scene.begin();
+    scene.set_edge_label("ab", "flows to");
+    scene.commit();
+    scene.begin();
+    scene.set_group_label("g", "Stage one");
+    scene.commit();
+    assert_eq!(scene.edge("ab").unwrap().label.as_deref(), Some("flows to"));
+    assert_eq!(scene.node("g").unwrap().label.as_deref(), Some("Stage one"));
+    assert_eq!(scene.undo_depth(), 2);
+    assert!(scene.undo());
+    assert_eq!(scene.node("g").unwrap().label, None);
+    assert!(scene.undo());
+    assert_eq!(scene.edge("ab").unwrap().label, None);
+}
+
+/// The probe's `convert-to-file`: `t1` ("Text card", 220 by 120 at the
+/// origin, the `from` end of a labelled edge) became a file card.
+#[test]
+fn convert_to_file_replaces_the_card_in_place_and_rewires_its_edges() {
+    let mut labelled = sided("e1", "t1", Side::Right, "t2", Side::Left);
+    labelled.label = Some("labelled".into());
+    let mut scene = Scene::new(canvas(
+        vec![
+            group("g1", 1800.0, 0.0, 520.0, 360.0),
+            card("t1", 0.0, 0.0, 220.0, 120.0),
+            card("t2", 640.0, 0.0, 220.0, 120.0),
+        ],
+        vec![labelled, sided("e2", "t2", Side::Bottom, "t1", Side::Top)],
+    ));
+    scene.selection = Selection::only_node("t1");
+    let before = scene.canvas.clone();
+    scene.begin();
+    let new = scene
+        .replace_with_file_card("t1", "Untitled.md")
+        .expect("a text card converts");
+    scene.commit();
+    assert_eq!(new.len(), 16);
+    assert!(new.chars().all(|c| c.is_ascii_hexdigit()));
+    assert_eq!(ids(&scene.canvas), vec!["g1", new.as_str(), "t2"]);
+    assert_eq!(scene.selection, Selection::only_node(&new));
+    let e1 = scene.edge("e1").unwrap();
+    assert_eq!(
+        (e1.from_node.as_str(), e1.label.as_deref()),
+        (new.as_str(), Some("labelled"))
+    );
+    assert_eq!(scene.edge("e2").unwrap().to_node, new);
+    // The bytes Obsidian wrote for the node: a made node's key order.
+    let json = scene.to_json();
+    let line = format!(
+        "{{\"id\":\"{new}\",\"x\":0,\"y\":0,\"width\":220,\"height\":120,\"type\":\"file\",\"file\":\"Untitled.md\"}}"
+    );
+    assert!(json.contains(&line), "{json}");
+    assert!(json.contains(&format!(
+        "{{\"id\":\"e1\",\"fromNode\":\"{new}\",\"fromSide\":\"right\",\"toNode\":\"t2\",\"toSide\":\"left\",\"label\":\"labelled\"}}"
+    )));
+    // One step, and undo restores the text card and its edges.
+    assert!(scene.undo());
+    assert_eq!(scene.canvas, before);
+    // Only a text card converts.
+    assert_eq!(scene.replace_with_file_card("g1", "X.md"), None);
+    assert_eq!(scene.replace_with_file_card("nope", "X.md"), None);
+    assert_eq!(scene.canvas, before);
+}

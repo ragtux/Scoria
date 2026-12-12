@@ -16,18 +16,21 @@
 
 use crate::assets::icon;
 use crate::canvas::cards::{Cards, TaskOrigin};
-use crate::canvas::menu::{self, IconItem, ListItem};
+use crate::canvas::menu::{self, ListItem};
 use crate::editor::{Editor, EditorEvent};
+use crate::file_menu::Pick;
 use crate::reading::TaskMarker;
+use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use crate::workspace::VaultState;
 use gpui::{
-    actions, canvas, div, fill, point, prelude::*, px, size, AnyElement, App, AvailableSpace,
-    Bounds, ClipboardItem, Context, Corners, CursorStyle, DispatchPhase, Edges, Entity,
-    EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, KeyDownEvent,
+    actions, canvas, div, fill, point, prelude::*, px, size, Anchor, AnyElement, App,
+    AvailableSpace, Bounds, ClipboardItem, Context, Corners, CursorStyle, DispatchPhase, Edges,
+    Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, KeyDownEvent,
     KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent,
     Pixels, Render, ScrollWheelEvent, SharedString, Subscription, TextAlign, Window,
 };
+use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
 use scoria_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
@@ -185,6 +188,13 @@ pub enum CanvasEvent {
     /// its chooser over the vault's files and hands the pick back to
     /// [`CanvasView::add_file_card_at_center`].
     PickFile(FilePick),
+    /// A text card's "Convert to file...": the workspace asks for the name
+    /// and hands the written note back to [`CanvasView::convert_to_file`].
+    ConvertToFile,
+    /// A file card's row that acts on its file, not on the canvas (Rename...,
+    /// Move file to..., Bookmark..., the open and reveal rows): the
+    /// workspace runs it as its file menu runs the same row.
+    FileAction(String, Pick),
 }
 
 /// Which files a vault pick offers.
@@ -282,6 +292,21 @@ pub struct CanvasView {
     pub editing: Option<String>,
     /// The right-click menu: where it was opened and what it is about.
     context_menu: Option<(gpui::Point<Pixels>, ContextTarget)>,
+    /// A submenu or the quick settings: its corner, and which corner that is.
+    popup: Option<(gpui::Point<Pixels>, Anchor, Popup)>,
+    /// "Read-only" from the quick settings: per view and never written
+    /// (observed: `canvas.json` does not take it). The canvas can be looked
+    /// at, selected and zoomed; nothing that edits it runs, and the menus
+    /// drop their editing rows.
+    read_only: bool,
+    /// "Edit label" on a group or an edge.
+    label_edit: Option<LabelEdit>,
+    /// Where the floating row was drawn this frame, window pixels: a
+    /// submenu opens under its button.
+    row_origin: std::cell::Cell<Option<gpui::Point<Pixels>>>,
+    /// Where each edge's label pill was painted this frame, window pixels:
+    /// a right click on one opens nothing (observed).
+    edge_label_hits: std::cell::RefCell<Vec<(String, Bounds<Pixels>)>>,
     /// The "Set color" swatches are open under the floating menu.
     palette_open: bool,
     /// Where each group's label pill was painted this frame, in window
@@ -333,17 +358,30 @@ enum Hit {
     Edge(String),
 }
 
-/// What a right-click landed on.
+/// A list opened from a button rather than by a right click: the floating
+/// row's two submenus and the gear's quick settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ContextTarget {
-    Card,
-    Cards,
-    Edge,
-    Background,
-    /// The rectangle a Ctrl+drag drew, with "Show menu" picked.
-    Creation,
-    /// A connector dropped on empty background: what to make at its end.
-    Connection,
+enum Popup {
+    Direction,
+    Align,
+    QuickSettings,
+}
+
+/// The label an "Edit label" is typing into.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LabelTarget {
+    Edge(String),
+    Group(String),
+}
+
+/// "Edit label" under way: a field over the label, committed by Enter or a
+/// press elsewhere on the canvas, dropped by Escape.
+struct LabelEdit {
+    target: LabelTarget,
+    input: Entity<TextInput>,
+    /// The field has not had the keyboard yet: the next render gives it.
+    focus: bool,
+    _subscription: Subscription,
 }
 
 impl EventEmitter<CanvasEvent> for CanvasView {}
@@ -395,6 +433,11 @@ impl CanvasView {
             announce_viewport: false,
             editing: None,
             context_menu: None,
+            popup: None,
+            read_only: false,
+            label_edit: None,
+            row_origin: std::cell::Cell::new(None),
+            edge_label_hits: std::cell::RefCell::new(Vec::new()),
             palette_open: false,
             label_hits: std::cell::RefCell::new(Vec::new()),
             card_editor: None,
@@ -603,6 +646,9 @@ impl CanvasView {
 
     /// Flips the task marker at `marker` in a text card and saves.
     fn toggle_node_task(&mut self, id: &str, marker: TaskMarker, cx: &mut Context<Self>) {
+        if !self.editable() {
+            return;
+        }
         let Some(text) = self
             .scene
             .node(id)
@@ -625,9 +671,11 @@ impl CanvasView {
     /// edge dropped on empty space all just set `editing`.
     fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let wanted = self.editing.clone().filter(|id| {
-            self.scene
-                .node(id)
-                .is_some_and(|n| n.kind == NodeType::Text)
+            !self.read_only
+                && self
+                    .scene
+                    .node(id)
+                    .is_some_and(|n| n.kind == NodeType::Text)
         });
         if self.card_editor.as_ref().map(|c| &c.id) == wanted.as_ref() {
             return;
@@ -716,6 +764,9 @@ impl CanvasView {
 
     /// Enter on one selected text card opens it for editing.
     fn edit_selected(&mut self, _: &EditSelected, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.editable() {
+            return;
+        }
         if let [id] = self.scene.selection.nodes.as_slice() {
             if self
                 .scene
@@ -731,7 +782,7 @@ impl CanvasView {
     // ---- input: keyboard ----
 
     fn delete_selection(&mut self, _: &DeleteSelection, _: &mut Window, cx: &mut Context<Self>) {
-        if self.scene.selection.is_empty() {
+        if self.scene.selection.is_empty() || !self.editable() {
             return;
         }
         self.scene.begin();
@@ -746,13 +797,13 @@ impl CanvasView {
     }
 
     fn undo(&mut self, _: &Undo, _: &mut Window, cx: &mut Context<Self>) {
-        if self.scene.undo() {
+        if self.editable() && self.scene.undo() {
             self.edited(cx);
         }
     }
 
     fn redo(&mut self, _: &Redo, _: &mut Window, cx: &mut Context<Self>) {
-        if self.scene.redo() {
+        if self.editable() && self.scene.redo() {
             self.edited(cx);
         }
     }
@@ -760,7 +811,7 @@ impl CanvasView {
     fn clear_selection(&mut self, _: &ClearSelection, _: &mut Window, cx: &mut Context<Self>) {
         // An open context menu goes first, one layer per press.
         self.pending_connect = None;
-        if self.context_menu.take().is_some() {
+        if self.context_menu.take().is_some() | self.popup.take().is_some() {
             cx.notify();
             return;
         }
@@ -786,7 +837,7 @@ impl CanvasView {
     }
 
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        if self.scene.selection.nodes.is_empty() {
+        if self.scene.selection.nodes.is_empty() || !self.editable() {
             return;
         }
         self.copy(&Copy, window, cx);
@@ -796,6 +847,9 @@ impl CanvasView {
     /// JSON Canvas text pastes as cards around the middle of the view; any
     /// other text becomes one new card there.
     fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.editable() {
+            return;
+        }
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
             return;
         };
@@ -826,7 +880,7 @@ impl CanvasView {
     }
 
     fn group_selection(&mut self, _: &GroupSelection, _: &mut Window, cx: &mut Context<Self>) {
-        if self.scene.selection.nodes.is_empty() {
+        if self.scene.selection.nodes.is_empty() || !self.editable() {
             return;
         }
         self.scene.begin();
@@ -838,7 +892,7 @@ impl CanvasView {
     /// An arrow key moves the selection one grid step, Shift five, as
     /// Obsidian's view scope binds them.
     fn nudge(&mut self, dx: f64, dy: f64, cx: &mut Context<Self>) {
-        if self.scene.selection.nodes.is_empty() {
+        if self.scene.selection.nodes.is_empty() || !self.editable() {
             return;
         }
         self.scene.begin();
@@ -968,17 +1022,185 @@ impl CanvasView {
     }
 
     /// Turns a text card into a file card over `path`, after the workspace
-    /// wrote the note: the geometry and colour stay, the text goes.
+    /// wrote the note: the card is replaced by a new one with a fresh id in
+    /// its place, and its edges follow ([`Scene::replace_with_file_card`]).
     pub fn convert_to_file(&mut self, id: &str, path: &str, cx: &mut Context<Self>) {
         self.editing = None;
         self.scene.begin();
-        if let Some(node) = self.scene.node_mut(id) {
-            node.kind = NodeType::File;
-            node.file = Some(path.to_string());
-            node.text = None;
-        }
+        self.scene.replace_with_file_card(id, path);
         self.scene.commit();
         self.edited(cx);
+    }
+
+    /// Whether the canvas may be edited: not while "Read-only" is on.
+    fn editable(&self) -> bool {
+        !self.read_only
+    }
+
+    /// The one selected node: a file card's file or a link card's address
+    /// is what its rows act on.
+    fn selected_target(&self) -> Option<&Node> {
+        let [id] = self.scene.selection.nodes.as_slice() else {
+            return None;
+        };
+        self.scene.node(id)
+    }
+
+    /// "Edit label" on the one selected group or edge: a field over the
+    /// label, holding the label as it is.
+    fn start_label_edit(&mut self, cx: &mut Context<Self>) {
+        let sel = &self.scene.selection;
+        let (target, text) = match (sel.nodes.as_slice(), sel.edges.as_slice()) {
+            ([id], []) => match self.scene.node(id) {
+                Some(n) if n.kind == NodeType::Group => {
+                    (LabelTarget::Group(id.clone()), n.label.clone())
+                }
+                _ => return,
+            },
+            ([], [id]) => match self.scene.edge(id) {
+                Some(e) => (LabelTarget::Edge(id.clone()), e.label.clone()),
+                None => return,
+            },
+            _ => return,
+        };
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("", cx);
+            input.set_text(text.unwrap_or_default(), cx);
+            input.select_all(cx);
+            input
+        });
+        let subscription = cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::Submit => this.end_label_edit(true, cx),
+            InputEvent::Cancel => this.end_label_edit(false, cx),
+            _ => {}
+        });
+        self.label_edit = Some(LabelEdit {
+            target,
+            input,
+            focus: true,
+            _subscription: subscription,
+        });
+        cx.notify();
+    }
+
+    /// Ends "Edit label": `commit` writes what was typed as one undo step
+    /// (an emptied label is removed), otherwise the label stays as it was.
+    fn end_label_edit(&mut self, commit: bool, cx: &mut Context<Self>) {
+        let Some(edit) = self.label_edit.take() else {
+            return;
+        };
+        if commit && self.editable() {
+            let text = edit.input.read(cx).text().to_string();
+            self.scene.begin();
+            match &edit.target {
+                LabelTarget::Edge(id) => self.scene.set_edge_label(id, &text),
+                LabelTarget::Group(id) => self.scene.set_group_label(id, &text),
+            }
+            self.scene.commit();
+        }
+        self.edited(cx);
+    }
+
+    /// Whether "Edit label" is typing into the label of `id`.
+    fn label_edit_of(&self, id: &str) -> bool {
+        self.label_edit.as_ref().is_some_and(|e| match &e.target {
+            LabelTarget::Edge(x) | LabelTarget::Group(x) => x == id,
+        })
+    }
+
+    /// The field "Edit label" types into, over the label it edits: an
+    /// edge's at the curve's midpoint, a group's above its frame's corner.
+    fn render_label_edit(&self, theme: &Theme) -> Option<AnyElement> {
+        let edit = self.label_edit.as_ref()?;
+        const WIDTH: f32 = 200.0;
+        const HEIGHT: f32 = 30.0;
+        let (left, top) = match &edit.target {
+            LabelTarget::Edge(id) => {
+                let edge = self.scene.edge(id)?;
+                let (path, _, _) = self.edge_geometry(edge)?;
+                let m = self.viewport.to_screen(path.midpoint(), self.size());
+                (m.x as f32 - WIDTH / 2.0, m.y as f32 - HEIGHT / 2.0)
+            }
+            LabelTarget::Group(id) => {
+                let r = self.screen_rect(&Rect::of(self.scene.node(id)?));
+                (r.x as f32, r.y as f32 - HEIGHT - LABEL_GAP as f32)
+            }
+        };
+        Some(
+            div()
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .w(px(WIDTH))
+                .h(px(HEIGHT))
+                .px_1()
+                .rounded(px(LABEL_RADIUS as f32))
+                .bg(theme.tokens.background_primary)
+                .border_1()
+                .border_color(theme.tokens.color_accent)
+                .occlude()
+                .child(edit.input.clone())
+                .into_any_element(),
+        )
+    }
+
+    /// The list a popup shows.
+    fn popup_items(&self, popup: Popup) -> Vec<ListItem> {
+        match popup {
+            Popup::Direction => menu_lists::direction_list(self.scene.selection_direction()),
+            Popup::Align => menu_lists::align_list(),
+            Popup::QuickSettings => menu_lists::quick_settings(self.menu_state()),
+        }
+    }
+
+    /// What the lists depend on besides their target.
+    fn menu_state(&self) -> menu_lists::State {
+        let options = self.options();
+        menu_lists::State {
+            read_only: self.read_only,
+            can_undo: self.scene.can_undo(),
+            snap_to_grid: options.snap_to_grid,
+            snap_to_objects: options.snap_to_objects,
+        }
+    }
+
+    /// Opens a floating row button's submenu under the button.
+    fn open_row_popup(&mut self, id: &str, popup: Popup, cx: &mut Context<Self>) {
+        if self.popup.is_some_and(|(_, _, p)| p == popup) {
+            self.popup = None;
+            cx.notify();
+            return;
+        }
+        let row = menu_lists::floating_row(&self.scene, self.read_only);
+        let ix = row.iter().position(|r| r.id == id).unwrap_or(0);
+        let origin = self.row_origin.get().unwrap_or(self.bounds.origin);
+        let at = point(
+            origin.x + px(ix as f32 * menu::ICON_BUTTON),
+            origin.y + px(menu::icon_row_height() + 4.0),
+        );
+        self.palette_open = false;
+        self.popup = Some((at, Anchor::TopLeft, popup));
+        cx.notify();
+    }
+
+    /// "Snap to grid" or "Snap to objects": the app-wide setting flipped
+    /// and written to `canvas.json`, both snap keys first, as Obsidian
+    /// writes it (observed: the first such click made the file).
+    fn toggle_snap(&mut self, grid: bool, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let mut next = state.canvas_options().clone();
+        let options = Options::from_config(&next);
+        if grid {
+            next.snap_to_grid = Some(!options.snap_to_grid);
+        } else {
+            next.snap_to_objects = Some(!options.snap_to_objects);
+        }
+        if let Err(err) = state.apply_setting(&crate::settings::SettingChange::Canvas(next)) {
+            eprintln!("canvas.json: {err}");
+        }
+        cx.notify();
     }
 
     /// Frames one node.
@@ -989,41 +1211,74 @@ impl CanvasView {
         }
     }
 
-    /// Cycles a selected edge's arrows the way Obsidian's "Line direction"
-    /// menu orders them: unidirectional, bidirectional, nondirectional.
-    fn cycle_edge_direction(&mut self, cx: &mut Context<Self>) {
-        let ids = self.scene.selection.edges.clone();
-        if ids.is_empty() {
-            return;
-        }
-        self.scene.begin();
-        for id in ids {
-            let Some(e) = self.scene.edge(&id) else {
-                continue;
-            };
-            let (from, to) = (!matches!(edge_ends(e), (_, false)), edge_ends(e).0);
-            let (from_arrow, to_arrow) = match (edge_ends(e).0, edge_ends(e).1) {
-                (false, true) => (true, true),
-                (true, true) => (false, false),
-                _ => (false, true),
-            };
-            let _ = (from, to);
-            self.scene.set_edge_ends(&id, from_arrow, to_arrow);
-        }
-        self.scene.commit();
-        self.edited(cx);
-    }
-
-    /// What a floating-menu button or a context-menu entry does.
+    /// What a floating-menu button or a list row does.
     pub(crate) fn menu_pick(
         &mut self,
         id: &'static str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The rows that only look, open or change a setting run read-only
+        // too; everything else edits the canvas and does not.
+        let looks = matches!(
+            id,
+            "zoom"
+                | "copy"
+                | "follow"
+                | "open-tab"
+                | "open-window"
+                | "rename"
+                | "move"
+                | "bookmark"
+                | "default-app"
+                | "system-explorer"
+                | "reveal"
+                | "open-link"
+                | "copy-url"
+                | "snap-grid"
+                | "snap-objects"
+                | "read-only"
+        );
+        if !looks && !self.editable() {
+            return;
+        }
+        if let Some(how) = menu_lists::align_of(id) {
+            self.popup = None;
+            self.scene.begin();
+            self.scene.align_selection(how);
+            self.scene.commit();
+            self.edited(cx);
+            return;
+        }
+        if let Some(direction) = menu_lists::direction_of(id) {
+            self.popup = None;
+            self.scene.begin();
+            self.scene.set_selection_direction(direction);
+            self.scene.commit();
+            self.edited(cx);
+            return;
+        }
+        let file_pick = match id {
+            "open-tab" => Some(Pick::OpenInNewTab),
+            "open-window" => Some(Pick::OpenInNewWindow),
+            "rename" => Some(Pick::Rename),
+            "move" => Some(Pick::Move),
+            "bookmark" => Some(Pick::Bookmark),
+            "default-app" => Some(Pick::OpenInDefaultApp),
+            "system-explorer" => Some(Pick::ShowInSystemExplorer),
+            "reveal" => Some(Pick::RevealInNavigation),
+            _ => None,
+        };
+        if let Some(pick) = file_pick {
+            if let Some(file) = self.selected_target().and_then(|n| n.file.clone()) {
+                cx.emit(CanvasEvent::FileAction(file, pick));
+            }
+            return;
+        }
         match id {
             "remove" => self.delete_selection(&DeleteSelection, window, cx),
             "color" => {
+                self.popup = None;
                 self.palette_open = !self.palette_open;
                 cx.notify();
             }
@@ -1034,7 +1289,14 @@ impl CanvasView {
                     cx.notify();
                 }
             }
-            "direction" => self.cycle_edge_direction(cx),
+            "convert" => {
+                if self.selected_text_card().is_some() {
+                    cx.emit(CanvasEvent::ConvertToFile);
+                }
+            }
+            "direction" => self.open_row_popup(id, Popup::Direction, cx),
+            "align" => self.open_row_popup(id, Popup::Align, cx),
+            "edit-label" => self.start_label_edit(cx),
             "remove-label" => {
                 let ids = self.scene.selection.edges.clone();
                 self.scene.begin();
@@ -1043,6 +1305,29 @@ impl CanvasView {
                 }
                 self.scene.commit();
                 self.edited(cx);
+            }
+            "open-link" => {
+                if let Some(url) = self.selected_target().and_then(|n| n.url.clone()) {
+                    cx.emit(CanvasEvent::OpenLink(crate::reading::LinkTarget::External(
+                        url,
+                    )));
+                }
+            }
+            "copy-url" => {
+                if let Some(url) = self.selected_target().and_then(|n| n.url.clone()) {
+                    cx.write_to_clipboard(ClipboardItem::new_string(url));
+                }
+            }
+            "snap-grid" => self.toggle_snap(true, cx),
+            "snap-objects" => self.toggle_snap(false, cx),
+            "read-only" => {
+                self.read_only = !self.read_only;
+                if self.read_only {
+                    self.editing = None;
+                    self.palette_open = false;
+                    self.label_edit = None;
+                }
+                cx.notify();
             }
             "group" => self.group_selection(&GroupSelection, window, cx),
             "cut" => self.cut(&Cut, window, cx),
@@ -1110,8 +1395,9 @@ impl CanvasView {
         }
     }
 
+    /// Closes the right-click list and any popup.
     pub(crate) fn close_context_menu(&mut self, cx: &mut Context<Self>) {
-        if self.context_menu.take().is_some() {
+        if self.context_menu.take().is_some() | self.popup.take().is_some() {
             cx.notify();
         }
     }
@@ -1215,6 +1501,78 @@ impl CanvasView {
         .map(|ix| Hit::Edge(self.scene.canvas.edges[ix].id.clone()))
     }
 
+    /// What a right click at `position` does to the selection, and which
+    /// list it opens (1.14.5, `context-selection-rules`): on something
+    /// unselected the selection moves to it, inside a selection of several
+    /// objects it stays and the several-objects list opens, on the
+    /// background it is cleared. An edge's label opens nothing and leaves
+    /// nothing selected; a group answers by its label (and here its frame),
+    /// its body being background.
+    fn right_click(
+        &mut self,
+        position: gpui::Point<Pixels>,
+        local: CPoint,
+        at: CPoint,
+    ) -> Option<ContextTarget> {
+        let on_edge_label = self
+            .edge_label_hits
+            .borrow()
+            .iter()
+            .any(|(_, b)| b.contains(&position));
+        if on_edge_label {
+            self.scene.selection.clear();
+            return None;
+        }
+        let on_group_label = self
+            .label_hits
+            .borrow()
+            .iter()
+            .find(|(_, b)| b.contains(&position))
+            .map(|(id, _)| id.clone());
+        let hit = match on_group_label {
+            Some(id) => Some(Hit::Node(id)),
+            None => self.edge_or_node_at(local, at),
+        };
+        let Some(hit) = hit else {
+            self.scene.selection.clear();
+            self.editing = None;
+            return Some(ContextTarget::Background);
+        };
+        match &hit {
+            Hit::Edge(id) if !self.scene.selection.has_edge(id) => {
+                self.scene.selection = Selection::only_edge(id);
+            }
+            Hit::Node(id) if !self.scene.selection.has_node(id) => {
+                self.scene.selection = Selection::only_node(id);
+            }
+            _ => {}
+        }
+        let selection = &self.scene.selection;
+        if selection.nodes.len() + selection.edges.len() > 1 {
+            return Some(ContextTarget::Several);
+        }
+        Some(match hit {
+            Hit::Edge(_) => ContextTarget::Edge,
+            Hit::Node(id) => {
+                let node = self.scene.node(&id)?;
+                match node.kind {
+                    NodeType::Text => ContextTarget::Text,
+                    NodeType::Group => ContextTarget::Group,
+                    NodeType::Link => ContextTarget::Link,
+                    NodeType::File
+                        if node.file.as_deref().is_some_and(|f| {
+                            scoria_formats::FileKind::from_path(f)
+                                == scoria_formats::FileKind::Markdown
+                        }) =>
+                    {
+                        ContextTarget::Note
+                    }
+                    _ => ContextTarget::File,
+                }
+            }
+        })
+    }
+
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle, cx);
         let local = self.local(event.position);
@@ -1229,34 +1587,19 @@ impl CanvasView {
             return;
         }
         self.context_menu = None;
+        self.popup = None;
         self.pending_connect = None;
+        // A press anywhere on the canvas ends "Edit label" with what was
+        // typed, as a click away from Obsidian's label does.
+        if self.label_edit.is_some() {
+            self.end_label_edit(true, cx);
+        }
         if event.button == MouseButton::Right {
-            // What is under the pointer joins the selection (a card outside
-            // it replaces it), and the menu for that kind of thing opens.
-            let target = if let Some(ix) = self.edge_or_node_at(local, at) {
-                match ix {
-                    Hit::Edge(id) => {
-                        if !self.scene.selection.has_edge(&id) {
-                            self.scene.selection = Selection::only_edge(&id);
-                        }
-                        ContextTarget::Edge
-                    }
-                    Hit::Node(id) => {
-                        if !self.scene.selection.has_node(&id) {
-                            self.scene.selection = Selection::only_node(&id);
-                        }
-                        if self.scene.selection.nodes.len() > 1 {
-                            ContextTarget::Cards
-                        } else {
-                            ContextTarget::Card
-                        }
-                    }
-                }
-            } else {
-                ContextTarget::Background
-            };
-            self.menu_point = matches!(target, ContextTarget::Background).then_some(at);
-            self.context_menu = Some((event.position, target));
+            let target = self.right_click(event.position, local, at);
+            if let Some(target) = target {
+                self.menu_point = matches!(target, ContextTarget::Background).then_some(at);
+                self.context_menu = Some((event.position, target));
+            }
             cx.notify();
             return;
         }
@@ -1291,12 +1634,12 @@ impl CanvasView {
         }
         // The connector dots sit where the side-midpoint handles do, and
         // on a hovered card they are what is drawn there, so they win.
-        if let Some((from, side)) = self.connector_at(local) {
+        if let Some((from, side)) = self.connector_at(local).filter(|_| self.editable()) {
             self.drag = Some(Drag::Connect { from, side, to: at });
             cx.notify();
             return;
         }
-        if let Some((id, handle, origin)) = self.handle_at(local) {
+        if let Some((id, handle, origin)) = self.handle_at(local).filter(|_| self.editable()) {
             self.scene.begin();
             self.drag = Some(Drag::Resize {
                 id,
@@ -1313,7 +1656,7 @@ impl CanvasView {
             if self.editing.as_deref().is_some_and(|e| e != id) {
                 self.editing = None;
             }
-            if event.click_count == 2 && is_text {
+            if event.click_count == 2 && is_text && self.editable() {
                 // The text editing hook: see the field.
                 self.scene.selection = scoria_canvas::Selection::only_node(&id);
                 self.editing = Some(id);
@@ -1352,7 +1695,7 @@ impl CanvasView {
             return;
         }
         // The background.
-        if event.modifiers.secondary() {
+        if event.modifiers.secondary() && self.editable() {
             // Ctrl+drag (Cmd on macOS) draws the rectangle "Default Ctrl +
             // Drag behavior" acts on; a Ctrl+click with no drag does nothing.
             self.scene.selection.clear();
@@ -1361,7 +1704,7 @@ impl CanvasView {
             cx.notify();
             return;
         }
-        if event.click_count == 2 {
+        if event.click_count == 2 && self.editable() {
             // A new card is centred on the pointer, unsnapped, and opens
             // for editing (observed).
             let (w, h) = scoria_canvas::DEFAULT_CARD;
@@ -1427,7 +1770,8 @@ impl CanvasView {
             } => {
                 let total = CPoint::new(at.x - press.x, at.y - press.y);
                 let far = total.distance(CPoint::default()) * self.scale() >= DRAG_THRESHOLD;
-                if !moved && !far {
+                // Read-only: a press selects, and nothing moves.
+                if (!moved && !far) || !self.editable() {
                     return;
                 }
                 if !moved {
@@ -1644,6 +1988,9 @@ impl CanvasView {
 
     /// A click on one of the colour swatches above the selection.
     fn set_color(&mut self, color: Color, cx: &mut Context<Self>) {
+        if !self.editable() {
+            return;
+        }
         self.scene.begin();
         self.scene.set_selection_color(color);
         self.scene.commit();
@@ -1830,7 +2177,11 @@ impl CanvasView {
                     |window| content.element.paint(window, cx),
                 );
             }
-            if let Some(label) = node.label.as_deref().filter(|l| !l.is_empty()) {
+            let label = node
+                .label
+                .as_deref()
+                .filter(|l| !l.is_empty() && !self.label_edit_of(&node.id));
+            if let Some(label) = label {
                 let font = GROUP_LABEL_SIZE * ls;
                 if font < MIN_LABEL_PX {
                     continue;
@@ -1924,17 +2275,25 @@ impl CanvasView {
             return;
         }
         let visible = self.viewport.visible(self.size());
+        self.edge_label_hits.borrow_mut().clear();
         for edge in &self.scene.canvas.edges {
             let Some(label) = edge.label.as_deref().filter(|l| !l.is_empty()) else {
                 continue;
             };
+            // The field being typed into stands where the pill would.
+            if self.label_edit_of(&edge.id) {
+                continue;
+            }
             let Some((path, _, _)) = self.edge_geometry(edge) else {
                 continue;
             };
             if !path.bounds().inflate(ARROW).intersects(&visible) {
                 continue;
             }
-            self.paint_pill(label, path.midpoint(), theme, window, cx);
+            let bounds = self.paint_pill(label, path.midpoint(), theme, window, cx);
+            self.edge_label_hits
+                .borrow_mut()
+                .push((edge.id.clone(), bounds));
         }
     }
 
@@ -2016,7 +2375,14 @@ impl CanvasView {
     /// An edge label: text on a pill of the canvas background, centred on
     /// `at`; 20 units of text in 26 of line, padded 6, radius 4, all
     /// counter-scaled.
-    fn paint_pill(&self, text: &str, at: CPoint, theme: &Theme, window: &mut Window, cx: &mut App) {
+    fn paint_pill(
+        &self,
+        text: &str,
+        at: CPoint,
+        theme: &Theme,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Bounds<Pixels> {
         let ls = self.label_scale();
         let font = px((EDGE_LABEL_SIZE * ls) as f32);
         let line = shape_label(text, font, theme.tokens.text_normal, None, window);
@@ -2041,6 +2407,7 @@ impl CanvasView {
             window,
             cx,
         );
+        Bounds::new(origin, size(w, h))
     }
 
     fn paint_cards(
@@ -2303,14 +2670,30 @@ impl CanvasView {
             "fit" => self.zoom_to_fit(&ZoomToFit, window, cx),
             "undo" => self.undo(&Undo, window, cx),
             "redo" => self.redo(&Redo, window, cx),
+            // The quick settings, beside the gear (`quick-settings`).
+            "settings" => {
+                if self
+                    .popup
+                    .is_some_and(|(_, _, p)| p == Popup::QuickSettings)
+                {
+                    self.popup = None;
+                } else {
+                    let right = self.bounds.origin.x + self.bounds.size.width
+                        - px(CONTROL_MARGIN + CONTROL_BUTTON + 2.0 + 4.0);
+                    let top = self.bounds.origin.y + px(CONTROL_MARGIN);
+                    self.context_menu = None;
+                    self.popup = Some((point(right, top), Anchor::TopRight, Popup::QuickSettings));
+                }
+                cx.notify();
+            }
             _ => {}
         }
     }
 
     /// The control stack in the top-right corner, in Obsidian's four groups:
-    /// settings; zoom in, reset, fit, out; undo, redo; help. Settings and
-    /// help do nothing yet (the first opens Obsidian's snapping menu, the
-    /// second its help page).
+    /// settings; zoom in, reset, fit, out; undo, redo; help. Settings opens
+    /// the quick settings; help does nothing yet (Obsidian's opens its help
+    /// page).
     fn render_controls(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
         div()
             .absolute()
@@ -2321,7 +2704,7 @@ impl CanvasView {
             .gap(px(CONTROL_GAP))
             .child(self.control_group(
                 "canvas-settings",
-                &[("settings", "settings", false)],
+                &[("settings", "settings", true)],
                 theme,
                 cx,
             ))
@@ -2371,6 +2754,9 @@ impl CanvasView {
                 .when(enabled, |d| d.cursor_pointer())
                 .tooltip(menu::tooltip(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    if !this.editable() {
+                        return;
+                    }
                     // A pick from here goes to the middle of the view, not
                     // into a rectangle an abandoned Ctrl+drag left behind
                     // or to where a menu was last opened.
@@ -2448,76 +2834,35 @@ impl CanvasView {
     }
 
     /// The icon row floating above the selection, with Obsidian's items for
-    /// what is selected, and the colour swatches under it while "Set color"
-    /// is open. Hidden while a drag is under way.
+    /// what is selected (`scoria_canvas::menus::floating_row`), and the
+    /// colour swatches under it while "Set color" is open. Hidden while a
+    /// drag is under way.
     fn render_floating_menu(&self, theme: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.drag.is_some() || self.scene.selection.is_empty() || self.error.is_some() {
+        self.row_origin.set(None);
+        if self.drag.is_some() || self.error.is_some() || self.label_edit.is_some() {
             return None;
         }
-        const REMOVE: IconItem = IconItem {
-            id: "remove",
-            icon: "trash-2",
-            label: "Remove",
-        };
-        const COLOR: IconItem = IconItem {
-            id: "color",
-            icon: "palette",
-            label: "Set color",
-        };
-        const ZOOM: IconItem = IconItem {
-            id: "zoom",
-            icon: "maximize",
-            label: "Zoom to selection (Shift + 2)",
-        };
-        const EDIT: IconItem = IconItem {
-            id: "edit",
-            icon: "pencil",
-            label: "Edit",
-        };
-        const DIRECTION: IconItem = IconItem {
-            id: "direction",
-            icon: "arrow-left-right",
-            label: "Line direction",
-        };
-        const REMOVE_LABEL: IconItem = IconItem {
-            id: "remove-label",
-            icon: "type",
-            label: "Remove label",
-        };
-        const GROUP: IconItem = IconItem {
-            id: "group",
-            icon: "layout-template",
-            label: "Create group",
-        };
+        let items = menu_lists::floating_row(&self.scene, self.read_only);
+        if items.is_empty() {
+            return None;
+        }
         let nodes = &self.scene.selection.nodes;
         let edges = &self.scene.selection.edges;
-        let mut items = vec![REMOVE, COLOR, ZOOM];
-        let anchor_rect = if nodes.is_empty() && edges.len() == 1 {
-            let edge = self.scene.edge(&edges[0])?;
-            items.push(DIRECTION);
-            if edge.label.as_deref().is_some_and(|l| !l.is_empty()) {
-                items.push(REMOVE_LABEL);
-            }
-            let (path, _, _) = self.edge_geometry(edge)?;
-            let m = path.midpoint();
-            Rect::new(m.x, m.y, 0.0, 0.0)
-        } else if nodes.len() == 1 && edges.is_empty() {
-            let node = self.scene.node(&nodes[0])?;
-            if matches!(node.kind, NodeType::Text) {
-                items.push(EDIT);
-            }
-            if node.kind == NodeType::File
-                && node.file.as_deref().is_some_and(|f| {
-                    scoria_formats::FileKind::from_path(f) == scoria_formats::FileKind::Markdown
+        // Above the selected nodes, or above the middle of the selected
+        // edges when only edges are selected.
+        let anchor_rect = if nodes.is_empty() {
+            let mids: Vec<CPoint> = edges
+                .iter()
+                .filter_map(|id| self.scene.edge(id))
+                .filter_map(|e| self.edge_geometry(e))
+                .map(|(path, _, _)| path.midpoint())
+                .collect();
+            let first = mids.first()?;
+            mids.iter()
+                .fold(Rect::new(first.x, first.y, 0.0, 0.0), |r, m| {
+                    r.union(&Rect::new(m.x, m.y, 0.0, 0.0))
                 })
-            {
-                items.push(EDIT);
-            }
-            Rect::of(node)
         } else {
-            if nodes.len() > 1 {
-                items.push(GROUP);
-            }
             self.scene.selection_bounds()?
         };
         let r = self.screen_rect(&anchor_rect);
@@ -2527,6 +2872,10 @@ impl CanvasView {
         let left =
             ((r.x + r.width / 2.0) as f32 - width / 2.0).clamp(0.0, (view_w - width).max(0.0));
         let top = (r.y as f32 - MENU_RISE - height).max(0.0);
+        self.row_origin.set(Some(point(
+            self.bounds.origin.x + px(left),
+            self.bounds.origin.y + px(top),
+        )));
         let mut column = div()
             .absolute()
             .left(px(left))
@@ -2536,7 +2885,24 @@ impl CanvasView {
             .items_center()
             .gap(px(PALETTE_GAP))
             .child(menu::icon_row("canvas-menu", &items, theme, cx));
-        if self.palette_open {
+        if self.palette_open && !self.read_only {
+            // The colour every selected object shares, which Obsidian marks
+            // `is-active` (the default swatch on an uncoloured selection).
+            let colors: Vec<Color> = nodes
+                .iter()
+                .filter_map(|id| self.scene.node(id))
+                .map(|n| Color::parse(n.color.as_deref()))
+                .chain(
+                    edges
+                        .iter()
+                        .filter_map(|id| self.scene.edge(id))
+                        .map(|e| Color::parse(e.color.as_deref())),
+                )
+                .collect();
+            let active = colors
+                .first()
+                .copied()
+                .filter(|c| colors.iter().all(|x| x == c));
             let swatch = |ix: usize,
                           color: Color,
                           fill_color: Hsla,
@@ -2550,10 +2916,14 @@ impl CanvasView {
                     .cursor_pointer()
                     // `.canvas-color-picker-item`: a 2 px frame of the
                     // primary background, and a ring of its own colour under
-                    // the pointer.
+                    // the pointer and on the active one.
                     .bg(fill_color)
                     .border_2()
-                    .border_color(theme.tokens.background_primary)
+                    .border_color(if active == Some(color) {
+                        theme.tokens.text_normal
+                    } else {
+                        theme.tokens.background_primary
+                    })
                     .hover(move |s| s.border_color(fill_color))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.palette_open = false;
@@ -2589,135 +2959,26 @@ impl CanvasView {
         Some(column.into_any_element())
     }
 
-    /// The right-click menu for what was clicked, with Obsidian's entries
-    /// that Scoria can carry out.
+    /// The right-click list for what was clicked
+    /// (`scoria_canvas::menus::context_list`), or the popup a button
+    /// opened.
     fn render_context_menu(&self, theme: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if let Some((position, corner, popup)) = self.popup {
+            let items = self.popup_items(popup);
+            return Some(menu::context_menu(&items, position, corner, theme, cx));
+        }
         let (position, target) = self.context_menu?;
-        const SEP: ListItem = ListItem {
-            id: "",
-            label: menu::SEPARATOR,
-        };
-        let items: &[ListItem] = match target {
-            ContextTarget::Card => &[
-                ListItem {
-                    id: "zoom",
-                    label: "Zoom to selection",
-                },
-                ListItem {
-                    id: "edit",
-                    label: "Edit",
-                },
-                SEP,
-                ListItem {
-                    id: "cut",
-                    label: "Cut",
-                },
-                ListItem {
-                    id: "copy",
-                    label: "Copy",
-                },
-                SEP,
-                ListItem {
-                    id: "remove",
-                    label: "Remove",
-                },
-            ],
-            ContextTarget::Cards => &[
-                ListItem {
-                    id: "zoom",
-                    label: "Zoom to selection",
-                },
-                ListItem {
-                    id: "group",
-                    label: "Create group",
-                },
-                SEP,
-                ListItem {
-                    id: "cut",
-                    label: "Cut",
-                },
-                ListItem {
-                    id: "copy",
-                    label: "Copy",
-                },
-                ListItem {
-                    id: "paste",
-                    label: "Paste",
-                },
-                SEP,
-                ListItem {
-                    id: "remove",
-                    label: "Delete",
-                },
-            ],
-            ContextTarget::Edge => &[
-                ListItem {
-                    id: "follow",
-                    label: "Follow connection",
-                },
-                SEP,
-                ListItem {
-                    id: "remove",
-                    label: "Remove",
-                },
-            ],
-            ContextTarget::Background => &[
-                ListItem {
-                    id: "add-card",
-                    label: "Add card",
-                },
-                ListItem {
-                    id: "add-note",
-                    label: "Add note from vault",
-                },
-                ListItem {
-                    id: "add-media",
-                    label: "Add media from vault",
-                },
-                SEP,
-                ListItem {
-                    id: "undo",
-                    label: "Undo",
-                },
-                SEP,
-                ListItem {
-                    id: "paste",
-                    label: "Paste",
-                },
-            ],
-            // Obsidian's list is Add card, Add note from vault, Add media
-            // from vault, Add web page, Create group; Scoria has no web page
-            // card to make.
-            ContextTarget::Connection => &[
-                ListItem {
-                    id: "add-card",
-                    label: "Add card",
-                },
-                ListItem {
-                    id: "add-note",
-                    label: "Add note from vault",
-                },
-            ],
-            ContextTarget::Creation => &[
-                ListItem {
-                    id: "add-card",
-                    label: "Add card",
-                },
-                ListItem {
-                    id: "add-note",
-                    label: "Add note from vault",
-                },
-                ListItem {
-                    id: "add-media",
-                    label: "Add media from vault",
-                },
-                ListItem {
-                    id: "create-group",
-                    label: "Create group",
-                },
-            ],
-        };
-        Some(menu::context_menu(items, position, theme, cx))
+        let items = menu_lists::context_list(target, self.menu_state());
+        if items.is_empty() {
+            return None;
+        }
+        Some(menu::context_menu(
+            &items,
+            position,
+            Anchor::TopLeft,
+            theme,
+            cx,
+        ))
     }
 
     // ---- persistence ----
@@ -2879,6 +3140,29 @@ impl CanvasView {
             }),
             "guides": self.guides.iter().map(|g| [g.from.x, g.from.y, g.to.x, g.to.y]).collect::<Vec<_>>(),
             "menu": self.context_menu.map(|(_, t)| format!("{t:?}")),
+            "menu_items": self
+                .popup
+                .map(|(_, _, p)| self.popup_items(p))
+                .or_else(|| {
+                    self.context_menu
+                        .map(|(_, t)| menu_lists::context_list(t, self.menu_state()))
+                })
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|e| if e.checked { format!("{} [x]", e.label) } else { e.label.to_string() })
+                        .collect::<Vec<_>>()
+                }),
+            "popup": self.popup.map(|(_, _, p)| format!("{p:?}")),
+            "floating_row": menu_lists::floating_row(&self.scene, self.read_only)
+                .iter()
+                .map(|r| r.label)
+                .collect::<Vec<_>>(),
+            "read_only": self.read_only,
+            "label_edit": self.label_edit.as_ref().map(|e| match &e.target {
+                LabelTarget::Edge(id) => json!({"edge": id, "text": e.input.read(cx).text()}),
+                LabelTarget::Group(id) => json!({"group": id, "text": e.input.read(cx).text()}),
+            }),
             "pending_rect": self.pending_rect.map(|r| [r.x, r.y, r.width, r.height]),
         })
     }
@@ -2887,6 +3171,11 @@ impl CanvasView {
 impl Render for CanvasView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_editor(window, cx);
+        if let Some(edit) = self.label_edit.as_mut().filter(|e| e.focus) {
+            edit.focus = false;
+            let handle = edit.input.focus_handle(cx);
+            window.focus(&handle, cx);
+        }
         let theme = cx.global::<Theme>().clone();
         let entity = cx.entity();
         let paint_entity = entity.clone();
@@ -2894,6 +3183,7 @@ impl Render for CanvasView {
         let floating = self.render_floating_menu(&theme, cx);
         let context = self.render_context_menu(&theme, cx);
         let card_menu = (error.is_none()).then(|| self.render_card_menu(&theme, cx));
+        let label_edit = self.render_label_edit(&theme);
         div()
             .key_context("CanvasView")
             .track_focus(&self.focus_handle)
@@ -3029,6 +3319,7 @@ impl Render for CanvasView {
                     .child(format!("This canvas could not be read: {message}"))
             }))
             .children(floating)
+            .children(label_edit)
             .children(card_menu)
             .child(self.render_controls(&theme, cx))
             .children(context)

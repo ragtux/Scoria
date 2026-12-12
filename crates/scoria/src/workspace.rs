@@ -2093,6 +2093,13 @@ enum PendingOp {
         path: String,
         line: u32,
     },
+    /// A canvas text card's "Convert to file...": the card's id and text,
+    /// and the folder the note goes in.
+    CanvasConvert {
+        id: String,
+        text: String,
+        folder: String,
+    },
 }
 
 /// One tab of the main area: what it shows and where it has been. The
@@ -3760,6 +3767,10 @@ pub struct Workspace {
     /// A canvas asked for the note or media picker; the next render opens
     /// it, with the window the chooser needs to take focus.
     pending_canvas_pick: Option<crate::canvas::FilePick>,
+    /// A canvas asked for "Convert to file..."'s name, or ran one of a file
+    /// card's file rows: the next render, which has the window, does it.
+    pending_canvas_convert: bool,
+    pending_canvas_file: Option<(String, Pick)>,
     palette: Entity<CommandPalette>,
     settings: Entity<SettingsView>,
     prompt: Entity<Prompt>,
@@ -4130,6 +4141,14 @@ fn view_subscriptions(
                 // subscription does not have: the next render opens it.
                 CanvasEvent::PickFile(kind) => {
                     this.pending_canvas_pick = Some(*kind);
+                    cx.notify();
+                }
+                CanvasEvent::ConvertToFile => {
+                    this.pending_canvas_convert = true;
+                    cx.notify();
+                }
+                CanvasEvent::FileAction(path, pick) => {
+                    this.pending_canvas_file = Some((path.clone(), *pick));
                     cx.notify();
                 }
             },
@@ -4819,6 +4838,8 @@ impl Workspace {
             last_recording_drain: None,
             migration_undo: Vec::new(),
             pending_canvas_pick: None,
+            pending_canvas_convert: false,
+            pending_canvas_file: None,
             palette,
             settings,
             prompt,
@@ -5792,14 +5813,14 @@ impl Workspace {
         cx.notify();
     }
 
-    /// `canvas:convert-to-file`: the selected text card's text becomes a
-    /// note named after its first line (`Untitled` when blank) beside the
-    /// canvas, and the card embeds it. Obsidian asks for the name in a
-    /// dialog first; here the first line names it.
-    fn convert_card_to_file(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
+    /// `canvas:convert-to-file` and the card's "Convert to file...": the
+    /// "File name" modal of 1.14.5 (2026-10-25, `convert-to-file`) -- a
+    /// field prefilled `Untitled`, Save and Cancel, and Enter does not
+    /// submit it. Save writes the note through [`Self::finish_canvas_convert`].
+    fn convert_card_to_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.is_none() {
             return;
-        };
+        }
         if self.main_view(cx) != MainView::Canvas {
             self.report("Canvas: Convert to file needs a selected text card", cx);
             return;
@@ -5808,43 +5829,66 @@ impl Workspace {
             self.report("Canvas: Convert to file needs a selected text card", cx);
             return;
         };
+        // Beside the canvas. The probe's canvas sat at the vault root, so
+        // whether Obsidian follows the canvas or the new-note location is
+        // not settled.
         let folder = self
             .current
             .as_deref()
             .and_then(|p| p.rsplit_once('/'))
             .map(|(dir, _)| dir)
-            .unwrap_or("");
-        let first = text
-            .lines()
-            .map(|l| l.trim().trim_start_matches('#').trim())
-            .find(|l| !l.is_empty())
-            .unwrap_or("Untitled");
-        let name: String = first
-            .chars()
-            .filter(|c| {
-                !matches!(
-                    c,
-                    '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '[' | ']' | '#' | '^'
-                )
-            })
-            .take(60)
-            .collect::<String>()
-            .trim()
+            .unwrap_or("")
             .to_string();
-        let name = if name.is_empty() {
-            "Untitled".to_string()
-        } else {
-            name
+        self.open_prompt(
+            PendingOp::CanvasConvert { id, text, folder },
+            PromptSpec {
+                title: "File name".into(),
+                input: Some("Untitled".into()),
+                buttons: vec![
+                    PromptButton::new("Save", PromptAction::Submit).cta(),
+                    PromptButton::new("Cancel", PromptAction::Cancel),
+                ],
+                no_enter: true,
+                ..PromptSpec::default()
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Save on "File name": the note is the card's text exactly, with no
+    /// newline added (`Text card` was 9 bytes), and the card becomes a file
+    /// card over it. A name that is taken, or that the vault refuses, keeps
+    /// the modal open with the reason.
+    fn finish_canvas_convert(
+        &mut self,
+        id: &str,
+        text: &str,
+        folder: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(state) = self.state.clone() else {
+            return;
         };
-        let path = state.vault().available_path(folder, &name, "md");
-        match state.create_note(&path, &text) {
+        if name.is_empty() {
+            return;
+        }
+        let path = if folder.is_empty() {
+            format!("{name}.md")
+        } else {
+            format!("{folder}/{name}.md")
+        };
+        match state.create_note(&path, text) {
             Ok(changes) => {
+                self.pending = None;
+                self.close_modal(window, cx);
                 self.after_changes(changes, cx);
                 self.canvas
-                    .update(cx, |c, cx| c.convert_to_file(&id, &path, cx));
-                self.report(format!("Created {path}"), cx);
+                    .update(cx, |c, cx| c.convert_to_file(id, &path, cx));
             }
-            Err(err) => self.report(err, cx),
+            Err(err) => self.prompt.update(cx, |p, cx| p.set_error(err, cx)),
         }
     }
 
@@ -6612,7 +6656,7 @@ impl Workspace {
             "bases:change-view" => self.change_base_view(window, cx),
             "bases:add-item" => self.add_base_item(cx),
             "canvas:jump-to-group" => self.jump_to_group(window, cx),
-            "canvas:convert-to-file" => self.convert_card_to_file(cx),
+            "canvas:convert-to-file" => self.convert_card_to_file(window, cx),
             "markdown:toggle-preview" => self.toggle_mode(&ToggleMode, window, cx),
             // The properties block is the same editable widget in reading
             // view, and `editor:toggle-fold-properties` was observed running
@@ -11194,6 +11238,9 @@ impl Workspace {
             }
             PendingOp::RenameHeading { path, line } => {
                 self.finish_rename_heading(&path, line, value, window, cx);
+            }
+            PendingOp::CanvasConvert { id, text, folder } => {
+                self.finish_canvas_convert(&id, &text, &folder, value, window, cx);
             }
             PendingOp::Rename(from) => {
                 // The box holds the stem, which is what `renamed_path`
@@ -17366,6 +17413,9 @@ impl Workspace {
                 Some(PendingOp::RenameHeading { path, line }) => {
                     json!({"op": "rename-heading", "path": path, "line": line})
                 }
+                Some(PendingOp::CanvasConvert { id, folder, .. }) => {
+                    json!({"op": "canvas-convert", "card": id, "folder": folder})
+                }
             },
         );
         Value::Object(modal)
@@ -21819,6 +21869,12 @@ impl Render for Workspace {
         self.sync_menu_focus(None, window, cx);
         if let Some(kind) = self.pending_canvas_pick.take() {
             self.open_canvas_file_chooser(kind, window, cx);
+        }
+        if std::mem::take(&mut self.pending_canvas_convert) {
+            self.convert_card_to_file(window, cx);
+        }
+        if let Some((path, pick)) = self.pending_canvas_file.take() {
+            self.file_menu_pick(pick, &file_menu::Target::File(path), window, cx);
         }
         // A view's focus handle only joins the dispatch tree when the frame
         // that paints it is prepainted, so this — the start of that frame —
