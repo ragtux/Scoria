@@ -5961,9 +5961,14 @@ dependencies = [
 name = "scoria-plugin"
 version = "0.8.0"
 dependencies = [
+ "scoria-cache",
+ "scoria-formats",
+ "scoria-text",
  "scoria-vault",
  "serde",
  "serde_json",
+ "serde_yaml",
+ "sha2 0.10.9",
  "tempfile",
  "wasmtime",
 ]

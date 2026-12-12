@@ -8,9 +8,15 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+scoria-cache.workspace = true
+scoria-formats.workspace = true
+scoria-text.workspace = true
 scoria-vault.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_yaml.workspace = true
+# Names and checks the compiled components kept outside the vault.
+sha2 = "0.10"
 wasmtime = { version = "48", default-features = false, features = ["std", "runtime", "component-model", "cranelift", "parallel-compilation"] }
 
 [dev-dependencies]

@@ -643,6 +643,32 @@ pub struct VaultState {
     /// looking merely wrong.
     pub unreadable_configs: Vec<String>,
     pub index_ms: f64,
+    /// The plugin runtime, for the fences plugins render: the workspace's
+    /// own, handed over when it loads the vault's plugins.
+    #[cfg(feature = "plugins")]
+    plugins: std::sync::OnceLock<SharedPlugins>,
+}
+
+/// The plugin runtime, shared between the workspace that runs commands and
+/// the vault state every reading model is built from (on any thread).
+#[cfg(feature = "plugins")]
+#[derive(Clone, Default)]
+pub struct SharedPlugins(Arc<std::sync::Mutex<scoria_plugin::Runtime>>);
+
+#[cfg(feature = "plugins")]
+impl SharedPlugins {
+    fn lock(&self) -> std::sync::MutexGuard<'_, scoria_plugin::Runtime> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    /// The runtime unless a call into it is under way, as for a check
+    /// asked from inside a command.
+    fn try_lock(&self) -> Option<std::sync::MutexGuard<'_, scoria_plugin::Runtime>> {
+        match self.0.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
+    }
 }
 
 /// One re-read note: its path and, for markdown, the new record and text.
@@ -826,6 +852,8 @@ impl VaultState {
             bookmarks: RwLock::new(bookmarks),
             unreadable_configs: unreadable,
             index_ms: started.elapsed().as_secs_f64() * 1000.0,
+            #[cfg(feature = "plugins")]
+            plugins: std::sync::OnceLock::new(),
         })
     }
 
@@ -1601,6 +1629,30 @@ impl VaultState {
     }
 }
 
+/// The plugin host reaches the vault through the open vault's state: the
+/// files it lists, and the checked path every write of the app takes.
+#[cfg(feature = "plugins")]
+impl scoria_plugin::Access for VaultState {
+    fn is_file(&self, path: &str) -> bool {
+        scoria_plugin::Access::is_file(&*self.vault(), path)
+    }
+    fn read_path(&self, path: &str) -> PathBuf {
+        self.vault().absolute(path)
+    }
+    fn write_path(&self, path: &str) -> Result<PathBuf, String> {
+        self.vault().write_path(path).map_err(|e| e.to_string())
+    }
+    fn files(&self) -> Vec<scoria_vault::VaultFile> {
+        self.vault().files().to_vec()
+    }
+    fn metadata(&self, path: &str) -> Option<CachedMetadata> {
+        self.cache().file(path).cloned()
+    }
+    fn resolve(&self, linktext: &str, source: &str) -> Option<String> {
+        self.cache().resolve(linktext, source).map(str::to_string)
+    }
+}
+
 impl reading::EmbedSource for VaultState {
     fn resolve(&self, linktext: &str, source_path: &str) -> Option<String> {
         self.cache()
@@ -1620,6 +1672,21 @@ impl reading::EmbedSource for VaultState {
     /// file itself; the model only needs to know the file is there.
     fn has_base(&self, path: &str) -> bool {
         std::fs::metadata(self.vault().absolute(path)).is_ok()
+    }
+
+    #[cfg(feature = "plugins")]
+    fn process_code(
+        &self,
+        language: &str,
+        source: &str,
+        source_path: &str,
+    ) -> Option<Result<String, String>> {
+        let plugins = self.plugins.get()?;
+        let mut runtime = plugins.lock();
+        if !runtime.claims(language) {
+            return None;
+        }
+        runtime.process(language, source, source_path)
     }
 }
 
@@ -3713,7 +3780,7 @@ const LAST_OPEN_FILES_KEPT: usize = 10;
 
 pub struct Workspace {
     #[cfg(feature = "plugins")]
-    native_plugins: RefCell<scoria_plugin::Runtime>,
+    native_plugins: SharedPlugins,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4832,7 +4899,7 @@ impl Workspace {
         });
         let mut ws = Workspace {
             #[cfg(feature = "plugins")]
-            native_plugins: RefCell::new(scoria_plugin::Runtime::default()),
+            native_plugins: SharedPlugins::default(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5073,8 +5140,9 @@ impl Workspace {
         self._watcher = None;
         self.state = None;
         #[cfg(feature = "plugins")]
-        self.native_plugins
-            .replace(scoria_plugin::Runtime::default());
+        {
+            *self.native_plugins.lock() = scoria_plugin::Runtime::default();
+        }
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
     }
@@ -5211,46 +5279,84 @@ impl Workspace {
     /// `hotkeys.json` is applied over what is left.
     #[cfg(feature = "plugins")]
     fn load_native_plugins(&mut self, state: &VaultState, cx: &mut Context<Self>) {
+        // The reading model asks the same runtime for the fences plugins
+        // render, wherever it is built.
+        let _ = state.plugins.set(self.native_plugins.clone());
         let builtins = CommandRegistry::with_known_ids();
-        let (runtime, errors) =
-            scoria_plugin::Runtime::load(&state.vault(), &state.native_plugins(), |id| {
-                RUNNABLE.contains(&id) || builtins.reserves_command(id)
-            });
-        self.native_plugins.replace(runtime);
+        // Compiled plugins are kept beside Scoria's other files outside
+        // the vault, never in it.
+        let cache = scoria_vault::registry::config_dir().map(|dir| dir.join("plugin-cache"));
+        let (runtime, errors) = scoria_plugin::Runtime::load_cached(
+            &state.vault(),
+            &state.native_plugins(),
+            |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
+            cache,
+        );
+        *self.native_plugins.lock() = runtime;
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
     }
 
+    /// The notes the editors hold, the active group's first: what a
+    /// plugin command reads in place of the file, and changes through.
+    #[cfg(feature = "plugins")]
+    fn open_notes(&self, cx: &App) -> Vec<scoria_plugin::OpenNote> {
+        let active = (self.editor.clone(), self.current.clone(), self.mode);
+        let others = self
+            .groups
+            .iter()
+            .enumerate()
+            .filter(|(ix, _)| *ix != self.active_group)
+            .filter_map(|(_, group)| {
+                let tab = group.tabs.get(group.active_tab)?;
+                Some((group.editor.clone(), tab.path.clone(), tab.mode))
+            });
+        let mut notes: Vec<scoria_plugin::OpenNote> = Vec::new();
+        for (editor, path, mode) in std::iter::once(active).chain(others) {
+            let Some(path) = path else { continue };
+            let editor = editor.read(cx);
+            if editor.name.as_ref() != path.as_str() || notes.iter().any(|n| n.path == path) {
+                continue;
+            }
+            notes.push(scoria_plugin::OpenNote {
+                text: editor.text().to_string(),
+                editable: mode.is_editing(),
+                path,
+            });
+        }
+        notes
+    }
+
     #[cfg(feature = "plugins")]
     fn run_native_plugin(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        // Use the actual editor buffer, including unsaved edits. Only an
-        // editing leaf may accept a replacement; normal undo/autosave applies.
+        // A plugin reads an open note as its editor holds it, unsaved edits
+        // included, and changes it as an edit there (with undo and
+        // autosave); any other file of the vault goes through the host.
+        let open = self.open_notes(cx);
         let active = self
             .current
-            .as_ref()
-            .filter(|path| path.ends_with(".md"))
-            .and_then(|path| {
-                let editor = self.editor.read(cx);
-                (editor.name.as_ref() == path.as_str())
-                    .then(|| (path.clone(), editor.text().to_string()))
-            });
-        let editable = self.mode.is_editing() && active.is_some();
-        let result = self
-            .native_plugins
-            .borrow_mut()
-            .run(id, active.clone(), editable);
+            .clone()
+            .filter(|path| path.ends_with(".md") && open.first().is_some_and(|n| &n.path == path));
+        let context = scoria_plugin::RunContext {
+            active,
+            open,
+            access: self
+                .state
+                .clone()
+                .map(|state| state as Arc<dyn scoria_plugin::Access>),
+        };
+        let result = self.native_plugins.lock().run(id, context);
         match result {
             Ok(outcome) => {
-                if let (Some(replacement), Some((_, previous))) = (outcome.replacement, active) {
-                    if editable && replacement != previous {
-                        self.editor.update(cx, |editor, cx| {
-                            editor.replace_range(0..previous.len(), &replacement, window, cx);
-                        });
-                    }
+                for (path, text) in outcome.edits {
+                    self.apply_plugin_edit(&path, &text, window, cx);
                 }
                 for notice in outcome.notices {
                     self.report(notice, cx);
+                }
+                for error in outcome.errors {
+                    self.report(format!("Community plugin: {error}"), cx);
                 }
                 if !self.running_from_slash {
                     self.recent_commands.retain(|r| r != id);
@@ -5263,6 +5369,31 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Makes a plugin's new text for an open note an edit in the editor
+    /// holding it: the one span between what the two texts share at either
+    /// end, so the cursor and the undo step cover only what changed.
+    #[cfg(feature = "plugins")]
+    fn apply_plugin_edit(
+        &mut self,
+        path: &str,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editor = std::iter::once(&self.editor)
+            .chain(self.groups.iter().map(|g| &g.editor))
+            .find(|e| e.read(cx).name.as_ref() == path)
+            .cloned();
+        let Some(editor) = editor else {
+            self.report(format!("Community plugin: {path} is no longer open"), cx);
+            return;
+        };
+        editor.update(cx, |editor, cx| {
+            let (start, old_end, new_end) = changed_span(editor.text(), text);
+            editor.replace_range(start..old_end, &text[start..new_end], window, cx);
+        });
+    }
+
     fn rebuild_commands(
         &mut self,
         state: &VaultState,
@@ -5272,7 +5403,7 @@ impl Workspace {
         let mut registry = CommandRegistry::with_known_ids();
         registry.retain_enabled(|plugin| state.core_plugin_enabled(plugin));
         #[cfg(feature = "plugins")]
-        for command in self.native_plugins.borrow().commands() {
+        for command in self.native_plugins.lock().commands() {
             registry.register_community(scoria_commands::Command {
                 id: command.id.clone(),
                 name: command.name.clone(),
@@ -6614,7 +6745,7 @@ impl Workspace {
     /// ids are reported in the status bar.
     pub fn run_command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(feature = "plugins")]
-        if self.native_plugins.borrow().contains_command(id) {
+        if self.native_plugins.lock().contains_command(id) {
             self.run_native_plugin(id, window, cx);
             return;
         }
@@ -7636,7 +7767,7 @@ impl Workspace {
 
     pub fn can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
         #[cfg(feature = "plugins")]
-        if let Ok(mut host) = self.native_plugins.try_borrow_mut() {
+        if let Some(mut host) = self.native_plugins.try_lock() {
             if host.contains_command(id) {
                 let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
                 return host.can_run(id, active);

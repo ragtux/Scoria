@@ -13549,9 +13549,10 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   `manifest.json` (Obsidian's manifest, plus a `scoria` object) and `scoria.wasm`, a WebAssembly
   component of the world `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`). The id is
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
-- **The `scoria` object.** `apiVersion` (1), and the capabilities `readActiveNote` and
-  `writeActiveNote`, each false when absent. A key the host does not know makes the plugin fail to
-  load, so a capability is never granted by being ignored.
+- **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
+  `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`). A key the host does not know makes the plugin fail to load, so a
+  capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
@@ -13560,14 +13561,53 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 - **Commands.** A plugin's command `<command>` is registered as `<id>:<command>`, as Obsidian
   namespaces a community plugin's. Every built-in id and every built-in namespace is reserved, the
   ones of a core plugin that is off included; a plugin claiming one is not loaded.
-- **What a command may do.** Read the active note's text as the editor holds it, replace it (only
-  in an editing view; the replacement is an edit like any other, with undo and autosave), and post
-  notices. No other path, no file system, no network, no clock: the component is linked against
-  the world's three interfaces and nothing else.
+- **What a command may do.** `vault.read(path)` and `vault.modify(path, text)`, each as its
+  capability allows, and post notices. The paths are the files the vault lists: never the
+  configuration folder or another dot-folder, never outside the vault, and `modify` changes a file
+  that exists and creates none. A note open in an editor is read as the editor holds it, unsaved
+  edits included, and changed as an edit there (only in an editing view; with undo and autosave),
+  so the buffer and the file never part. Any other file is read with its byte order mark and
+  `\r\n` endings taken off, and written with them put back (the dominant ending, as a save
+  does), only when its text changed, and only over the bytes the command read: a file that changed
+  on disk while the command ran is left alone and the failure reported. Changes are made when the
+  command returns; one that fails, traps or runs out of time changes nothing. No file system, no
+  network, no clock: the component is linked against the world's interfaces and nothing else.
+- **What a command may ask.** Under `readVault`: `vault.files()`, every file the vault lists
+  (path, size, `ctime`, `mtime`), sorted by path; `metadata.file(path)`, the metadata cache's
+  record of a note, in Obsidian's `CachedMetadata` shape and names (`blocks` a list, not a map;
+  `frontmatter` as JSON, a key that is not a string written as one; positions zero-based with byte
+  offsets), or none for anything that is not a note; and `metadata.resolve(linktext, source)`,
+  the path a link resolves to from a note by the cache's rules, its `#subpath` and `|alias`
+  ignored, as `getFirstLinkpathDest` does.
+- **`data.json`.** Under `pluginData`, a command may `data.load()` and `data.save(json)` the
+  plugin's `data.json` in its folder, the file and name Obsidian's `loadData` and `saveData` use,
+  so a plugin with an Obsidian half shares it. Load gives the file's text with a byte order mark
+  taken off, or none when there is no file. Save takes text that must parse as JSON and writes it
+  as given, never reformatted, when the command returns; a byte order mark the file had is kept,
+  and the write is skipped when the bytes would not change. Nothing else writes the file: loading
+  a plugin, or opening the vault, never touches it.
+- **Code-block processors.** A plugin names the fence languages it renders when it loads
+  (`code-blocks`, at most 16). A language is the fence's info string's first word, matched
+  exactly; `mermaid`, `query` and `base` are Obsidian's own and cannot be claimed, and a second
+  plugin claiming a language another already has is not loaded (Obsidian, too, refuses a second
+  processor for one language). In the reading view such a fence is replaced by the Markdown the
+  plugin's `process(language, source, source-path)` returns, parsed by the one parser and built
+  as an embedded note is: one level down, so its task boxes write nothing, and a fence inside it
+  is processed only as deep as embeds nest. The source has `\n` endings and its last newline
+  dropped. An error, a trap or a call past its ticks draws the block's source with the message,
+  in the colour a formula that does not parse is drawn in. A processor is answered no vault call
+  and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
+  512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
+  fence as source, and an export draws what the reading view draws.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
+- **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
+  `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's
+  bytes and of what wasmtime's compiled code depends on, the file the SHA-256 of the code followed
+  by the code. A file whose digest does not match is compiled again and replaced; past 64 files
+  the oldest are removed. Nothing in the vault is written for it.
 
 Not on record, and still to be probed ([[Plugin SDK#Open questions]]): what Obsidian does with a
 plugin folder that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and

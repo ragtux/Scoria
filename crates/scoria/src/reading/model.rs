@@ -125,6 +125,18 @@ pub trait EmbedSource {
     fn image_size(&self, path: &str) -> Option<(u32, u32)> {
         image::image_dimensions(self.absolute(path)).ok()
     }
+    /// A fenced block a plugin's code-block processor renders: the Markdown
+    /// to draw in its place, or the message to draw beside its source.
+    /// `None` when no plugin claims `language`, which is all a source with
+    /// no plugins behind it can answer.
+    fn process_code(
+        &self,
+        _language: &str,
+        _source: &str,
+        _source_path: &str,
+    ) -> Option<Result<String, String>> {
+        None
+    }
 }
 
 /// Formatting that applies to a run of text; several may apply at once.
@@ -514,6 +526,15 @@ pub enum RBlock {
     Math(String),
     /// `(number, body)` in reference order, rendered after a rule.
     Footnotes(Vec<(usize, Vec<RBlock>)>),
+    /// A fence a plugin's code-block processor rendered: the Markdown it
+    /// returned, built like an embedded note's, in the block's place.
+    Processed(Vec<RBlock>),
+    /// A fence whose processor failed: the block's source, drawn with the
+    /// plugin's message as a formula that does not parse is drawn.
+    ProcessorError {
+        source: String,
+        message: String,
+    },
 }
 
 /// A raw `<table>`'s caption and cell spans.
@@ -1103,12 +1124,13 @@ impl<'v> Builder<'v> {
                 } else {
                     content.to_string()
                 };
+                let language = info.as_deref().and_then(|i| i.split_whitespace().next());
+                if let Some(processed) = language.and_then(|l| self.processed(l, &body)) {
+                    return Some(processed);
+                }
                 RBlock::Code {
                     id: self.id(),
-                    language: info
-                        .as_deref()
-                        .and_then(|i| i.split_whitespace().next())
-                        .map(str::to_string),
+                    language: language.map(str::to_string),
                     text: body.trim_end_matches('\n').to_string(),
                     copy: body.strip_suffix('\n').unwrap_or(&body).to_string(),
                     wrap: false,
@@ -1202,6 +1224,44 @@ impl<'v> Builder<'v> {
             BlockKind::Math { content } => RBlock::Math(content.trim_matches('\n').to_string()),
             BlockKind::Comment { .. } | BlockKind::FootnoteDefinition { .. } => return None,
         })
+    }
+
+    /// A fence of `language` as the plugin claiming it renders it: the
+    /// Markdown it returns built one level down, like an embed's, so its
+    /// task boxes are not this note's and its own fences nest only as deep
+    /// as embeds do. `None` when no plugin claims the language.
+    fn processed(&mut self, language: &str, body: &str) -> Option<RBlock> {
+        if self.depth + 1 >= MAX_EMBED_DEPTH {
+            return None;
+        }
+        let source = body.strip_suffix('\n').unwrap_or(body);
+        Some(
+            match self
+                .vault
+                .process_code(language, source, self.source_path)?
+            {
+                Ok(markdown) => {
+                    let doc = parse(&markdown);
+                    let mut next_id = self.next_id;
+                    let blocks = build_embedded(
+                        self.source_path,
+                        &doc,
+                        &doc.blocks,
+                        self.depth + 1,
+                        &mut next_id,
+                        self.bases,
+                        self.vault,
+                        self.opts,
+                    );
+                    self.next_id = next_id;
+                    RBlock::Processed(blocks)
+                }
+                Err(message) => RBlock::ProcessorError {
+                    source: source.to_string(),
+                    message,
+                },
+            },
+        )
     }
 
     fn items(&mut self, kind: &ListKind, items: &[ListItem<'_>], tight: bool) -> Vec<RItem> {
@@ -3182,6 +3242,20 @@ mod tests {
         fn image_size(&self, path: &str) -> Option<(u32, u32)> {
             (path == "pic.png").then_some((80, 40))
         }
+        /// A `chart` processor: `fail` fails, `nest` answers with another
+        /// chart fence, anything else becomes a task naming the note.
+        fn process_code(
+            &self,
+            language: &str,
+            source: &str,
+            source_path: &str,
+        ) -> Option<Result<String, String>> {
+            (language == "chart").then(|| match source {
+                "fail" => Err("bad chart".to_string()),
+                "nest" => Ok("```chart\nnest\n```\n".to_string()),
+                _ => Ok(format!("- [ ] {source} in {source_path}\n")),
+            })
+        }
     }
 
     fn stub() -> Stub {
@@ -4800,5 +4874,57 @@ mod tests {
         // The block form is a block.
         let m = build_with("A.md", "$$\nz\n$$", &stub(), BuildOptions::default());
         assert_eq!(m.blocks[0], RBlock::Math("z".to_string()));
+    }
+
+    /// A fence a plugin claims is replaced by the Markdown it returns, built
+    /// like an embed's: its task boxes are not the note's to click.
+    #[test]
+    fn a_claimed_fence_is_the_plugins_markdown() {
+        let m = build("A.md", "```chart\r\nsales\r\n```\n", &stub());
+        let [RBlock::Processed(blocks)] = m.blocks.as_slice() else {
+            panic!("{:?}", m.blocks);
+        };
+        let [RBlock::List { items, .. }] = blocks.as_slice() else {
+            panic!("{blocks:?}");
+        };
+        assert_eq!(items[0].task, Some(' '));
+        assert_eq!(items[0].marker, None);
+        let [RBlock::Paragraph(segments)] = items[0].children.as_slice() else {
+            panic!("{items:?}");
+        };
+        let Segment::Text(text) = &segments[0] else {
+            panic!("{segments:?}");
+        };
+        assert_eq!(text.text, "sales in A.md");
+        // Another language, or none, is a code block as before.
+        let m = build("A.md", "```rust\nfn x() {}\n```", &stub());
+        assert!(matches!(m.blocks[0], RBlock::Code { .. }));
+    }
+
+    #[test]
+    fn a_failed_fence_keeps_its_source_and_the_message() {
+        let m = build("A.md", "```chart\nfail\n```", &stub());
+        assert_eq!(
+            m.blocks,
+            [RBlock::ProcessorError {
+                source: "fail".to_string(),
+                message: "bad chart".to_string(),
+            }]
+        );
+    }
+
+    /// A processor whose Markdown holds its own fence nests only as deep as
+    /// embeds do, then the fence is drawn as code.
+    #[test]
+    fn a_fence_in_a_fence_stops_where_embeds_stop() {
+        let m = build("A.md", "```chart\nnest\n```", &stub());
+        let mut depth = 0;
+        let mut block = &m.blocks[0];
+        while let RBlock::Processed(inner) = block {
+            depth += 1;
+            block = &inner[0];
+        }
+        assert_eq!(depth, MAX_EMBED_DEPTH - 1);
+        assert!(matches!(block, RBlock::Code { .. }), "{block:?}");
     }
 }
