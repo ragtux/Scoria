@@ -3856,6 +3856,8 @@ pub struct Workspace {
     /// its own handle rather than the workspace's, so the title only takes
     /// the keys while a click has put the caret in it.
     title_focus: FocusHandle,
+    /// The header title's caret blink while it is being typed into.
+    title_blink: crate::caret::CaretBlink,
     /// The header title being renamed in place, if any.
     title_edit: Option<TitleEdit>,
     /// A name the note's inline title asked the file to take, waiting for a
@@ -4836,6 +4838,7 @@ impl Workspace {
             drop_bar: None,
             tab_bounds: HashMap::new(),
             title_focus: cx.focus_handle(),
+            title_blink: crate::caret::CaretBlink::default(),
             title_edit: None,
             pending_title_rename: None,
             pending_slash: Vec::new(),
@@ -12579,6 +12582,21 @@ impl Workspace {
         let caret_color = theme.tokens.text_normal;
         let body = canvas(
             move |bounds, window, cx| {
+                let focused = read_focus.is_focused(window);
+                let live = focused && window.is_window_active();
+                // Only the group whose title is open asks: the other
+                // headers' titles carry no caret.
+                let caret_on = read_entity.update(cx, |ws, cx| {
+                    match ws
+                        .title_edit
+                        .as_ref()
+                        .filter(|e| e.group == id)
+                        .map(|e| e.editing.caret_key())
+                    {
+                        Some(key) => ws.title_blink.frame(key, live, cx),
+                        None => true,
+                    }
+                });
                 let ws = read_entity.read(cx);
                 let edit = ws.title_edit.as_ref().filter(|e| e.group == id);
                 let text: SharedString = match edit {
@@ -12594,7 +12612,7 @@ impl Workspace {
                     text,
                     edit.map(|e| &e.editing),
                     color,
-                    read_focus.is_focused(window),
+                    focused && caret_on,
                     bounds,
                     scroll_x,
                     window,

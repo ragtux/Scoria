@@ -1009,6 +1009,10 @@ pub struct Editor {
     /// The footer came out shorter than last frame: the scroll is clamped
     /// to the new end once the frame is laid out.
     footer_shrank: bool,
+    /// The caret's blink: the document's bar or Vim's block, and the
+    /// caret of whichever field the editor has open (the inline title, a
+    /// property, a table cell), which all share the editor's focus.
+    caret_blink: crate::caret::CaretBlink,
 }
 
 impl EventEmitter<EditorEvent> for Editor {}
@@ -1102,6 +1106,7 @@ impl Editor {
             footer_height: px(0.),
             footer_hit: Rc::new(Cell::new(None)),
             footer_shrank: false,
+            caret_blink: crate::caret::CaretBlink::default(),
             suggest: None,
             suggest_vault: None,
             link_options: suggest::Options::default(),
@@ -1465,6 +1470,29 @@ impl Editor {
             self.close_suggest(cx);
         }
         cx.notify();
+    }
+
+    /// What the caret's blink watches: every caret and selection, the
+    /// text's length and undo depth (an edit that leaves the caret where it
+    /// was, Delete or an undo, still changes one of them), the composition,
+    /// Vim's block, and the caret of whichever field is open. A change to
+    /// any of it shows the caret and starts the blink over.
+    fn caret_key(&self, block: Option<usize>) -> u64 {
+        let buf = &self.buf;
+        let extra: Vec<(usize, usize)> = buf.extra.iter().map(|s| (s.anchor, s.head)).collect();
+        crate::caret::key((
+            (buf.head, buf.anchor, extra, buf.len(), buf.undo_depth()),
+            (buf.marked.clone(), block),
+            self.title_edit
+                .as_ref()
+                .map(inline_field::Editing::caret_key),
+            self.property_field
+                .as_ref()
+                .map(|f| (f.cursor, f.text.len())),
+            self.table_field
+                .as_ref()
+                .map(|c| (c.field.cursor, c.field.text.len())),
+        ))
     }
 
     /// The inline title, a property or a table cell is being typed into,
@@ -6386,6 +6414,9 @@ impl Editor {
             return;
         }
         window.focus(&self.focus_handle, cx);
+        // A click shows the caret even where it lands it back in place.
+        self.caret_blink.restart();
+        cx.notify();
         if self.scrollbar_mouse_down(event.position, window, cx) {
             return;
         }
@@ -7817,6 +7848,11 @@ impl Element for EditorElement {
                     .as_ref()
                     .and_then(|v| v.block_cursor(&editor.buf))
             };
+            // The caret blinks while the editor has the keyboard in the
+            // active window, and any edit or move shows it again at once.
+            let caret_key = editor.caret_key(block);
+            let caret_live = focused && window.is_window_active();
+            let caret_on = editor.caret_blink.frame(caret_key, caret_live, cx);
             let thumb_dragging = editor.thumb_drag.is_some();
 
             let available = (bounds.size.width - px(GUTTER * 2.)).max(px(50.));
@@ -7938,7 +7974,8 @@ impl Element for EditorElement {
                 None => renderer,
             }
             .with_chrome(chrome)
-            .with_media_host(entity.entity_id());
+            .with_media_host(entity.entity_id())
+            .with_caret_shown(caret_on);
             let mut lines: Vec<(VisibleLine, Shaped)> = Vec::new();
             let mut widgets: Vec<WidgetPaint> = Vec::new();
             let mut flair_elements: Vec<AnyElement> = Vec::new();
@@ -7999,7 +8036,7 @@ impl Element for EditorElement {
                                                 text.clone(),
                                                 Some(&shape_edit),
                                                 color,
-                                                true,
+                                                caret_on,
                                                 bounds,
                                                 prev,
                                                 window,
@@ -8572,8 +8609,9 @@ impl Element for EditorElement {
                     ))
                 });
             // The caret is in the inline title while that is open, and a
-            // document caret drawn as well would be a second one.
-            if !focused || editor.title_edit.is_some() {
+            // document caret drawn as well would be a second one. In the off
+            // half of its blink there is none to draw.
+            if !focused || editor.title_edit.is_some() || !caret_on {
                 cursor_quads.clear();
             }
             // The footer under the last line: laid out whenever the end of

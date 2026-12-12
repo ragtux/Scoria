@@ -8113,6 +8113,47 @@ follows is this build's own reading where the run did not reach.
 - **`foldHeading: false`** removes the reading view's chevron entirely
   rather than keeping a hidden, clickable one.
 
+## The caret's blink, from CodeMirror's documentation
+
+Not probed in Obsidian: written from CodeMirror 6's public documentation,
+which is the editor Obsidian's Live Preview and Source mode are. Built on
+2026-12-11 (GitHub issue #62); see
+[[Development#The caret's blink, 2026-12-11]].
+
+- **The cycle is 1200 ms**, CodeMirror's default `cursorBlinkRate`, which
+  Obsidian does not expose as a setting: the caret is shown for the first
+  600 ms and hidden for the next 600, starting from the moment it was last
+  shown again.
+- **Any change shows it again at once and restarts the cycle**: typing,
+  an edit that leaves the caret in place (Delete, undo, a paste over a
+  selection), any caret or selection move (keys, a click, a drag, a
+  command, the socket's `set_selection`), a click that lands it where it
+  already was, the editor taking focus, and an IME composition changing.
+- **It blinks only while the editor has the keyboard in the active
+  window.** An editor without focus draws no caret, as before. In a window
+  that is not active the caret is drawn solid and still: CodeMirror's
+  source suggests Obsidian hides it there (the window's blur is the editor's
+  blur), but that was not observed, so Scoria keeps what it drew before.
+  OBSERVE: the caret of a focused note when another application is in
+  front.
+- **Vim's block blinks with the bar**: normal and visual mode's block on
+  the character under the cursor turns on and off on the same cycle, and a
+  motion (`l`, `w`) shows it again.
+- **The fields blink on the same cycle**: the inline title, a property's
+  value or key in the note's own properties block, a Live Preview table
+  cell, the view-header title, the Files
+  and Bookmarks rename rows, and every boxed input (the command palette,
+  the quick switcher, Search, find and replace, the prompts, Settings'
+  search). Obsidian's own fields are HTML inputs whose caret blinks at the
+  platform's rate (Electron reads the system setting), which is not
+  necessarily 1200 ms. OBSERVE: an input's blink rate on each platform.
+  Three carets stay solid: the PDF password field's (a drawn bar, not a
+  field), and a property field opened in the File properties pane or in the
+  reading view's block, which are drawn by those views' own renderers.
+- **`SCORIA_CARET_BLINK`** overrides the cycle in milliseconds; `0` keeps
+  every caret solid. It is an environment variable rather than a key in
+  `app.json`, which has no such key.
+
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 
 Run on 2026-10-30 over CDP (`tools/obsidian-probe/editor-menus.mjs`, raw run in

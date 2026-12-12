@@ -61,6 +61,9 @@ since `SCORIA_MCP_BIN` runs through `sh -c` when it contains a space:
 }
 ```
 
+The app it launches runs with `SCORIA_CARET_BLINK=0`, a caret that does not blink, so a
+screenshot never lands in the off half of the blink; set the variable in `env` to see the blink.
+
 In the app: click a file or a link to open it, Ctrl+P opens the command
 palette, Ctrl+E toggles reading view and editing (Live Preview unless
 `livePreview` is off), `editor:toggle-source` from the palette switches Live
@@ -405,6 +408,45 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
+
+### The caret's blink, 2026-12-11
+
+GitHub issue #62: the caret never blinked. It does now, on CodeMirror's 1200 ms cycle, as
+[[Specification#The caret's blink, from CodeMirror's documentation]] records.
+
+- **The clock is `scoria_text::blink`**, no gpui and no clock of its own: `Blink::frame(key,
+  live, now)` says whether the caret is drawn this frame, and `next_toggle(now)` when that next
+  changes. The *key* is a hash of everything a caret change touches; the editor's
+  (`Editor::caret_key`) is every selection, the text's length and undo depth, the composition,
+  Vim's block and the open field's caret, so no edit path had to be taught to restart the blink:
+  a new key at the next frame does it. A click restarts it explicitly, since a click can land
+  the caret where it already was. Tested there, with the time passed in.
+- **The timer is `crate::caret::CaretBlink`**, one per field: the editor (whose field carets,
+  the inline title, properties and table cells, share it through `Renderer::with_caret_shown`),
+  `TextInput`, and the three `inline_field` hosts (Files and Bookmarks renames, the view-header
+  title). It is asked at prepaint; a new run of blinking starts a task that sleeps to the next
+  toggle and notifies the view. It runs only while the caret is live, which is focused *and*
+  `window.is_window_active()`, so a focus or activation change drops it (gpui refreshes the window
+  for both). A view that stops being drawn while it still holds focus (a tab sent to the
+  background) stops its own timer: a wake that finds no frame came of its last notify ends the
+  task, and the next frame that draws the caret starts another.
+- **The cost is one window frame per half cycle while a caret blinks**, and nothing otherwise:
+  gpui redraws the whole window for a notify, as it does for a hover. In a headless sway
+  (pixman, software Vulkan) the Wayland log showed two presents a second with the editor
+  focused and none with the focus on the workspace.
+- **Screenshots.** The socket's idle notion is frames plus `is_parsing`, and the blink is
+  neither, so `wait_idle` answers as before (two frames in under 0.13 s in the off half). But a
+  screenshot can land in the off half, so `tools/readme-recording/record.sh` and the app
+  `scoria-mcp` launches set `SCORIA_CARET_BLINK=0`, a solid caret; a socket driven by hand
+  blinks unless it sets the same. In a headless sway set up as the recordings' is
+  (`WLR_LIBINPUT_NO_DEVICES=1`) `window.active` read false: the seat has no keyboard, and gpui
+  counts a window active only while it holds the keyboard focus. Giving the seat a keyboard (`wtype -s 120000 -k F24 &`)
+  and `swaymsg '[app_id="scoria"] focus'` makes `window.active` true; that is how the blink was
+  checked: twelve `grim` shots 0.2 s apart after a typed letter read the caret column on, on,
+  on, off, off, off, on, on, off, on, on, off against their times, and Vim's block and the
+  palette's input showed on at 0.15 s and gone at 0.85 s.
+- **`--stress`** edits every 8 ms, so the caret is shown throughout; only the settle wait at
+  the end adds a few blink frames to the editor's frame samples.
 
 ### Open linked view, 2026-11-22
 

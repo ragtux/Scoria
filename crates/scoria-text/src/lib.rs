@@ -15,6 +15,7 @@
 
 pub mod autopair;
 pub mod bidi;
+pub mod blink;
 mod buffer;
 pub mod count;
 pub mod find;
