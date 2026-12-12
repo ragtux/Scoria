@@ -787,6 +787,17 @@ metrics are the reading view's own `heading_style(1)`, not a fresh measurement o
 `.inline-title`. Click-to-rename on the inline title is **not** built, and the entry's own note
 stands: what a plain click on the *view header* title does was never settled.
 
+**Amended 2026-12-12** (issue #72): the sibling row was the bug. Drawn outside the list it stayed
+pinned at the top of the view while the blocks scrolled under it, on every platform (first seen on
+Windows at 175%). The header is now the list's **first item**, so it scrolls away with the note as
+Obsidian's `.mod-header` does; block `ix` is item `ix + 1` behind `item_of_block` and
+`block_of_item`, and nothing outside `reading/view.rs` sees list items. With the header at the top
+the view reads as block 0 (`top_offset`, the Outline, history), and a scroll to block 0 -- Scroll to
+top, a history entry or mode switch made at the top -- goes to the header, so the title comes back.
+`reading.scroll` in the state dump reports the list `item` (0 is the header) and the `block` it
+reads as. The editor was never affected: it paints the header as part of line 0, offset by the
+scroll.
+
 **Scoria.** `show_inline_title` occurs exactly twice in the workspace: the Settings row and the
 serde field. Live, with it true and the properties block hidden, a note whose whole body is one
 embed puts that embed at y 82..106 — the pane header plus the list's first-block padding — with no
@@ -798,9 +809,9 @@ holding the `.inline-title`, the basename at h1 size, above the properties block
 on the *view header* title does is **not** settled — Specification.md:2026-2028 leaves it open — so
 the inline title is the backed half of this entry and click-to-rename is not.
 
-**Fix.** A `show_inline_title: bool` on `ReadingView` set from `apply_app_config`, drawn in Render as
-a sibling header row above the list — a sibling, never a list item, so block indices and
-`scroll_to_block` keep their meaning. Do the same in the editor so the two modes agree.
+**Fix.** A `show_inline_title: bool` on `ReadingView` set from `apply_app_config`, drawn as the
+reading list's first item so it scrolls with the note (a sibling row above the list, as first
+landed, stays pinned: #72). Do the same in the editor so the two modes agree.
 
 ### Clicking a footnote reference scrolls to the end of the note
 
