@@ -4294,13 +4294,27 @@ Checked on Linux in a headless sway with a build that gave gpui macOS's lifetime
 (`QuitMode::Explicit`, not committed): the window killed from sway left the process running with
 no window; `scoria <vault> --note Second` exited 0 and the window came back showing Second; killed
 again, a bare `scoria` brought it back on the restored layout; a run while it was open opened
-nothing new. The unmodified build still exits when its window is killed. **The macOS path itself
-is unverified**: no Mac, and no `aarch64-apple-darwin` standard library here. To check on a Mac:
-open a vault, close the window with the red button (the Dock icon keeps its dot); click the Dock
-icon, and the window should come back on that vault; close it again and run
-`Scoria.app/Contents/MacOS/scoria <vault> --note <name>` from a terminal, which should exit 0 and
-bring the window back on that note; then quit from the Dock's menu and check the process is gone
-and the socket under `$TMPDIR/scoria` removed.
+nothing new. The unmodified build still exits when its window is killed. The macOS path itself
+was not run there: no Mac, and no `aarch64-apple-darwin` standard library.
+
+It was run on a Mac the same day: the branch at cf7f81d, built with
+`cargo build --release -p scoria` and wrapped by `tools/macos-app/bundle.sh`, on macOS 27.2.1 (an
+M4 Mac mini), opened on a copy of `docs/scoria-demo`. Five steps, each as hoped:
+
+1. The red button closed the window; the process stayed, the handover socket stayed bound, and the
+   Dock icon kept its dot.
+2. A click on the Dock icon brought the window back on that vault, on the tab it had.
+3. Closed again, `Scoria.app/Contents/MacOS/scoria <vault> --note Basalt` from a terminal exited 0
+   in 56 ms, started no second process, and the window came back showing Basalt.
+4. Quit from the Dock's menu ended the process.
+5. The socket under `$TMPDIR/scoria` was gone with it; the folder stays, empty.
+
+A run while the window was open (`--note Glossary`) exited 0 in 10 ms and switched the note in the
+one window, as on Linux.
+
+Not settled there: the application menu in the menu bar listed no items when read through
+accessibility, so Quit may be reachable on macOS only from the Dock and by Cmd+Q. It was not looked
+at by eye, and Cmd+Q was not pressed.
 
 ### The theme registry, 2026-11-02
 
