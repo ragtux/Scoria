@@ -146,8 +146,8 @@ enabled on the GitHub repository, and `SECURITY.md` at the root is the policy.
 > CI runs `cargo check -p scoria` on both and the release job is the first thing that links them.
 > Nothing is code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen will both
 > object. Linux x86_64 is the build that runs on the reference machine; see
-> [[#Windows smoke test, 2026-10-20]] and [[#Windows smoke test, 2026-10-22]] for what the Windows one was
-> seen to do.
+> [[#Windows smoke test, 2026-10-20]], [[#Windows smoke test, 2026-10-22]] and
+> [[#Windows smoke test of gpui 0.3.0, 2026-12-11]] for what the Windows one was seen to do.
 
 ### Windows smoke test, 2026-10-20
 
@@ -279,6 +279,41 @@ exiting 0 and removing the socket file. The repository's `.mcp.json` wraps the b
 outranks the project file, so on Windows the server is registered there instead, with no
 environment at all so the `.exe` defaults apply:
 `claude mcp add --scope local scoria -- Z:\repos\scoria\target\release\scoria-mcp.exe`.
+
+### Windows smoke test of gpui 0.3.0, 2026-12-11
+
+The bump to gpui 0.3.0 was run on Linux only, so the branch (`gpui-0.3` at b7eb9b3, 0.8.0) was
+cut on `w11` the same day: Windows 11 Pro (build 26300), rustc 1.100.0 MSVC, the NVIDIA GeForce
+RTX 3060 (driver 32.0.16.2147) beside the virtual display adapter, at 175%. The branch was cloned
+to the local disk and built there, target directory included.
+`cargo build --release --locked -p scoria` took 5m36s, and `cargo test --workspace --locked` ran
+to the end with no failing test binary.
+
+The app was started by hand on a copy of `docs/scoria-demo` at 1400x900 with `--control` naming
+the socket `scoria-mcp` looks for (`%TEMP%\scoria\scoria-mcp.sock`), so the server attached to it
+rather than launching its own. Seen to work:
+
+- the hidden frame with its three buttons;
+- live preview: typed bold and a wikilink rendered as typed and autosaved, and the LF file stayed
+  LF;
+- the wheel, which is gpui's `ScrollEvent` now, in the editor, the reading view and the canvas;
+- a canvas with cards, images and edges, a PDF, display and inline math, and the graph;
+- Settings, Help and a popout, each a window of its own, which is what `open_window` answering
+  with a task changed;
+- `window:zoom-in` and `window:reset-zoom` on the main window;
+- quitting over the socket: exit code 0, and nothing on stderr but the socket's `listening` line.
+
+Three things looked wrong and are not the bump's: the `main` build of the day does each of them
+identically on the same vault. The canvas opens small and off-centre with edge labels larger than
+the card text; in reading view the note's title stays at the top while the body scrolls under it;
+and `window:zoom-in` scaled the main window (1.75 to 1.917) while an open popout stayed at 1.75.
+
+The one difference seen from `main` is line wrapping in the backlinks pane: `main` breaks a line
+between the two brackets of `[[` in places, and 0.3.0 keeps them together.
+
+Not driven: a Mermaid diagram (the demo vault has none), a remote image, the title-bar buttons and
+a window drag with the real mouse, and a second Settings command while the first window is still
+opening.
 
 ## Reader (phase 2)
 
