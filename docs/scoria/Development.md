@@ -483,6 +483,41 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 
+### Window zoom with a popout open, 2026-12-12
+
+GitHub issue #73: Zoom in scaled the vault window and left an open popout at its old scale. A
+probe first (`tools/obsidian-probe/popout-zoom.mjs`, Obsidian 1.15.1 in a private headless sway,
+[[Specification#Window zoom with popouts open]]) showed that this half is Obsidian's behavior,
+not a bug: every window has a zoom level of its own, and the three commands move the vault
+window's from wherever they run, never a popout's. What Scoria lacked was the rest:
+
+- **A popout opens at the vault window's level of the moment** and keeps it. `show_popout` hands
+  `zoom_level` to `PopoutWindow::open`, which sets it before the first frame; that covers a new
+  popout, the ones a launch restores and the ones a reload reopens (Obsidian's all came back at
+  the vault window's level, whatever their node recorded).
+- **The zoom keys are the View menu's, and the menu zooms the window it is used in.**
+  `secondary-=` / `secondary-shift-=` / `secondary--` / `secondary-0` are bound to
+  `window_zoom::{ZoomIn, ZoomOut, ActualSize}` instead of the commands: in the vault window they
+  go through `zoom_main` as before (kept in `window/<vault id>.json`), in a popout they step that
+  popout alone. Obsidian's menu items were clicked from the main process with the popout handed
+  in as the focused window; a real key press in a popout could not be seen in the headless
+  compositor.
+- **A popout's node records its own `zoom`**, rewritten with the bounds on each frame, and its
+  width and height stay the desktop's pixels: `render_popout` multiplies the zoomed viewport back
+  by the factor, and the margin the surface is opened and resized with is the zoomed one.
+
+`zoom_main(level, cx)` keeps its name and signature.
+
+**Checked in the app**, a debug build on a copy of `docs/scoria-demo` in a private headless sway
+(scale 1), driven over the control socket, scales read with `window`: the commands from the vault
+window and from the popout moved the vault window 1 → 1.0954 → 1.2 → 1.0954 → 1 and left the
+popout at 1; `ctrl-=` / `ctrl--` / `ctrl-0` sent to the popout stepped it alone (1.0954, 1.2,
+1.0954, 1) and sent to the vault window stepped it alone and wrote `{"zoom":0.5}`; a popout moved
+out with the vault window at 1.2 opened at 1.2 and stayed there when the vault window went to
+1.3145; quit wrote that popout's node with `"zoom": 1.5` after its own `ctrl-=`, and the relaunch
+brought it back at the vault window's 1.0954. Not checked: a floating (untiled) desktop, where
+the recorded size is what decides the popout's size, and a display scale other than 1.
+
 ### The caret's blink, 2026-12-11
 
 GitHub issue #62: the caret never blinked. It does now, on CodeMirror's 1200 ms cycle, as

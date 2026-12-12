@@ -135,6 +135,11 @@ actions!(
     [ToggleMode, GoBack, GoForward, OpenSearch, OpenGraph]
 );
 
+// The View menu's Zoom In, Zoom Out and Actual Size, which Obsidian's
+// accelerators Ctrl+= / Ctrl+- / Ctrl+0 run: unlike the three commands,
+// they step the window the keys are pressed in (2026-12-12 probe).
+actions!(window_zoom, [ZoomIn, ZoomOut, ActualSize]);
+
 actions!(
     dock_tree,
     [TreeUp, TreeDown, TreeLeft, TreeRight, TreeActivate]
@@ -562,18 +567,23 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
     // The window zoom's keys are not the commands' hotkeys (Obsidian
     // 1.15.0 gives the three commands none) but its View menu's
     // accelerators, Ctrl+= / Ctrl+- / Ctrl+0 (Cmd on macOS), whose items
-    // step the same half level within the same limits (2026-11-15 probe).
+    // step the same half level within the same limits (2026-11-15 probe)
+    // and act on the window they are pressed in, a popout too, where the
+    // commands act on the vault window (2026-12-12 probe).
     // Bound here, not in `hotkeys.json`'s table, so the Hotkeys tab shows
     // the commands unbound, as Obsidian's does; a canvas or a graph keeps
     // these keys for its own zoom.
+    let menu = |keys: &str, action: Box<dyn gpui::Action>, cx: &App| {
+        KeyBinding::load(keys, action, Some(workspace_ctx.clone()), false, None, cx).ok()
+    };
     let zoom: Vec<KeyBinding> = [
-        ("secondary-=", "window:zoom-in"),
-        ("secondary-shift-=", "window:zoom-in"),
-        ("secondary--", "window:zoom-out"),
-        ("secondary-0", "window:reset-zoom"),
+        menu("secondary-=", Box::new(ZoomIn), cx),
+        menu("secondary-shift-=", Box::new(ZoomIn), cx),
+        menu("secondary--", Box::new(ZoomOut), cx),
+        menu("secondary-0", Box::new(ActualSize), cx),
     ]
     .into_iter()
-    .filter_map(|(key, id)| load(key, id, cx))
+    .flatten()
     .collect();
     cx.bind_keys(zoom);
     // The Tags, All properties and Outline trees, while one has the
@@ -2622,6 +2632,11 @@ impl WindowNode {
         }
     }
 
+    /// Records the window's zoom level as `zoom`, in the slot it has.
+    fn set_zoom(&mut self, level: f32) {
+        self.node.insert("zoom".into(), zoom::level_json(level));
+    }
+
     /// Whether the gpui window is still up.
     fn is_open(&self, cx: &App) -> bool {
         self.handle.is_some_and(|h| h.read(cx).is_ok())
@@ -3555,26 +3570,34 @@ pub(crate) fn popout_margin() -> Pixels {
     }
 }
 
-/// The surface asked for a popout whose inner size is `width` × `height`.
-fn popout_outer_size(width: f32, height: f32) -> gpui::Size<Pixels> {
-    let margin = popout_margin() * 2.;
+/// The surface asked for a popout whose inner size is `width` × `height`,
+/// all in the desktop's pixels, at zoom factor `factor`: the margin is in
+/// the window's own pixels, which the zoom makes `factor` desktop pixels
+/// each.
+fn popout_outer_size(width: f32, height: f32, factor: f32) -> gpui::Size<Pixels> {
+    let margin = popout_margin() * 2. * factor;
     gpui::size(px(width) + margin, px(height) + margin)
 }
 
 /// Where a popout opens: at the place `workspace.json` recorded for it,
 /// maximized when it was, and centered at that size when the recorded
 /// position is on no display any more, as after a monitor was unplugged.
-/// With nothing recorded it is Obsidian's popout size, centered.
-fn popout_placement(recorded: Option<(WindowBounds, bool)>, cx: &App) -> gpui::WindowBounds {
+/// With nothing recorded it is Obsidian's popout size, centered. `factor`
+/// is the zoom the window opens at.
+fn popout_placement(
+    recorded: Option<(WindowBounds, bool)>,
+    factor: f32,
+    cx: &App,
+) -> gpui::WindowBounds {
     let Some((recorded, maximized)) = recorded else {
         let (width, height) = crate::popout::INNER_SIZE;
         return gpui::WindowBounds::Windowed(Bounds::centered(
             None,
-            popout_outer_size(width, height),
+            popout_outer_size(width, height, factor),
             cx,
         ));
     };
-    let size = popout_outer_size(recorded.width as f32, recorded.height as f32);
+    let size = popout_outer_size(recorded.width as f32, recorded.height as f32, factor);
     let origin = gpui::point(px(recorded.x as f32), px(recorded.y as f32));
     let on_screen = cx.displays().iter().any(|d| d.bounds().contains(&origin));
     let bounds = if on_screen {
@@ -7559,7 +7582,9 @@ impl Workspace {
             "app:show-release-notes" => self.show_release_notes(cx),
             // Zoom in, Zoom out and Reset zoom: half a level a press between
             // -2.5 and +3, on the vault window whichever window is active,
-            // as Obsidian 1.15.0's did (see [[Specification#Window zoom]]).
+            // never on a popout, as Obsidian 1.15's did (see
+            // [[Specification#Window zoom with popouts open]]); the keys
+            // are the menu's, `zoom_this_window`.
             "app:reload" => self.reload_app(cx),
             "window:zoom-in" => self.zoom_main(zoom::stepped(self.zoom_level, 1), cx),
             "window:zoom-out" => self.zoom_main(zoom::stepped(self.zoom_level, -1), cx),
@@ -7793,6 +7818,34 @@ impl Workspace {
             zoom::save_level(&state.root, level);
         }
         self.apply_main_zoom(cx);
+    }
+
+    /// The View menu's zoom items, from their keys: a step (`Some(1)` in,
+    /// `Some(-1)` out) or Actual Size (`None`), on the window the keys
+    /// were pressed in. The vault window's goes through [`Self::zoom_main`]
+    /// and is kept; a popout's is its own, recorded in its node with the
+    /// layout, and the vault window is left alone.
+    fn zoom_this_window(&mut self, step: Option<i32>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.popout_of_window(window.window_handle()).is_none() {
+            let level = step.map_or(0.0, |s| zoom::stepped(self.zoom_level, s));
+            self.zoom_main(level, cx);
+            return;
+        }
+        let level = step.map_or(0.0, |s| zoom::stepped(zoom::level(window), s));
+        zoom::set_level(window, cx, level);
+        cx.notify();
+    }
+
+    fn zoom_in_action(&mut self, _: &ZoomIn, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_this_window(Some(1), window, cx);
+    }
+
+    fn zoom_out_action(&mut self, _: &ZoomOut, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_this_window(Some(-1), window, cx);
+    }
+
+    fn actual_size_action(&mut self, _: &ActualSize, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_this_window(None, window, cx);
     }
 
     /// Applies [`Self::zoom_level`] to the vault window, after this
@@ -14088,6 +14141,11 @@ impl Workspace {
         // edge that is not tiled, which is how the opener grew it: gpui's
         // own inner bounds lag the inset by a configure, and the frame the
         // compositor settles on is not known for some frames.
+        // The viewport and the margin are in the window's own pixels, which
+        // a zoomed window has fewer of: the file's size is the desktop's, as
+        // Obsidian's is (a popout at level 1 recorded the width one at 0 did).
+        let level = zoom::level(window);
+        let factor = zoom::factor(level);
         let outer = window.window_bounds().get_bounds();
         let viewport = window.viewport_size();
         let tiling = match window.window_decorations() {
@@ -14096,8 +14154,10 @@ impl Workspace {
         };
         let margin = |tiled: bool| if tiled { px(0.) } else { popout_margin() };
         let whole = |p: Pixels| f32::from(p).round() as i32;
-        let mut width = whole(viewport.width - margin(tiling.left) - margin(tiling.right));
-        let mut height = whole(viewport.height - margin(tiling.top) - margin(tiling.bottom));
+        let mut width =
+            whole((viewport.width - margin(tiling.left) - margin(tiling.right)) * factor);
+        let mut height =
+            whole((viewport.height - margin(tiling.top) - margin(tiling.bottom)) * factor);
         // While the frame is negotiated a compositor may see the window
         // with no inset — gpui starts at Scoria's frame, hears the
         // desktop's, then Scoria's again (sway does this) — take the whole
@@ -14105,7 +14165,7 @@ impl Workspace {
         // inset is back: the inner size grown by the margin on every edge.
         // Exactly that grow, before anything else changed the size, is put
         // back once; anything else is the window's real size.
-        let grow = whole(popout_margin() * 2.);
+        let grow = whole(popout_margin() * 2. * factor);
         match self.windows[wix].opened_for {
             Some((w, h)) if (w - width).abs() <= 1 && (h - height).abs() <= 1 => {
                 (width, height) = (w, h);
@@ -14117,7 +14177,9 @@ impl Workspace {
                     && (width - w - grow).abs() <= 1
                     && (height - h - grow).abs() <= 1 =>
             {
-                let back = popout_outer_size(w as f32, h as f32);
+                // `resize` takes the window's own pixels.
+                let outer = popout_outer_size(w as f32, h as f32, factor);
+                let back = gpui::size(outer.width / factor, outer.height / factor);
                 window.defer(cx, move |window, _| window.resize(back));
                 (width, height) = (w, h);
             }
@@ -14133,6 +14195,8 @@ impl Workspace {
             },
             window.is_maximized(),
         );
+        // The window's own zoom, which is what Obsidian's node records.
+        self.windows[wix].set_zoom(level);
         // The title follows the window's own active tab, in the vault
         // window's pattern.
         let title = self.popout_title(wix);
@@ -14209,6 +14273,9 @@ impl Workspace {
                         .on_action(cx.listener(Self::open_search_action))
                         .on_action(cx.listener(Self::open_graph_action))
                         .on_action(cx.listener(Self::run_command_action))
+                        .on_action(cx.listener(Self::zoom_in_action))
+                        .on_action(cx.listener(Self::zoom_out_action))
+                        .on_action(cx.listener(Self::actual_size_action))
                 })
                 .relative()
                 .flex()
@@ -14472,8 +14539,11 @@ impl Workspace {
                     .map_or((width as i32, height as i32), |(b, _)| (b.width, b.height)),
             );
         }
-        let bounds = popout_placement(recorded, cx);
-        let opening = PopoutWindow::open(cx.entity(), window_id, bounds, cx);
+        // A popout opens at the vault window's zoom of the moment, whatever
+        // its node recorded, and keeps it (2026-12-12 probe).
+        let level = self.zoom_level;
+        let bounds = popout_placement(recorded, zoom::factor(level), cx);
+        let opening = PopoutWindow::open(cx.entity(), window_id, bounds, level, cx);
         cx.spawn(async move |this, cx| {
             let opened = opening.await;
             this.update(cx, |ws, cx| match opened {
@@ -22413,6 +22483,9 @@ impl Render for Workspace {
                     .on_action(cx.listener(Self::open_search_action))
                     .on_action(cx.listener(Self::open_graph_action))
                     .on_action(cx.listener(Self::run_command_action))
+                    .on_action(cx.listener(Self::zoom_in_action))
+                    .on_action(cx.listener(Self::zoom_out_action))
+                    .on_action(cx.listener(Self::actual_size_action))
             })
             .relative()
             .flex()
@@ -24303,6 +24376,51 @@ mod tests {
         );
         assert_eq!(floating["type"], json!("floating"));
         assert_eq!(floating["children"].as_array().unwrap().len(), 1);
+    }
+
+    /// A popout's node records the window's own zoom level, in the slot
+    /// the key already has, as Obsidian writes a level: `1`, `0.5`
+    /// (2026-12-12 probe).
+    #[test]
+    fn a_window_node_records_its_own_zoom_in_place() {
+        let tree = Layout::split(SplitDirection::Vertical, vec![Layout::Group(3)]);
+        let bounds = WindowBounds {
+            x: 16,
+            y: 10,
+            width: 1024,
+            height: 800,
+        };
+        let mut w = WindowNode::new(1, tree, bounds);
+        w.set_zoom(1.0);
+        w.set_bounds(bounds, false);
+        let written = window_node_json(&w.node, Vec::new(), SplitDirection::Vertical);
+        assert_eq!(written["zoom"], json!(1), "a whole level, not 1.0");
+        assert_eq!(
+            written
+                .as_object()
+                .unwrap()
+                .keys()
+                .next_back()
+                .map(String::as_str),
+            Some("zoom"),
+            "the key keeps its slot"
+        );
+        w.set_zoom(-0.5);
+        let written = window_node_json(&w.node, Vec::new(), SplitDirection::Vertical);
+        assert_eq!(written["zoom"], json!(-0.5));
+    }
+
+    /// The surface a popout is asked for carries the frame's margin in the
+    /// window's own pixels, which a zoomed window makes larger on the
+    /// desktop.
+    #[test]
+    fn a_zoomed_popout_asks_for_its_margin_at_the_zoom() {
+        let m = f32::from(popout_margin()) * 2.;
+        let plain = popout_outer_size(1024., 800., 1.0);
+        assert_eq!(f32::from(plain.width), 1024. + m);
+        let zoomed = popout_outer_size(1024., 800., 1.2);
+        assert_eq!(f32::from(zoomed.width), 1024. + m * 1.2);
+        assert_eq!(f32::from(zoomed.height), 800. + m * 1.2);
     }
 
     #[test]

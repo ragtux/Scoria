@@ -37,8 +37,11 @@ impl PopoutWindow {
         self.workspace.clone()
     }
 
-    /// Opens the window over `bounds` (the outer bounds, margin included),
-    /// maximized when they say so.
+    /// Opens the window over `bounds` (the outer bounds, margin included,
+    /// in the desktop's pixels), maximized when they say so, at zoom level
+    /// `zoom`: the vault window's of the moment, which is what Obsidian's
+    /// popouts open at, new or restored (see
+    /// [[Specification#Window zoom with popouts open]]).
     /// Closing it from the desktop closes its groups through the workspace,
     /// as Obsidian's `close-window` does.
     ///
@@ -48,6 +51,7 @@ impl PopoutWindow {
         workspace: Entity<Workspace>,
         id: u64,
         bounds: WindowBounds,
+        zoom: f32,
         cx: &mut App,
     ) -> Task<anyhow::Result<WindowHandle<PopoutWindow>>> {
         cx.open_window(
@@ -58,6 +62,9 @@ impl PopoutWindow {
             },
             {
                 move |window, cx| {
+                    // The zoom before the inset, which the zoomed window
+                    // grows by its factor, and before the first frame.
+                    crate::zoom::set_level(window, cx, zoom);
                     // The inset before the first commit, not at the first
                     // render as `client_frame` sets it: a compositor that
                     // sizes a floating window from its first commit would

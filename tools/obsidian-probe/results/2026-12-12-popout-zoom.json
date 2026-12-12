@@ -1,0 +1,1883 @@
+{
+ "popoutZoom": {
+  "fixtures": {
+   "startedAt": "2026-12-12T09:18:02.893Z",
+   "steps": {},
+   "order": [],
+   "elapsedMs": 0
+  },
+  "run": {
+   "startedAt": "2026-12-12T09:18:04.068Z",
+   "steps": {
+    "s00-version": {
+     "ok": true,
+     "ms": 1,
+     "version": {
+      "app": "1.15.1",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
+     },
+     "disk": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": null,
+      "workspaceFloating": "unreadable",
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    },
+    "s01-setup": {
+     "ok": true,
+     "ms": 3093,
+     "move": {
+      "ran": true,
+      "err": null
+     },
+     "levels": {
+      "main": {
+       "level": 0,
+       "dpr": 1,
+       "active": true
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 0,
+        "dpr": 1,
+        "active": false,
+        "file": "Note B.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 2,
+        "title": "Note B - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       }
+      ]
+     },
+     "brief": [
+      0,
+      0
+     ]
+    },
+    "s02-main-active": {
+     "ok": true,
+     "ms": 10292,
+     "clicked": true,
+     "start": {
+      "main": {
+       "level": 0,
+       "dpr": 1,
+       "active": true
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 0,
+        "dpr": 1,
+        "active": false,
+        "file": "Note B.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 2,
+        "title": "Note B - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       }
+      ]
+     },
+     "rows": [
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": true
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": false,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        1,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 1,
+         "dpr": 1.2,
+         "active": true
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": false,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-out",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": true
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": false,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:reset-zoom",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": true
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": false,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": true
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": false,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:reset-zoom",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "popoutClicked": true,
+     "afterFocusingPopout": [
+      0.5,
+      0
+     ],
+     "disk": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": null,
+      "workspaceFloating": [
+       {
+        "id": "7a0a36fff90268a0",
+        "zoom": 0,
+        "x": 10,
+        "y": 10,
+        "width": 796,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    },
+    "s03-popout-active": {
+     "ok": true,
+     "ms": 6343,
+     "popoutTarget": true,
+     "clicked": true,
+     "start": {
+      "main": {
+       "level": 0,
+       "dpr": 1,
+       "active": false
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 0,
+        "dpr": 1,
+        "active": true,
+        "file": "Note B.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 2,
+        "title": "Note B - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       }
+      ]
+     },
+     "rows": [
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        1,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 1,
+         "dpr": 1.2,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-out",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:reset-zoom",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "disk": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": null,
+      "workspaceFloating": [
+       {
+        "id": "7a0a36fff90268a0",
+        "zoom": 0,
+        "x": 10,
+        "y": 10,
+        "width": 796,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    },
+    "s04-popout-palette": {
+     "ok": true,
+     "ms": 7144,
+     "popoutTarget": true,
+     "start": {
+      "main": {
+       "level": 0,
+       "dpr": 1,
+       "active": false
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 0,
+        "dpr": 1,
+        "active": true,
+        "file": "Note B.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 2,
+        "title": "Note B - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       }
+      ]
+     },
+     "rows": [
+      {
+       "palette": "Zoom in",
+       "selectedRow": "Zoom in",
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "palette": "Zoom in",
+       "selectedRow": "Zoom in",
+       "levels": [
+        1,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 1,
+         "dpr": 1.2,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "palette": "Reset zoom",
+       "selectedRow": "Reset zoom",
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "paletteInPopout": true
+    },
+    "s05-menu-in-popout": {
+     "ok": true,
+     "ms": 8481,
+     "rows": [
+      {
+       "menu": "Zoom In",
+       "res": {
+        "focusedTitle": null
+       },
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "menu": "Zoom In",
+       "res": {
+        "focusedTitle": null
+       },
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "menu": "Zoom Out",
+       "res": {
+        "focusedTitle": null
+       },
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "menu": "Actual Size",
+       "res": {
+        "focusedTitle": null
+       },
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "leave": [
+      {
+       "focusedTitle": null
+      },
+      {
+       "focusedTitle": null
+      }
+     ],
+     "leftAt": [
+      0,
+      0
+     ],
+     "mainRows": [
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:reset-zoom",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "disk": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": null,
+      "workspaceFloating": [
+       {
+        "id": "7a0a36fff90268a0",
+        "zoom": 0,
+        "x": 10,
+        "y": 10,
+        "width": 796,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    },
+    "s06-new-popout-after-zoom": {
+     "ok": true,
+     "ms": 9840,
+     "rows": [
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        1,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 1,
+         "dpr": 1.2,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        1.5,
+        0,
+        1
+       ],
+       "detail": {
+        "main": {
+         "level": 1.5,
+         "dpr": 1.3145,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         },
+         {
+          "name": "P2",
+          "level": 1,
+          "dpr": 1.2,
+          "active": false,
+          "file": "Note C.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 3,
+          "title": "Note C - vault - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         },
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 1.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:zoom-out",
+       "ran": true,
+       "err": null,
+       "levels": [
+        1,
+        0,
+        1
+       ],
+       "detail": {
+        "main": {
+         "level": 1,
+         "dpr": 1.2,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         },
+         {
+          "name": "P2",
+          "level": 1,
+          "dpr": 1.2,
+          "active": false,
+          "file": "Note C.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 3,
+          "title": "Note C - vault - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         },
+         {
+          "id": 2,
+          "title": "Note B - vault - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "move": {
+      "ran": true,
+      "err": null
+     },
+     "afterNewPopout": {
+      "main": {
+       "level": 1,
+       "dpr": 1.2,
+       "active": false
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 0,
+        "dpr": 1,
+        "active": true,
+        "file": "Note B.md"
+       },
+       {
+        "name": "P2",
+        "level": 1,
+        "dpr": 1.2,
+        "active": false,
+        "file": "Note C.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 3,
+        "title": "Note C - vault - Obsidian 1.15.1",
+        "level": 1,
+        "focused": false
+       },
+       {
+        "id": 2,
+        "title": "Note B - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault - Obsidian 1.15.1",
+        "level": 1,
+        "focused": false
+       }
+      ]
+     },
+     "brief": [
+      1,
+      0,
+      1
+     ],
+     "disk": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": null,
+      "workspaceFloating": [
+       {
+        "id": "7a0a36fff90268a0",
+        "zoom": 0,
+        "x": 10,
+        "y": 10,
+        "width": 529,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       },
+       {
+        "id": "cd42f19c16e6cc53",
+        "zoom": 1,
+        "x": 10,
+        "y": 10,
+        "width": 530,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note C.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    },
+    "s07-persist-and-quit": {
+     "ok": true,
+     "ms": 4910,
+     "levels": {
+      "main": {
+       "level": 1,
+       "dpr": 1.2,
+       "active": false
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 0,
+        "dpr": 1,
+        "active": true,
+        "file": "Note B.md"
+       },
+       {
+        "name": "P2",
+        "level": 1,
+        "dpr": 1.2,
+        "active": false,
+        "file": "Note C.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 3,
+        "title": "Note C - vault - Obsidian 1.15.1",
+        "level": 1,
+        "focused": false
+       },
+       {
+        "id": 2,
+        "title": "Note B - vault - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault - Obsidian 1.15.1",
+        "level": 1,
+        "focused": false
+       }
+      ]
+     },
+     "brief": [
+      1,
+      0,
+      1
+     ],
+     "diskAfterSave": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": null,
+      "workspaceFloating": [
+       {
+        "id": "7a0a36fff90268a0",
+        "zoom": 0,
+        "x": 10,
+        "y": 10,
+        "width": 529,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       },
+       {
+        "id": "cd42f19c16e6cc53",
+        "zoom": 1,
+        "x": 10,
+        "y": 10,
+        "width": 530,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note C.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     },
+     "quit": true,
+     "diskAfterQuit": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": "{\"x\":10,\"y\":10,\"width\":529,\"height\":973,\"isMaximized\":false,\"devTools\":false,\"zoom\":1,\"appearance\":{\"theme\":\"theme-dark\",\"followsSystem\":true,\"colors\":{\"--background-primary\":\"#1C1C1C\",\"--background-secondary\":\"#282828\",\"--titlebar-background\":\"#282828\",\"--titlebar-background-focused\":\"#282828\",\"--status-bar-background\":\"#282828\",\"--status-bar-text-color\":\"#b3b3b3\",\"--interactive-accent\":\"hsl(258, 88%, 66%)\"}},\"background\":\"#1c1c1c\"}",
+      "workspaceFloating": [
+       {
+        "id": "7a0a36fff90268a0",
+        "zoom": 0,
+        "x": 10,
+        "y": 10,
+        "width": 529,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       },
+       {
+        "id": "cd42f19c16e6cc53",
+        "zoom": 1,
+        "x": 10,
+        "y": 10,
+        "width": 530,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note C.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    }
+   },
+   "order": [
+    "s00-version",
+    "s01-setup",
+    "s02-main-active",
+    "s03-popout-active",
+    "s04-popout-palette",
+    "s05-menu-in-popout",
+    "s06-new-popout-after-zoom",
+    "s07-persist-and-quit"
+   ],
+   "elapsedMs": 50162,
+   "vaultPath": "/run/user/1000/i73probe/vault",
+   "quitting": true
+  },
+  "after-restart": {
+   "startedAt": "2026-12-12T09:18:57.412Z",
+   "steps": {
+    "r01-after-restart": {
+     "ok": true,
+     "ms": 3011,
+     "levels": {
+      "main": {
+       "level": 1,
+       "dpr": 1.2,
+       "active": true
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 1,
+        "dpr": 1.2,
+        "active": false,
+        "file": "Note B.md"
+       },
+       {
+        "name": "P2",
+        "level": 1,
+        "dpr": 1.2,
+        "active": true,
+        "file": "Note C.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 3,
+        "title": "Note C - vault - Obsidian 1.15.1",
+        "level": 1,
+        "focused": false
+       },
+       {
+        "id": 2,
+        "title": "Note B - vault - Obsidian 1.15.1",
+        "level": 1,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault - Obsidian 1.15.1",
+        "level": 1,
+        "focused": false
+       }
+      ]
+     },
+     "brief": [
+      1,
+      1,
+      1
+     ],
+     "disk": {
+      "vaultId": "6d8cfde12b7d719a",
+      "windowFile": "{\"x\":10,\"y\":10,\"width\":529,\"height\":973,\"isMaximized\":false,\"devTools\":false,\"zoom\":1,\"appearance\":{\"theme\":\"theme-dark\",\"followsSystem\":true,\"colors\":{\"--background-primary\":\"#1C1C1C\",\"--background-secondary\":\"#282828\",\"--titlebar-background\":\"#282828\",\"--titlebar-background-focused\":\"#282828\",\"--status-bar-background\":\"#282828\",\"--status-bar-text-color\":\"#b3b3b3\",\"--interactive-accent\":\"hsl(258, 88%, 66%)\"}},\"background\":\"#1c1c1c\"}",
+      "workspaceFloating": [
+       {
+        "id": "7a0a36fff90268a0",
+        "zoom": 1,
+        "x": 10,
+        "y": 10,
+        "width": 529,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       },
+       {
+        "id": "cd42f19c16e6cc53",
+        "zoom": 1,
+        "x": 10,
+        "y": 10,
+        "width": 530,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note C.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"6d8cfde12b7d719a\":{\"path\":\"/run/user/1000/i73probe/vault\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    }
+   },
+   "order": [
+    "r01-after-restart"
+   ],
+   "elapsedMs": 3075,
+   "vaultPath": "/run/user/1000/i73probe/vault"
+  },
+  "fixtures:menu": {
+   "startedAt": "2026-12-12T09:19:27.363Z",
+   "steps": {},
+   "order": [],
+   "elapsedMs": 1
+  },
+  "run:menu": {
+   "startedAt": "2026-12-12T09:19:28.547Z",
+   "steps": {
+    "s00-version": {
+     "ok": true,
+     "ms": 2,
+     "version": {
+      "app": "1.15.1",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
+     },
+     "disk": {
+      "vaultId": "fa4f5a08a7341e93",
+      "windowFile": null,
+      "workspaceFloating": "unreadable",
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"fa4f5a08a7341e93\":{\"path\":\"/run/user/1000/i73probe/vault2\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    },
+    "s01-setup": {
+     "ok": true,
+     "ms": 3050,
+     "move": {
+      "ran": true,
+      "err": null
+     },
+     "levels": {
+      "main": {
+       "level": 0,
+       "dpr": 1,
+       "active": true
+      },
+      "popouts": [
+       {
+        "name": "P1",
+        "level": 0,
+        "dpr": 1,
+        "active": false,
+        "file": "Note B.md"
+       }
+      ],
+      "mainProcess": [
+       {
+        "id": 2,
+        "title": "Note B - vault2 - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       },
+       {
+        "id": 1,
+        "title": "Note A - vault2 - Obsidian 1.15.1",
+        "level": 0,
+        "focused": false
+       }
+      ]
+     },
+     "brief": [
+      0,
+      0
+     ]
+    },
+    "s05-menu-in-popout": {
+     "ok": true,
+     "ms": 8471,
+     "rows": [
+      {
+       "menu": "Zoom In",
+       "res": {
+        "focusedTitle": null,
+        "clickedWith": "Note B - vault2 - Obsidian 1.15.1"
+       },
+       "levels": [
+        0,
+        0.5
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0.5,
+          "dpr": 1.0954,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault2 - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault2 - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "menu": "Zoom In",
+       "res": {
+        "focusedTitle": null,
+        "clickedWith": "Note B - vault2 - Obsidian 1.15.1"
+       },
+       "levels": [
+        0,
+        1
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 1,
+          "dpr": 1.2,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault2 - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault2 - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "menu": "Zoom Out",
+       "res": {
+        "focusedTitle": null,
+        "clickedWith": "Note B - vault2 - Obsidian 1.15.1"
+       },
+       "levels": [
+        0,
+        0.5
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0.5,
+          "dpr": 1.0954,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault2 - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault2 - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "menu": "Actual Size",
+       "res": {
+        "focusedTitle": null,
+        "clickedWith": "Note B - vault2 - Obsidian 1.15.1"
+       },
+       "levels": [
+        0,
+        0
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": false
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 0,
+          "dpr": 1,
+          "active": true,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault2 - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault2 - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "leave": [
+      {
+       "focusedTitle": null,
+       "clickedWith": "Note B - vault2 - Obsidian 1.15.1"
+      },
+      {
+       "focusedTitle": null,
+       "clickedWith": "Note B - vault2 - Obsidian 1.15.1"
+      }
+     ],
+     "leftAt": [
+      0,
+      1
+     ],
+     "mainRows": [
+      {
+       "cmd": "window:zoom-in",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0.5,
+        1
+       ],
+       "detail": {
+        "main": {
+         "level": 0.5,
+         "dpr": 1.0954,
+         "active": true
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 1,
+          "dpr": 1.2,
+          "active": false,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault2 - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault2 - Obsidian 1.15.1",
+          "level": 0.5,
+          "focused": false
+         }
+        ]
+       }
+      },
+      {
+       "cmd": "window:reset-zoom",
+       "ran": true,
+       "err": null,
+       "levels": [
+        0,
+        1
+       ],
+       "detail": {
+        "main": {
+         "level": 0,
+         "dpr": 1,
+         "active": true
+        },
+        "popouts": [
+         {
+          "name": "P1",
+          "level": 1,
+          "dpr": 1.2,
+          "active": false,
+          "file": "Note B.md"
+         }
+        ],
+        "mainProcess": [
+         {
+          "id": 2,
+          "title": "Note B - vault2 - Obsidian 1.15.1",
+          "level": 1,
+          "focused": false
+         },
+         {
+          "id": 1,
+          "title": "Note A - vault2 - Obsidian 1.15.1",
+          "level": 0,
+          "focused": false
+         }
+        ]
+       }
+      }
+     ],
+     "disk": {
+      "vaultId": "fa4f5a08a7341e93",
+      "windowFile": null,
+      "workspaceFloating": [
+       {
+        "id": "fbb6c9f5cb590b4d",
+        "zoom": 1,
+        "x": 10,
+        "y": 10,
+        "width": 796,
+        "height": 973,
+        "files": [
+         "\"file\":\"Note B.md\""
+        ]
+       }
+      ],
+      "preferencesZoom": {
+       "partition": null,
+       "default_zoom_level": null
+      },
+      "obsidianJson": "{\"vaults\":{\"fa4f5a08a7341e93\":{\"path\":\"/run/user/1000/i73probe/vault2\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}"
+     }
+    }
+   },
+   "order": [
+    "s00-version",
+    "s01-setup",
+    "s05-menu-in-popout"
+   ],
+   "elapsedMs": 11575,
+   "vaultPath": "/run/user/1000/i73probe/vault2"
+  }
+ }
+}

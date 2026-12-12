@@ -9415,6 +9415,58 @@ acts on the vault window whichever window is active. The popout's own frame zoom
 (`electronWindow.setFrameZoomLevel(0.5)` on the popout — not a command) made its node read
 `"zoom": 0.5`: the key is that window's zoom level.
 
+### Window zoom with popouts open
+
+Observed 2026-12-12 on Obsidian 1.15.1 (Electron 43.1.0) for issue #73, in a private headless
+sway at scale 1 (so `devicePixelRatio` is the zoom factor), with its own data directory:
+`tools/obsidian-probe/popout-zoom.mjs`, results in
+`tools/obsidian-probe/results/2026-12-12-popout-zoom.json`. Each window's level was read three
+ways that always agreed: the renderer's `webFrame.getZoomLevel()`, the window's
+`devicePixelRatio`, and the main process's `webContents.getZoomLevel()` per `BrowserWindow`.
+
+**Every window has a level of its own; there is no one zoom for the vault.** Levels below are
+[vault window, P1, P2], P1 being Note B moved to a new window, P2 Note C moved later.
+
+| Step | Run from | Levels after |
+| --- | --- | --- |
+| start, P1 open | — | 0, 0 |
+| Zoom in | vault window active (a real click in its editor) | 0.5, 0 |
+| Zoom in | the same | 1, 0 |
+| Zoom out | the same | 0.5, 0 |
+| Reset zoom | the same | 0, 0 |
+| Zoom in, then a real click in P1 and 1.5 s | — | 0.5, 0 (P1 did not catch up) |
+| Zoom in ×2, Zoom out, Reset zoom | P1 active (`activeWindow` P1), by command id | 0.5, 1, 0.5, 0 for the vault window; P1 0 throughout |
+| Zoom in, Zoom in, Reset zoom | P1's own command palette (Ctrl+P in P1, typed, Enter) | 0.5, 1, 0 for the vault window; P1 0 throughout |
+| View ▸ Zoom In ×2, Zoom Out, Actual Size | the menu item clicked with P1 as the focused window | vault window 0 throughout; P1 0.5, 1, 0.5, 0 |
+| View ▸ Zoom In ×2 in P1, then Zoom in and Reset zoom by command | — | P1 stayed at 1; the vault window 0.5, then 0 |
+| Zoom in ×2, then Note C moved to a new window (P2) | vault window | 1, 0, **1** |
+| Zoom in, then Zoom out | vault window | 1.5, 0, 1, then 1, 0, 1 |
+| quit and relaunch (left at 1, 0, 1) | — | **1, 1, 1** |
+
+So:
+
+- **The three commands act on the vault window only**, from whichever window they are run —
+  by id or from a popout's own palette — and never change an open popout's level, not even
+  Reset zoom.
+- **The View menu's Zoom In / Zoom Out / Actual Size act on the window they are given**, a popout
+  included, in the same half steps. Their accelerators are Ctrl+= / Ctrl+- / Ctrl+0
+  ([[#The application menu]]), and Electron hands an accelerator's item the focused window, so a
+  key pressed in a popout zooms that popout. The headless compositor reports no focused window,
+  so the probe passed the popout to the item itself; a real key press in a popout was not seen.
+- **A popout opens at the vault window's level of the moment** (P2 at 1, the vault window being
+  at 1) and keeps it afterwards: it does not follow the vault window's later steps.
+- **A popout's `zoom` in `workspace.json`** (its `floating` → `window` node) **is that popout's own
+  level**: P1 `0` and P2 `1` while the vault window was at 1. The width and height beside it are the
+  desktop's pixels, not the zoomed page's: P2 at level 1 recorded a width of 530 where P1 at 0
+  recorded 529, both tiled side by side.
+- **After a relaunch every popout comes back at the vault window's level**, not at the `zoom` its
+  node recorded: P1, recorded at 0, came back at 1, and the next save wrote its node's `zoom` as 1
+  ([[#App reload]] saw the same: a reopened popout took the vault window's level).
+- **Where it is kept**: the vault window's level in the data directory's `<vault id>.json` only,
+  written at quit (`null` all session, then `"zoom":1`), and nothing in Chromium's `Preferences`
+  (no `partition` zoom map, no `default_zoom_level`). A popout's level is kept nowhere that
+  outlives it: the node's `zoom` is written but not read back.
+
 ### Toggle window always on top
 
 A check command that is **not offered in the vault window** (active window the vault window) and
