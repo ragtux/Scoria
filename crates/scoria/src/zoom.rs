@@ -16,6 +16,13 @@
 //! crisp, with no element knowing. A zoom change is
 //! [`Window::bounds_changed`], which re-reads both.
 //!
+//! Each window has a level of its own (see
+//! [[Specification#Window zoom with popouts open]]): the three commands
+//! move the vault window's and never a popout's, a popout opens at the
+//! vault window's level of the moment and keeps it, and the View menu's
+//! accelerators (Ctrl+= / Ctrl+- / Ctrl+0) step the window they are
+//! pressed in.
+//!
 //! What the wrapper cannot reach is the IME's caret rectangle, which the
 //! platform asks the input handler for in logical pixels behind gpui's
 //! private `PlatformInputHandler`: at a zoom other than 0 a composition
@@ -176,17 +183,22 @@ fn write_level(path: &Path, level: f32) {
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
         .filter(serde_json::Value::is_object)
         .unwrap_or_else(|| serde_json::json!({}));
-    // Whole levels as integers, the way Obsidian's file has `"zoom":1`.
-    let value = if level.fract() == 0.0 {
-        serde_json::json!(level as i64)
-    } else {
-        serde_json::json!(level as f64)
-    };
-    json["zoom"] = value;
+    json["zoom"] = level_json(level);
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     let _ = std::fs::write(path, json.to_string());
+}
+
+/// A zoom level as Obsidian writes one, in the window file and in a
+/// popout's `workspace.json` node alike: whole levels as integers
+/// (`"zoom":1`), halves as they are (`"zoom":0.5`).
+pub fn level_json(level: f32) -> serde_json::Value {
+    if level.fract() == 0.0 {
+        serde_json::json!(level as i64)
+    } else {
+        serde_json::json!(level as f64)
+    }
 }
 
 /// Whether `window` was asked to stay above the others.
@@ -1234,6 +1246,14 @@ mod tests {
         assert_eq!(read_level(&path), MAX_LEVEL);
         // Nothing went into the vault.
         assert_eq!(std::fs::read_dir(vault.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_level_is_written_as_obsidian_writes_it() {
+        assert_eq!(level_json(0.0).to_string(), "0");
+        assert_eq!(level_json(1.0).to_string(), "1");
+        assert_eq!(level_json(0.5).to_string(), "0.5");
+        assert_eq!(level_json(-2.5).to_string(), "-2.5");
     }
 
     #[test]
