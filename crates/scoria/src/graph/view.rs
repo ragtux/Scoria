@@ -14,7 +14,7 @@ use crate::theme::Theme;
 use crate::workspace::VaultState;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, Context, DispatchPhase,
-    Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, MouseButton,
+    Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, ScrollEvent,
     SharedString, Subscription, Task, TextAlign, Window,
 };
@@ -300,13 +300,20 @@ fn restored_defaults(config: &GraphConfig) -> GraphConfig {
 
 actions!(graph, [ZoomIn, ZoomOut, ResetView]);
 
+/// The window zoom's chords, Mod+= / Mod+- / Mod+0 (Cmd on macOS), which
+/// a graph keeps for its own zoom.
 pub fn bind_keys(cx: &mut App) {
+    crate::keys::bind(cx, keys());
+}
+
+pub(crate) fn keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
     let ctx = Some("GraphView");
-    cx.bind_keys([
-        KeyBinding::new("ctrl-=", ZoomIn, ctx),
-        KeyBinding::new("ctrl--", ZoomOut, ctx),
-        KeyBinding::new("ctrl-0", ResetView, ctx),
-    ]);
+    vec![
+        key("mod-=", ZoomIn, ctx),
+        key("mod--", ZoomOut, ctx),
+        key("mod-0", ResetView, ctx),
+    ]
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

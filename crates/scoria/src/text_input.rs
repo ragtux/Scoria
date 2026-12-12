@@ -7,15 +7,16 @@
 //! registered with the painted bounds.
 //!
 //! The field carries a selection, the way the HTML inputs Obsidian's modals
-//! are made of do: Shift with a motion extends it, Ctrl+A takes all of it,
-//! Ctrl+C/X/V go through the system clipboard, and typing replaces it.
+//! are made of do: Shift with a motion extends it, Mod+A takes all of it,
+//! Mod+C/X/V go through the system clipboard (Mod is Cmd on macOS, Ctrl
+//! elsewhere), and typing replaces it.
 
 use crate::theme::Theme;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context,
     DispatchPhase, ElementInputHandler, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ShapedLine,
-    SharedString, TextAlign, UTF16Selection, Window,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ShapedLine, SharedString,
+    TextAlign, UTF16Selection, Window,
 };
 use std::ops::Range;
 
@@ -54,40 +55,65 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
+    crate::keys::bind(cx, keys());
+}
+
+/// The field's keys for every platform (see [`crate::keys`]): an HTML
+/// input's, so Ctrl+arrow for a word on Windows and Linux and Option+arrow
+/// on macOS, where Cmd+arrow goes to an end and Ctrl+A and Ctrl+E are the
+/// field's own ends too.
+pub(crate) fn keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
     let ctx = Some("TextInput");
-    cx.bind_keys([
-        KeyBinding::new("left", Left, ctx),
-        KeyBinding::new("right", Right, ctx),
-        KeyBinding::new("home", Home, ctx),
-        KeyBinding::new("end", End, ctx),
-        KeyBinding::new("ctrl-left", WordLeft, ctx),
-        KeyBinding::new("ctrl-right", WordRight, ctx),
-        KeyBinding::new("shift-left", SelectLeft, ctx),
-        KeyBinding::new("shift-right", SelectRight, ctx),
-        KeyBinding::new("shift-home", SelectHome, ctx),
-        KeyBinding::new("shift-end", SelectEnd, ctx),
-        KeyBinding::new("ctrl-shift-left", SelectWordLeft, ctx),
-        KeyBinding::new("ctrl-shift-right", SelectWordRight, ctx),
-        KeyBinding::new("ctrl-a", SelectAll, ctx),
+    vec![
+        key("left", Left, ctx),
+        key("right", Right, ctx),
+        key("home", Home, ctx),
+        key("end", End, ctx),
+        key("mac:cmd-left", Home, ctx),
+        key("mac:cmd-right", End, ctx),
+        key("mac:ctrl-a", Home, ctx),
+        key("mac:ctrl-e", End, ctx),
+        key("mac:ctrl-b", Left, ctx),
+        key("mac:ctrl-f", Right, ctx),
+        key("mac:ctrl-h", Backspace, ctx),
+        key("mac:ctrl-d", Delete, ctx),
+        key("pc:ctrl-left", WordLeft, ctx),
+        key("pc:ctrl-right", WordRight, ctx),
+        key("mac:alt-left", WordLeft, ctx),
+        key("mac:alt-right", WordRight, ctx),
+        key("shift-left", SelectLeft, ctx),
+        key("shift-right", SelectRight, ctx),
+        key("shift-home", SelectHome, ctx),
+        key("shift-end", SelectEnd, ctx),
+        key("mac:cmd-shift-left", SelectHome, ctx),
+        key("mac:cmd-shift-right", SelectEnd, ctx),
+        key("pc:ctrl-shift-left", SelectWordLeft, ctx),
+        key("pc:ctrl-shift-right", SelectWordRight, ctx),
+        key("mac:alt-shift-left", SelectWordLeft, ctx),
+        key("mac:alt-shift-right", SelectWordRight, ctx),
+        key("mod-a", SelectAll, ctx),
         // Obsidian swallows Ctrl+E inside a text input: it neither moves the
         // caret to the end of the field nor toggles reading view (see
         // [[Specification#Ctrl+E inside a text input does nothing]]). Binding
         // it to End was a divergence, and leaving it unbound is another --
         // the chord would reach the workspace and toggle the mode -- so the
-        // field eats it.
-        KeyBinding::new("ctrl-e", Swallow, ctx),
-        KeyBinding::new("backspace", Backspace, ctx),
-        KeyBinding::new("delete", Delete, ctx),
-        KeyBinding::new("ctrl-backspace", DeleteWordBackward, ctx),
-        KeyBinding::new("ctrl-c", Copy, ctx),
-        KeyBinding::new("ctrl-x", Cut, ctx),
-        KeyBinding::new("ctrl-v", Paste, ctx),
-        KeyBinding::new("ctrl-u", Clear, ctx),
-        KeyBinding::new("enter", Submit, ctx),
-        KeyBinding::new("escape", Cancel, ctx),
-        KeyBinding::new("up", Up, ctx),
-        KeyBinding::new("down", Down, ctx),
-    ]);
+        // field eats it. The chord is `markdown:toggle-preview`'s Mod+E, so
+        // on macOS it is Cmd+E, and Ctrl+E is the Mac's End above.
+        key("mod-e", Swallow, ctx),
+        key("backspace", Backspace, ctx),
+        key("delete", Delete, ctx),
+        key("pc:ctrl-backspace", DeleteWordBackward, ctx),
+        key("mac:alt-backspace", DeleteWordBackward, ctx),
+        key("mod-c", Copy, ctx),
+        key("mod-x", Cut, ctx),
+        key("mod-v", Paste, ctx),
+        key("ctrl-u", Clear, ctx),
+        key("enter", Submit, ctx),
+        key("escape", Cancel, ctx),
+        key("up", Up, ctx),
+        key("down", Down, ctx),
+    ]
 }
 
 pub enum InputEvent {

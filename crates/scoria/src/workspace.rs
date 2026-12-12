@@ -23770,19 +23770,20 @@ mod tests {
     fn the_empty_tab_offers_obsidians_four_pills() {
         let registry = CommandRegistry::with_known_ids();
         let actions = empty_tab_actions(&registry);
-        let mod_key = if cfg!(target_os = "macos") {
-            "Cmd"
+        // `Ctrl + N` on Windows and Linux, `⌘N` on macOS.
+        let (new_note, go_to) = if cfg!(target_os = "macos") {
+            ("⌘N", "⌘O")
         } else {
-            "Ctrl"
+            ("Ctrl + N", "Ctrl + O")
         };
         let texts: Vec<String> = actions.iter().map(EmptyAction::text).collect();
         assert_eq!(
             texts,
             [
-                format!("New note {mod_key} + N"),
+                format!("New note {new_note}"),
                 "New base".to_string(),
                 "New canvas".to_string(),
-                format!("Go to file {mod_key} + O"),
+                format!("Go to file {go_to}"),
             ]
         );
         let commands: Vec<&str> = actions.iter().map(|a| a.command).collect();

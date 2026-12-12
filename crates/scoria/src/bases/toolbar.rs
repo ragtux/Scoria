@@ -109,21 +109,32 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("delete", DeleteCell, ctx),
         KeyBinding::new("backspace", DeleteCell, ctx),
         // The range (`select`): Shift+arrows grow it from the cursor,
-        // Ctrl+A takes the group, Ctrl+C and Ctrl+V copy and paste it. A
-        // field inside the view has its own Ctrl+A/C/V, which its deeper
+        // Mod+A takes the group, Mod+C and Mod+V copy and paste it (below).
+        // A field inside the view has its own Mod+A/C/V, which its deeper
         // key context wins.
         KeyBinding::new("shift-up", ExtendUp, ctx),
         KeyBinding::new("shift-down", ExtendDown, ctx),
         KeyBinding::new("shift-left", ExtendLeft, ctx),
         KeyBinding::new("shift-right", ExtendRight, ctx),
-        KeyBinding::new("ctrl-a", SelectAllCells, ctx),
-        KeyBinding::new("ctrl-c", CopyCells, ctx),
-        KeyBinding::new("ctrl-v", PasteCells, ctx),
+    ]);
+    // Mod's chords (see [`crate::keys`]): Ctrl as observed on Linux, Cmd on
+    // macOS.
+    crate::keys::bind(cx, cell_keys());
+}
+
+/// The range's and the cell history's keys, for every platform.
+pub(crate) fn cell_keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
+    let ctx = Some("Bases");
+    vec![
+        key("mod-a", SelectAllCells, ctx),
+        key("mod-c", CopyCells, ctx),
+        key("mod-v", PasteCells, ctx),
         // The table's own history of cell edits (`undo`). Ctrl+Y is not
         // bound: observed on 1.15.1, it redid nothing there.
-        KeyBinding::new("ctrl-z", UndoCells, ctx),
-        KeyBinding::new("ctrl-shift-z", RedoCells, ctx),
-    ]);
+        key("mod-z", UndoCells, ctx),
+        key("mod-shift-z", RedoCells, ctx),
+    ]
 }
 
 /// `.bases-header`: 40 px, with the 29 px bar centred in it and a 1 px

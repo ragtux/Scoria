@@ -42,6 +42,7 @@ mod gutter;
 mod help;
 mod hover_preview;
 mod inline_field;
+mod keys;
 mod main_window;
 mod math;
 mod media;
@@ -76,7 +77,7 @@ mod workspace;
 mod zoom;
 
 use gpui::{
-    actions, point, prelude::*, px, size, App, Bounds, Focusable, KeyBinding, TitlebarOptions,
+    actions, point, prelude::*, px, size, App, Bounds, Focusable, TitlebarOptions,
     WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions,
 };
 use scoria_cli::{instance, Args, Forward, Target};
@@ -376,7 +377,9 @@ pub fn bind_all_keys(cx: &mut App, registry: &CommandRegistry) {
     migrate_modal::bind_keys(cx);
     export_modals::bind_keys(cx);
     media::bind_keys(cx);
-    cx.bind_keys([KeyBinding::new("ctrl-q", Quit, None)]);
+    // Quit is Ctrl+Q on Windows and Linux and Cmd+Q on macOS, where Ctrl+Q
+    // is nothing.
+    keys::bind(cx, vec![keys::key("mod-q", Quit, None)]);
 }
 
 /// Joins the console of the terminal that started this process, so `--help`,

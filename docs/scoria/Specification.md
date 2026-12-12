@@ -64,7 +64,7 @@ with the command inventory and bundle evidence.
 | JSON Canvas 1.0 fields, z-order by array order, unknown keys at every level; written as Obsidian 1.14.4 writes an edited save: the file's own key order kept with the model's keys appended in its fixed order, groups first, default edge ends dropped, one object per line unless it nests one, tabs, no trailing newline, see [[#Observed canvas write behavior, Obsidian 1.14.4 (installer build 1.13.7)]] | `scoria-formats::canvas`, `scoria-formats/tests/canvas_obsidian.rs` (ratchet), `scoria-text/tests/writer_roundtrip.rs` |
 | Canvas view: the dot grid, cards, groups, edges, labels and controls drawn as Obsidian 1.14.4 draws them; pan, zoom, selection, moving, resizing, drawing edges, typing into a card, the menus and the keyboard, saving through the canvas writer; the leaf's `viewState`, see [[#Observed canvas view behavior, Obsidian 1.14.4 (installer build 1.13.7)]] | `scoria::canvas`, `scoria-canvas` |
 | Bases top-level keys and recursive filters | `scoria-formats::base` |
-| Command ids, palette names and default hotkeys as Obsidian 1.14.4 registers them; `hotkeys.json` entries replace the defaults and an empty list unbinds; labels read `Ctrl + Shift + F` | `scoria-commands` |
+| Command ids, palette names and default hotkeys as Obsidian 1.14.4 registers them; `hotkeys.json` entries replace the defaults and an empty list unbinds; labels read `Ctrl + Shift + F` (`⇧⌘F` on macOS, where `Mod` is Cmd; see [[#Keys on macOS]]) | `scoria-commands`, `scoria::keys` |
 | Command palette: fuzzy over names, pinned ids from `command-palette.json` first (in the file's order), then this session's recent commands, then by name; commands that cannot run are not listed | `scoria::palette`, `scoria-suggest::slash::rank_commands` |
 | Slash commands: `/` at a line start or after whitespace opens the palette's list in the editor, fuzzy matched, at most 100 rows; Enter takes the `/query` out and runs the command, one undo step with it (see [[#Observed Slash commands, Obsidian 1.15.0]]) | `scoria-suggest::slash`, `scoria::suggest` |
 | Settings tabs, rows and defaults as Obsidian 1.14.4 shows them, and the Daily notes and Templates tabs as 1.14.5 does (see [[#Observed Daily notes and Templates tabs, Obsidian 1.14.5]]); `switcher.json`, `command-palette.json`, `daily-notes.json`, `templates.json` and plugin manifests round-trip | `scoria::settings`, `scoria-formats::config` |
@@ -9591,6 +9591,34 @@ what an Electron app such as Obsidian follows unless it opts out.
   its arguments named.
 - OBSERVE: whether Obsidian 1.15 on macOS stays in the Dock after its last window closes, and
   what a click on the Dock icon brings back (the last vault, or the vault chooser).
+
+### Keys on macOS
+
+Not probed in Obsidian on a Mac; written for GitHub issue #84 from Obsidian's `Mod` (Cmd on macOS,
+Ctrl elsewhere) and from CodeMirror's standard keymap, which is Obsidian's editor's.
+
+- **Command hotkeys** already followed the platform: a default or `hotkeys.json` `Mod` binds Cmd
+  on macOS, a literal `Ctrl` binds Ctrl and `Meta` the Cmd key on every platform. Ctrl+Tab and
+  Ctrl+PageDown stay Ctrl on a Mac, as Obsidian registers them with `Ctrl`.
+- **The views' own keys were Ctrl on every platform** (the editor's and every text field's
+  clipboard, undo and select all, the reading view's, the canvas's, a base's cells, the PDF's
+  Ctrl+F and Ctrl+C, the graph's zoom, Quit), so on a Mac Cmd+C did nothing and Ctrl+C copied.
+  They are `Mod` now: Cmd on macOS, unchanged elsewhere.
+- **The editor on macOS**: Option+Left/Right a word (with Shift to select, Option+Backspace and
+  Option+Delete to delete one), Cmd+Left/Right the line's ends, Cmd+Up/Down the document's,
+  Cmd+Backspace the line before the caret and Cmd+Delete the line after it; redo is Cmd+Shift+Z
+  alone (Ctrl+Y and Ctrl+Shift+Z are Windows' and Linux's); and the Mac's Emacs-style keys,
+  Ctrl+A/E (line start and end), Ctrl+B/F/P/N, Ctrl+D, Ctrl+H and Ctrl+K (delete to the line's
+  end). A text field takes the same moves; it swallows Cmd+E (Mod+E, see
+  [[#Ctrl+E inside a text input does nothing]]) and Ctrl+E is its End. Vim's normal mode keeps
+  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's.
+- **Mod+click** on a link in the editor is Cmd+click on a Mac, where Ctrl+click is a right click.
+- **Labels** on macOS are the Mac's notation, the modifiers as symbols in Apple's order and run
+  together with the key: `⇧⌘F`, `⌥⌘←`, `⌃⇥`, `⌘↩`. Elsewhere they stay `Ctrl + Shift + F`.
+- OBSERVE: how Obsidian on a Mac draws a hotkey in the palette and the Hotkeys tab (symbols,
+  spacing, order); whether its Files view deletes on Cmd+Backspace; whether the setting strings
+  that say Ctrl ("Require Ctrl to trigger page preview on hover", "Default Ctrl + Drag behavior",
+  "Ctrl + Scroll") read Cmd there, and whether Quick font size takes Cmd+wheel.
 
 ### Not settled: app and window commands
 - **`app:open-file` with a path chosen**, settled 2026-11-09 by a stub at the main process's
