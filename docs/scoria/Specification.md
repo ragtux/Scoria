@@ -5665,6 +5665,90 @@ fresh vault; dragging the left handle 120 px wrote `"width": 419.50215911865234`
 removes it again. `app:toggle-left-sidebar`, `app:toggle-right-sidebar` and `app:toggle-ribbon`
 are the commands ("Toggle left sidebar", "Toggle right sidebar", "Toggle ribbon").
 
+## Observed Interface tab and view header actions, Obsidian 1.15.1
+
+Read on 2026-12-12 with `tools/obsidian-probe/interface-tab.mjs` (raw runs merged in
+`tools/obsidian-probe/results/2026-12-12-interface-tab.json`) on Obsidian 1.15.1 under Linux, in
+a private headless sway with a data directory and debugging port of its own, on a scratch vault.
+
+**The rows did not move since 1.14.4.** Settings → Interface is, in order: Show tab title bar
+(toggle), Show ribbon (toggle), **Ribbon menu configuration**, an **Advanced** heading, **Zoom
+level**, Native menus (toggle), Window frame style (dropdown) and **Open settings in new window**
+(toggle) — the eight `2026-10-20-frame-setting-key.json` listed. Window frame style's control
+now also holds a `button.mod-cta` "Relaunch", `display: none` until a pick is made. Settings
+opened in its own window (the row's default), titled "Settings - <vault> - Obsidian 1.15.1".
+
+**Ribbon menu configuration** ("Configure what commands appear in the ribbon menu.") is not a
+button and not a modal: it is a navigable row (`setting-item mod-navigable tappable`, a
+`lucide-chevron-right` in `.setting-item-chevron`), and a click opens a page inside Settings
+(`setting-page vertical-tab-content`) with a `setting-page-titlebar` — a
+`clickable-icon setting-page-back-button` and the title "Ribbon menu configuration" — over a
+`setting-group mod-list`: one `setting-item` per ribbon button in ribbon order, each its icon
+(`.setting-item-icon`), its name, and two `extra-setting-button`s, **Delete** (`lucide-x`) and
+**Drag to rearrange** (`mod-drag-handle`, `lucide-menu`). Delete took "Open quick switcher" off
+the ribbon at once and moved it to a second group headed **Other ribbon items**, where it is a
+`setting-item mod-action tappable` with its icon and name and no control. The write is
+`workspace.json`'s `left-ribbon.hiddenItems`, which on a fresh vault already lists every button
+as `"<plugin>:<name>": false` in ribbon order; Delete turned its entry to `true` and changed
+nothing else:
+
+```
+"left-ribbon": { "hiddenItems": { "switcher:Open quick switcher": true, "graph:Open graph view": false,
+  "canvas:Create new canvas": false, "daily-notes:Open today's daily note": false,
+  "templates:Insert template": false, "command-palette:Open command palette": false,
+  "bases:Create new base": false } }
+```
+
+The back button returns to the tab's rows. (Re-adding from Other ribbon items and the drag were
+not driven.) Scoria draws the row with its chevron but not the page, and marks it "not in Scoria
+yet"; its ribbon does hide the buttons `hiddenItems` marks `true`.
+
+**Zoom level** ("Controls the overall zoom level of the app.") is `input.slider[type=range]`
+`min="-2.5" max="3" step="0.5"` — the limits and step of Zoom in and Zoom out
+([[#Window zoom]]) — preceded by a **Restore default** `extra-setting-button`
+(`lucide-rotate-ccw`, `aria-disabled="true"` at 0) and a `span.slider-value` reading the factor
+1.2^level as a whole percentage:
+
+| Level | −2.5 | −2 | −1.5 | −1 | −0.5 | 0 | 0.5 | 1 | 1.5 | 2 | 2.5 | 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Shown | 63% | 69% | 76% | 83% | 91% | 100% | 110% | 120% | 131% | 144% | 158% | 173% |
+
+A pick set the vault window's `webFrame` zoom level to it at once (`devicePixelRatio` 1.2 at 1);
+0.25 snapped to 0.5, −5 to −2.5 and 5 to 3. **No file changed during the session**, neither under
+`.obsidian` nor in the data directory, and no local storage key: the level is the one the zoom
+commands set, kept in the window file at quit ([[#Window zoom]]). Running `window:zoom-in` with
+the tab open left the range where it was; reopening the tab showed the new level. Restore
+default from 1 went back to 0 (100%) and disabled itself. Scoria's row is a range over the same
+twelve levels showing the same percentages, and a pick goes through the zoom commands' setter.
+
+**Open settings in new window** ("Open settings in its own window instead of embedded in the
+app.") is on with no key. Turning it off wrote `app.json` `{"settingsPopoutWindow": false}`, and
+Settings then reopened as the modal in the vault window; turning it on again wrote
+`"settingsPopoutWindow": true` (the key stays) and Settings reopened in its own window. Scoria
+writes the key the same way and marks the row "not in Scoria yet": its Settings is always a
+window of its own, which is the setting on, and the embedded modal is not built.
+
+**More options on every leaf.** The view header's actions, on a leaf of each kind, are the
+Bookmark action (zero size, unbookmarked) and then, on a note only, the mode toggle
+(`lucide-book-open` editing, `lucide-edit-3` reading), and last **More options**
+(`clickable-icon view-action`, `lucide-more-vertical`, 28 by 24, `padding: 4px 6px`, at the
+header's right edge). The note, a canvas, a PDF, an image, an audio file, a video, a base, the
+graph and an empty tab all draw it, which settles the 2026-11-22 run that found none on a
+canvas and a PDF. Its menus (sections by `---`):
+
+- **a note, editing**: Backlinks in document · Reading view · Source mode --- Split right · Split
+  down · Open in new window --- Rename... · Move file to... · Bookmark... · Merge entire file
+  with... · Add file property · Export to PDF... --- Find... · Replace... --- Copy path --- Open
+  version history · Open linked view --- the three system rows --- --- Delete file. Reading view
+  drops Source mode, checks Reading view and disables Replace.... (No Publish current file and
+  no Start presentation here: the vault had neither plugin on.)
+- **a PDF, an image, an audio file, a video, a base**: Split right · Split down · Open in new
+  window --- Rename... · Move file to... · Bookmark... --- Copy path --- Open version history ·
+  Open linked view --- the three system rows --- --- Delete file.
+- **a canvas**: the same with **Export as image** (`lucide-image`, `action`) after Bookmark....
+- **the graph**: Split right · Split down --- Copy screenshot (`lucide-image`) · Bookmark....
+- **an empty tab**: Split right · Split down.
+
 ## Observed tab group behavior, Obsidian 1.14.4 (installer build 1.13.7)
 
 One CDP-driven run on 2026-10-20 (`tools/obsidian-probe/splits-bookmarks.mjs`,
@@ -11725,7 +11809,8 @@ with its extension).
 - the **tab header** menu on a canvas tab and a PDF tab (on the note's tab the hover missed, but
   the 2026-11-09 record has the submenu there too, [[#Observed tab header menu and pinned tabs, Obsidian 1.15.0]]);
 - the **view header**'s More options on a note (on the canvas and the PDF leaf the script found
-  no More options button and read nothing);
+  no More options button and read nothing; the 2026-12-12 run found it on both,
+  [[#Observed Interface tab and view header actions, Obsidian 1.15.1]]);
 - a **wikilink's editor menu**, in Live Preview and in Source mode alike, on `[[One]]`: the
   rows act on the linked note (`…&file=search%2FOne`, `search/One`, `<vault>/search/One.md`);
 - a **reading-view link**'s menu: Open in new tab, Open to the right, Open in new window, ---,
