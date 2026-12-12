@@ -663,10 +663,11 @@ impl Direction {
     }
 }
 
-/// The rows of the *Align* submenu that Scoria carries out, observed on
-/// three cards in 1.14.5 (2026-10-25, `align-geometry`). *Arrange in a
-/// grid* is not here: with three cards it was identical to the column, so
-/// its rule for more cards is not known.
+/// The thirteen rows of the *Align* submenu, observed on three cards in
+/// 1.14.5 (2026-10-25, `align-geometry`). *Arrange in a grid* is carried
+/// out only as far as it was observed: with three cards (or fewer) it is the
+/// column; its shape rule for more cards is not known, and
+/// [`Scene::align_selection`] leaves such a selection where it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Align {
     Left,
@@ -677,6 +678,7 @@ pub enum Align {
     Bottom,
     Row,
     Column,
+    Grid,
     DistributeHorizontal,
     DistributeVertical,
     JustifyHorizontal,
@@ -685,6 +687,10 @@ pub enum Align {
 
 /// The gap *Arrange in a row* and *in a column* leave between cards.
 pub const ARRANGE_GAP: f64 = 20.0;
+
+/// The most nodes *Arrange in a grid* was observed on: three, laid out as
+/// the column. Beyond this its shape is not known.
+pub const GRID_OBSERVED_UP_TO: usize = 3;
 
 // ---- hit testing --------------------------------------------------------------
 
@@ -1325,6 +1331,9 @@ impl Scene {
     ///   box; *center/middle*: every card centred on the box's centre line.
     /// - *Arrange in a row/column*: from the box's top left corner, in the
     ///   canvas file's node order (not by position), [`ARRANGE_GAP`] apart.
+    /// - *Arrange in a grid*: the column, for up to
+    ///   [`GRID_OBSERVED_UP_TO`] nodes; with more, nothing moves (its shape
+    ///   rule is unobserved, and the menu marks the row not built).
     /// - *Distribute*: the cards in order of their left (top) side, the first
     ///   at the box's left (top) and the last against its right (bottom),
     ///   the gaps between them equal — negative when the cards are wider
@@ -1338,6 +1347,11 @@ impl Scene {
             .collect();
         let Some(b) = bounds(ixs.iter().map(|&i| &self.canvas.nodes[i])) else {
             return;
+        };
+        let how = match how {
+            Align::Grid if ixs.len() > GRID_OBSERVED_UP_TO => return,
+            Align::Grid => Align::Column,
+            how => how,
         };
         let centre = b.center();
         let nodes = &mut self.canvas.nodes;
@@ -1364,7 +1378,7 @@ impl Scene {
                     x += nodes[i].width + ARRANGE_GAP;
                 }
             }
-            Align::Column => {
+            Align::Column | Align::Grid => {
                 let mut y = b.y;
                 for &i in &ixs {
                     nodes[i].x = b.x;

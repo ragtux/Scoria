@@ -245,3 +245,32 @@ fn guides_run_through_every_point_on_a_shared_line() {
     // Nothing shared, nothing drawn.
     assert!(guides(&[a_at(0.0, 300.0)], &[B]).is_empty());
 }
+
+/// The quick settings' snap rows (1.14.5, 2026-10-25): *Snap to grid*
+/// turned off in a vault with no `canvas.json` made the file with both snap
+/// keys, objects first, two-space indented and with no trailing newline.
+#[test]
+fn a_snap_row_writes_obsidians_bytes_and_keeps_unknown_keys() {
+    let first = snap_toggled(&CanvasConfig::default(), true).with_snap_keys();
+    assert_eq!(
+        serde_json::to_string_pretty(&first).unwrap(),
+        "{\n  \"snapToObjects\": true,\n  \"snapToGrid\": false\n}"
+    );
+    // Flipping it back, and then the objects row.
+    let back = snap_toggled(&first, true);
+    assert_eq!(back.snap_to_grid, Some(true));
+    let objects = snap_toggled(&back, false).with_snap_keys();
+    assert_eq!(
+        serde_json::to_string_pretty(&objects).unwrap(),
+        "{\n  \"snapToObjects\": false,\n  \"snapToGrid\": true\n}"
+    );
+    // Every other key, a future one included, goes through as it was.
+    let held: CanvasConfig =
+        serde_json::from_str(r#"{"zoomBreakpoint":0.5,"someFutureKey":{"a":[1]}}"#).unwrap();
+    let next = snap_toggled(&held, false).with_snap_keys();
+    assert_eq!(
+        serde_json::to_string(&next).unwrap(),
+        r#"{"snapToObjects":false,"snapToGrid":true,"zoomBreakpoint":0.5,"someFutureKey":{"a":[1]}}"#
+    );
+    assert_eq!(next.zoom_breakpoint, js_number(0.5));
+}

@@ -1300,9 +1300,9 @@ selected edge gets a translucent halo (an uncoloured selected card's ring
 in `--color-accent` was observed on 2026-11-04, see
 [[#The Bases, canvas, graph and PDF chrome, 2026-11-04]]); a link card shows its address
 rather than a web view and its label is the address rather than the
-page title; *Set background*, *Add web page* and the help button are not
-there (the menus as built on 2026-12-11 are listed under the 1.14.5 menu
-section below); the card menu's buttons are
+page title; the help button is not there (the menus as built, and the
+rows they list but do not carry out, are under the 1.14.5 menu section
+below); the card menu's buttons are
 clicked, not dragged; the editor in a card draws
 at the base font size rather than scaled with the zoom. A canvas opened
 with no recorded `viewState` is fitted once its view has a width and a
@@ -1449,35 +1449,59 @@ whether *Edit label* on a group focuses the label the way an edge's does (the
 click left focus on the button), and *Arrange in a grid* with more than three
 cards.
 
-**Scoria, 2026-12-11 (#48).** The lists are data in `scoria_canvas::menus`
+**Scoria, 2026-12-12 (#48).** The lists are data in `scoria_canvas::menus`
 (`floating_row`, `context_list`, `quick_settings`, `direction_list`,
-`align_list`), each the list above **less the rows Scoria cannot carry out**,
-which are left out rather than drawn dead; the view draws them and dispatches
-their ids. Built on that day: *Align* on several nodes, its twelve rows as
-`Scene::align_selection` (the numbers above are its unit test); *Line
-direction* as the three-row submenu with the shared direction checked;
+`align_list`, `copy_path_list`), each the list above **row for row**; the
+view draws them and dispatches their ids. A row whose effect was never
+observed, or that Scoria cannot carry out yet, is listed all the same and
+marked `not_yet`: drawn greyed with "not in Scoria yet" in its tooltip (the
+tag the Settings modal uses), and a click on it does nothing.
+
+Carried out: *Align* on several nodes, its thirteen rows as
+`Scene::align_selection` (the numbers above are its unit test), *Arrange in
+a grid* as the column for up to three nodes, which is all that was observed;
+*Line direction* as the three-row submenu with the shared direction checked;
 *Edit label* on an edge and a group as a field over the label (Enter or a
 press on the canvas writes it, one undo step, an emptied label removed;
 Escape leaves it); the right-click selection rules, the group label's list,
 the edge label's silence, the several-objects list for any mix; the file
-card's file rows (run as the file menu runs them), the link card's *Open
-external link* and *Copy URL*; the background's conditional *Undo* and the
-three quick settings rows, which the gear opens too: the snap rows write
-`canvas.json` through the Settings tab's path, both snap keys first, and
-*Read-only* is the view's alone, collapsing the menus and refusing every edit;
-*Convert to file...* as the *File name* modal (Save writes the card's text as
-the note, no newline added, and `Scene::replace_with_file_card` puts a file
-card with a fresh id in the text card's place, the edges rewired). **Left
-out until probed:** *Arrange in a grid*; *Align* and *Set background* on a
-single group; *Edit* on a Markdown file card; *Swap file...*, the two
-*Narrow to...*, *Merge entire file with...* and *Copy path* on a file card;
-*Change URL...* and *Reload page* on a link card (Scoria draws no page);
-*Add web page* (the "Enter URL" prompt's rows); the background's *Create group*
-(where a group goes with nothing selected); the custom colour swatch. And
-inferred rather than observed: the read-only lists other than a text card's
-(each drops its editing rows), the list of a PDF or audio card (the image
-card's), Escape on an *Edit label* field, a converted card keeping its colour,
-the note going beside the canvas, and a taken name keeping the modal open.
+card's file rows, run as the file menu runs them, *Merge entire file
+with...* and *Copy path*'s submenu included; the link card's *Open external
+link* and *Copy URL*; the background's conditional *Undo* and the three
+quick settings rows, which the gear opens too: the snap rows write
+`canvas.json` through the Settings tab's path, both snap keys first
+(`options::snap_toggled`, tested against the bytes above), and *Read-only*
+is the view's alone, collapsing the menus and refusing every edit;
+*Convert to file...* as the *File name* modal (Save writes the card's text
+as the note, no newline added, and `Scene::replace_with_file_card` puts a
+file card with a fresh id in the text card's place, the edges rewired);
+*Add web page* (background, Ctrl+drag menu, and the `webpage` Ctrl+drag
+behavior) as an "Enter URL" prompt whose address becomes a link card; and
+the background's *Create group* as an `Untitled group`.
+
+**Listed but not built**, each marked: *Swap file...* on a file card, and on
+a Markdown one *Edit* (here and on the floating row), *Narrow to
+heading...* and *Narrow to block...* — what each writes was not observed,
+and Scoria's file card is a reading view; *Change URL...* (not observed) and
+*Reload page* (Scoria draws the address, not the page) on a link card;
+*Set background* on a group (what a pick in its suggester writes was not
+observed); every *Align* row on a single group (what they do to a group
+alone was not observed); *Arrange in a grid* over more than three nodes;
+the custom colour swatch, the eighth of *Set color* (Scoria has no colour
+picker for it). `Canvas::raise_selection` has no menu row, as observed.
+
+**Inferred rather than observed:** the read-only lists other than a text
+card's (each drops its editing rows); the list of a PDF or audio card (the
+image card's); *Copy path*'s three rows on a canvas card (every other file
+menu's: as Obsidian URL, from vault folder, from system root), opened by a
+click at the pointer rather than by a hover; the "Enter URL" prompt's rows (a
+field and Save) and the address taken as typed; where *Add web page*'s and
+the background *Create group*'s object goes — its corner where the menu was
+opened, as the background's *Add card* and *Add note from vault* put theirs,
+400 by 400 as every file, link or group card made from the menus is, the
+link card last in the array and the group before the first card; Escape on
+an *Edit label* field; a converted card keeping its colour, the note going
+beside the canvas, and a taken name keeping the modal open.
 
 ## Observed editing command behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
