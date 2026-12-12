@@ -147,7 +147,9 @@ enabled on the GitHub repository, and `SECURITY.md` at the root is the policy.
 > Nothing is code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen will both
 > object. Linux x86_64 is the build that runs on the reference machine; see
 > [[#Windows smoke test, 2026-10-20]], [[#Windows smoke test, 2026-10-22]] and
-> [[#Windows smoke test of gpui 0.3.0, 2026-12-11]] for what the Windows one was seen to do.
+> [[#Windows smoke test of gpui 0.3.0, 2026-12-11]] for what the Windows one was seen to do. A
+> local macOS build, not the release binary, was run in
+> [[#macOS smoke test of gpui 0.3.0, 2026-12-11]].
 
 ### Windows smoke test, 2026-10-20
 
@@ -314,6 +316,43 @@ between the two brackets of `[[` in places, and 0.3.0 keeps them together.
 Not driven: a Mermaid diagram (the demo vault has none), a remote image, the title-bar buttons and
 a window drag with the real mouse, and a second Settings command while the first window is still
 opening.
+
+### macOS smoke test of gpui 0.3.0, 2026-12-11
+
+The same commit (`gpui-0.3` at b7eb9b3, 0.8.0) on a Mac: macOS 27.2.1 on an M4 Mac mini (Metal),
+at 2x. The tree was exported to the local disk and
+built there. `cargo build --release -p scoria` is refused by rustc 1.99.1, the stable this Mac had,
+because `crates/scoria` asks for 1.100; with 1.100.1 it took 2m40s. `cargo test --workspace` was
+not run.
+
+`--synthetic 50000 --stress` ran its 600 steps and exited 0, beside the `macos-reopen` branch
+(cf7f81d, still on the Zed pin) built the same way:
+
+| | gpui 0.3.0 | Zed pin |
+| --- | --- | --- |
+| frames | 618 | 614 |
+| shape, mean / max | 0.60 / 3.34 ms | 0.82 / 4.28 ms |
+| parse, mean / max | 131.0 / 141.5 ms | 132.1 / 142.1 ms |
+| edit to decoration | 150.4 ms | 154.0 ms |
+
+Then the app was started on a copy of `docs/scoria-demo` with `--control` and driven over the
+socket, and its window looked at. Seen to work:
+
+- the hidden frame with the three traffic lights;
+- notes in source mode, Live Preview and reading view, with Properties, the cover image and the
+  backlinks pane;
+- the canvas, both bases, the PDF, an SVG and a JPEG;
+- typing into the editor, which autosaved;
+- the command palette, the switcher, Settings, the graph and Search, each opened by its command;
+- a resize through `window`;
+- quitting over the socket: the process gone, the socket removed, and nothing on stderr but the
+  socket's `listening` line.
+
+The canvas opens small and off-centre here too, as [[#Windows smoke test of gpui 0.3.0, 2026-12-11]]
+found on both builds.
+
+Not driven: undo, the wheel and the real mouse, a popout, the window zoom, math and Mermaid, and
+anything in `Scoria.app` beyond launching it.
 
 ## Reader (phase 2)
 
