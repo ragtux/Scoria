@@ -9410,6 +9410,22 @@ A check command, offered whenever **any** Markdown leaf exists, in any mode:
 
 So the command does not switch tabs: it brings back the keyboard to a note that is on screen.
 
+### The last window closed on macOS
+
+Not probed in Obsidian; written for GitHub issue #63 from the platform's convention, which is
+what an Electron app such as Obsidian follows unless it opts out.
+
+- **On macOS the app outlives its last window.** The close button closes the window and the app
+  stays in the Dock, as macOS apps do; it is quit from the Dock's menu (or Cmd+Q while a window is
+  open). On Linux and Windows closing the last window quits, as before.
+- **Launching it again shows a window**: the Dock icon or the Finder (a reopen event, since macOS
+  starts no second process) opens the main window again, and so does a second `scoria` from a
+  terminal, whose handover would otherwise land on a window that is gone. The window comes back
+  on the vault it last showed, its tabs as `workspace.json` kept them; a handover then opens what
+  its arguments named.
+- OBSERVE: whether Obsidian 1.15 on macOS stays in the Dock after its last window closes, and
+  what a click on the Dock icon brings back (the last vault, or the vault chooser).
+
 ### Not settled: app and window commands
 - **`app:open-file` with a path chosen**, settled 2026-11-09 by a stub at the main process's
   dialog: see [[#Open file from outside the vault, a path chosen]]. The GTK dialog itself took

@@ -29,8 +29,8 @@ mod protocol;
 /// on Windows), and so is the client.
 pub use client::Client;
 pub use methods::{
-    is_instance_method, method, params_schema, protocol_json, MethodSpec, ParamSpec, ParamType,
-    INSTANCE_METHODS, METHODS,
+    is_instance_method, method, params_schema, protocol_json, reopens_window, MethodSpec,
+    ParamSpec, ParamType, INSTANCE_METHODS, METHODS,
 };
 pub use protocol::{Request, Response};
 
