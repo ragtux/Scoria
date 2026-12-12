@@ -7135,6 +7135,11 @@ impl Render for SettingsView {
 /// `Ctrl`, which is what `scoria_commands::keystroke` reads back. A
 /// modifier on its own is not a chord.
 fn hotkey_from_keystroke(stroke: &Keystroke) -> Option<Hotkey> {
+    hotkey_from_keystroke_on(stroke, crate::keys::OS)
+}
+
+/// [`hotkey_from_keystroke`] as `os` records it.
+fn hotkey_from_keystroke_on(stroke: &Keystroke, os: crate::keys::Os) -> Option<Hotkey> {
     let key = match stroke.key.as_str() {
         "control" | "ctrl" | "shift" | "alt" | "platform" | "cmd" | "super" | "function" | "fn"
         | "" => return None,
@@ -7161,7 +7166,7 @@ fn hotkey_from_keystroke(stroke: &Keystroke) -> Option<Hotkey> {
     };
     let m = stroke.modifiers;
     let mut modifiers: Vec<String> = Vec::new();
-    let macos = cfg!(target_os = "macos");
+    let macos = os.is_mac();
     if m.alt {
         modifiers.push("Alt".into());
     }
@@ -7313,43 +7318,52 @@ mod tests {
     /// Windows, Cmd on macOS, where Ctrl stays `Ctrl`.
     #[test]
     fn a_chord_is_written_the_way_obsidian_spells_it() {
-        let (primary, other, other_name) = if cfg!(target_os = "macos") {
-            ("cmd", "ctrl", "Ctrl")
-        } else {
-            ("ctrl", "cmd", "Meta")
-        };
-        let hk = hotkey_from_keystroke(&stroke(&format!("{primary}-shift-f"))).unwrap();
-        assert_eq!(hk.modifiers, ["Mod", "Shift"]);
-        assert_eq!(hk.key, "F");
-        let hk = hotkey_from_keystroke(&stroke(&format!("alt-{primary}-left"))).unwrap();
-        assert_eq!(hk.modifiers, ["Alt", "Mod"]);
-        assert_eq!(hk.key, "ArrowLeft");
-        assert_eq!(hotkey_from_keystroke(&stroke("f5")).unwrap().key, "F5");
-        assert_eq!(hotkey_from_keystroke(&stroke("space")).unwrap().key, " ");
-        assert_eq!(
-            hotkey_from_keystroke(&stroke(&format!("{other}-k")))
-                .unwrap()
-                .modifiers,
-            [other_name]
-        );
-        assert!(hotkey_from_keystroke(&stroke("shift")).is_none());
+        use crate::keys::Os;
+        for (os, primary, other, other_name) in [
+            (Os::Mac, "cmd", "ctrl", "Ctrl"),
+            (Os::Linux, "ctrl", "cmd", "Meta"),
+            (Os::Windows, "ctrl", "cmd", "Meta"),
+        ] {
+            let capture = |s: &str| hotkey_from_keystroke_on(&stroke(s), os);
+            let hk = capture(&format!("{primary}-shift-f")).unwrap();
+            assert_eq!(hk.modifiers, ["Mod", "Shift"]);
+            assert_eq!(hk.key, "F");
+            let hk = capture(&format!("alt-{primary}-left")).unwrap();
+            assert_eq!(hk.modifiers, ["Alt", "Mod"]);
+            assert_eq!(hk.key, "ArrowLeft");
+            assert_eq!(capture("f5").unwrap().key, "F5");
+            assert_eq!(capture("space").unwrap().key, " ");
+            assert_eq!(
+                capture(&format!("{other}-k")).unwrap().modifiers,
+                [other_name]
+            );
+            assert!(capture("shift").is_none());
+        }
     }
 
     #[test]
     fn a_captured_chord_round_trips_through_the_registry_keystroke() {
-        for name in [
-            "ctrl-p",
-            "ctrl-shift-f",
-            "alt-enter",
-            "f2",
-            "ctrl-alt-right",
-            "ctrl-,",
-            "cmd-p",
-            "cmd-shift-f",
-        ] {
-            let hk = hotkey_from_keystroke(&stroke(name)).unwrap();
-            let back = keystroke(&hk).unwrap();
-            assert_eq!(stroke(&back), stroke(name), "{name} came back as {back}");
+        use crate::keys::Os;
+        for os in [Os::Mac, Os::Linux, Os::Windows] {
+            for name in [
+                "ctrl-p",
+                "ctrl-shift-f",
+                "alt-enter",
+                "f2",
+                "ctrl-alt-right",
+                "ctrl-,",
+                "cmd-p",
+                "cmd-shift-f",
+                "ctrl-tab",
+            ] {
+                let hk = hotkey_from_keystroke_on(&stroke(name), os).unwrap();
+                let back = scoria_commands::keystroke_on(&hk, os).unwrap();
+                assert_eq!(
+                    stroke(&back),
+                    stroke(name),
+                    "{name} came back as {back} on {os:?}"
+                );
+            }
         }
     }
 

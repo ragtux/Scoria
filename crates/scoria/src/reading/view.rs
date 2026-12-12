@@ -20,10 +20,10 @@ use gpui::{
     actions, canvas, div, img, list, prelude::*, px, AnyElement, App, Bounds, ClipboardItem,
     Context, CursorStyle, DispatchPhase, DragMoveEvent, Element, ElementId, ElementInputHandler,
     Entity, EventEmitter, FocusHandle, Focusable, Font, FontStyle, FontWeight, GlobalElementId,
-    HighlightStyle, Hitbox, HitboxBehavior, Hsla, InspectorElementId, InteractiveText, KeyBinding,
-    LayoutId, ListAlignment, ListOffset, ListState, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ObjectFit, Pixels, Point, SharedString, SharedUri, StrikethroughStyle, StyledText,
-    Subscription, Task, TextLayout, TextRun, UnderlineStyle, Window, WindowTextSystem,
+    HighlightStyle, Hitbox, HitboxBehavior, Hsla, InspectorElementId, InteractiveText, LayoutId,
+    ListAlignment, ListOffset, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
+    Pixels, Point, SharedString, SharedUri, StrikethroughStyle, StyledText, Subscription, Task,
+    TextLayout, TextRun, UnderlineStyle, Window, WindowTextSystem,
 };
 use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{PropertiesInDocument, Property, PropertyType};
@@ -55,25 +55,35 @@ actions!(
 /// call once at startup. Obsidian's reading view is a DOM scroller with no
 /// commands of its own, so this is the browser's set of page-scrolling keys
 /// rather than a probed Obsidian binding: the page keys and Space for a page,
-/// the arrows for a line, Home and End (plain and with Ctrl, which a document
+/// the arrows for a line, Home and End (plain and with Mod, which a document
 /// scroller treats alike) for the ends, and the selection pair every document
-/// has — Ctrl+A for the whole note, Ctrl+C for what is selected.
+/// has — Mod+A for the whole note, Mod+C for what is selected.
 pub fn bind_keys(cx: &mut App) {
+    crate::keys::bind(cx, keys());
+}
+
+/// The reading view's keys for every platform (see [`crate::keys`]): Mod
+/// is Cmd on macOS, where a document also goes to its ends with Cmd+Up and
+/// Cmd+Down.
+pub(crate) fn keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
     let ctx = Some("ReadingView");
-    cx.bind_keys([
-        KeyBinding::new("pagedown", ScrollPageDown, ctx),
-        KeyBinding::new("pageup", ScrollPageUp, ctx),
-        KeyBinding::new("space", ScrollPageDown, ctx),
-        KeyBinding::new("shift-space", ScrollPageUp, ctx),
-        KeyBinding::new("down", ScrollLineDown, ctx),
-        KeyBinding::new("up", ScrollLineUp, ctx),
-        KeyBinding::new("home", ScrollToTop, ctx),
-        KeyBinding::new("ctrl-home", ScrollToTop, ctx),
-        KeyBinding::new("end", ScrollToBottom, ctx),
-        KeyBinding::new("ctrl-end", ScrollToBottom, ctx),
-        KeyBinding::new("ctrl-a", SelectAll, ctx),
-        KeyBinding::new("ctrl-c", Copy, ctx),
-    ]);
+    vec![
+        key("pagedown", ScrollPageDown, ctx),
+        key("pageup", ScrollPageUp, ctx),
+        key("space", ScrollPageDown, ctx),
+        key("shift-space", ScrollPageUp, ctx),
+        key("down", ScrollLineDown, ctx),
+        key("up", ScrollLineUp, ctx),
+        key("home", ScrollToTop, ctx),
+        key("mod-home", ScrollToTop, ctx),
+        key("mac:cmd-up", ScrollToTop, ctx),
+        key("end", ScrollToBottom, ctx),
+        key("mod-end", ScrollToBottom, ctx),
+        key("mac:cmd-down", ScrollToBottom, ctx),
+        key("mod-a", SelectAll, ctx),
+        key("mod-c", Copy, ctx),
+    ]
 }
 
 /// What `render` multiplies the base font size by for the line height, and so

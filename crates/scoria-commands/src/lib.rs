@@ -275,53 +275,161 @@ pub fn known_names() -> Vec<(&'static str, &'static str)> {
         .collect()
 }
 
-/// The label Obsidian shows for a binding, e.g. `Ctrl + Shift + F`
-/// or `Ctrl + Alt + ←`. `Mod` is Ctrl everywhere but macOS.
+/// The desktop platform a binding or a label is made for. Only macOS
+/// differs in what a key means: `Mod` is Cmd there and Ctrl elsewhere, and
+/// its text keys (Option+arrow for a word, Cmd+arrow for a line, Cmd+Shift+Z
+/// to redo) are its own. Every platform-dependent choice in this crate takes
+/// one, so both answers are tested wherever the tests run; [`Os::current`]
+/// is the one the app runs with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Os {
+    Mac,
+    Windows,
+    Linux,
+}
+
+impl Os {
+    /// The platform this build is for.
+    pub const fn current() -> Os {
+        if cfg!(target_os = "macos") {
+            Os::Mac
+        } else if cfg!(target_os = "windows") {
+            Os::Windows
+        } else {
+            Os::Linux
+        }
+    }
+
+    pub const fn is_mac(self) -> bool {
+        matches!(self, Os::Mac)
+    }
+}
+
+/// The GPUI keystrokes a key binding written for every platform stands for
+/// on `os`, or `None` when it is not bound there.
+///
+/// The spec is GPUI's own syntax (`ctrl-shift-z`, `alt-left`, several
+/// strokes separated by spaces) with two additions:
+///
+/// - `mod-` is the platform's primary modifier, as `Mod` is in
+///   `hotkeys.json`: Cmd on macOS, Ctrl elsewhere. A literal `ctrl-` stays
+///   Ctrl everywhere, which on macOS is a different key from Cmd.
+/// - A leading `mac:` binds only on macOS, `pc:` only on Windows and Linux,
+///   for the keys whose meaning differs (`pc:ctrl-left` is a word left,
+///   `mac:alt-left` the same on a Mac, where Ctrl+Left switches spaces).
+pub fn resolve_binding(spec: &str, os: Os) -> Option<String> {
+    let spec = match spec.split_once(':') {
+        Some(("mac", rest)) if os.is_mac() => rest,
+        Some(("pc", rest)) if !os.is_mac() => rest,
+        Some(("mac" | "pc", _)) => return None,
+        _ => spec,
+    };
+    let primary = if os.is_mac() { "cmd" } else { "ctrl" };
+    let strokes: Vec<String> = spec
+        .split_whitespace()
+        .map(|stroke| {
+            // The key is the last component, and may itself be `-`
+            // (`ctrl--`), so only the leading modifiers are rewritten.
+            let mut out = String::new();
+            let mut rest = stroke;
+            while let Some((head, tail)) = rest.split_once('-') {
+                if tail.is_empty() {
+                    break;
+                }
+                out.push_str(if head.eq_ignore_ascii_case("mod") {
+                    primary
+                } else {
+                    head
+                });
+                out.push('-');
+                rest = tail;
+            }
+            out.push_str(rest);
+            out
+        })
+        .collect();
+    Some(strokes.join(" "))
+}
+
+/// The label Obsidian shows for a binding on this platform; see
+/// [`hotkey_label_on`].
 pub fn hotkey_label(hotkey: &Hotkey) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    for m in &hotkey.modifiers {
-        parts.push(
+    hotkey_label_on(hotkey, Os::current())
+}
+
+/// The label for a binding on `os`. On Windows and Linux it is Obsidian's,
+/// e.g. `Ctrl + Shift + F` or `Ctrl + Alt + ←`, with `Mod` read as Ctrl. On
+/// macOS it is the Mac's own notation, the modifiers as symbols in Apple's
+/// order (Control, Option, Shift, Command) run together with the key:
+/// `⇧⌘F`, `⌥⌘←`, `⌃⇥`.
+pub fn hotkey_label_on(hotkey: &Hotkey, os: Os) -> String {
+    let arrow = |k: &str| match k {
+        "ArrowLeft" => Some("←"),
+        "ArrowRight" => Some("→"),
+        "ArrowUp" => Some("↑"),
+        "ArrowDown" => Some("↓"),
+        _ => None,
+    };
+    let key = |k: &str| match (k, arrow(k)) {
+        (_, Some(a)) => a.to_string(),
+        (" ", _) => "Space".to_string(),
+        (k, _) if k.chars().count() == 1 => k.to_uppercase(),
+        (k, _) => k.to_string(),
+    };
+    if os.is_mac() {
+        let held = |names: &[&str]| hotkey.modifiers.iter().any(|m| names.contains(&m.as_str()));
+        let mut label = String::new();
+        for (names, symbol) in [
+            (&["Ctrl"][..], "⌃"),
+            (&["Alt"][..], "⌥"),
+            (&["Shift"][..], "⇧"),
+            (&["Mod", "Meta"][..], "⌘"),
+        ] {
+            if held(names) {
+                label.push_str(symbol);
+            }
+        }
+        label.push_str(&match hotkey.key.as_str() {
+            "Enter" => "↩".to_string(),
+            "Tab" => "⇥".to_string(),
+            "Backspace" => "⌫".to_string(),
+            "Delete" => "⌦".to_string(),
+            "Escape" => "⎋".to_string(),
+            k => key(k),
+        });
+        return label;
+    }
+    let mut parts: Vec<String> = hotkey
+        .modifiers
+        .iter()
+        .map(|m| {
             match m.as_str() {
-                "Mod" => {
-                    if cfg!(target_os = "macos") {
-                        "Cmd"
-                    } else {
-                        "Ctrl"
-                    }
-                }
-                "Meta" => {
-                    if cfg!(target_os = "macos") {
-                        "Cmd"
-                    } else {
-                        "Win"
-                    }
-                }
+                "Mod" => "Ctrl",
+                "Meta" => "Win",
                 other => other,
             }
-            .to_string(),
-        );
-    }
-    let key = match hotkey.key.as_str() {
-        "ArrowLeft" => "←".to_string(),
-        "ArrowRight" => "→".to_string(),
-        "ArrowUp" => "↑".to_string(),
-        "ArrowDown" => "↓".to_string(),
-        " " => "Space".to_string(),
-        k if k.chars().count() == 1 => k.to_uppercase(),
-        k => k.to_string(),
-    };
-    parts.push(key);
+            .to_string()
+        })
+        .collect();
+    parts.push(key(&hotkey.key));
     parts.join(" + ")
 }
 
-/// The GPUI keystroke string for a binding (`ctrl-shift-f`, `ctrl-alt-left`),
-/// or `None` for a key GPUI cannot name.
+/// The GPUI keystroke for a binding on this platform; see [`keystroke_on`].
 pub fn keystroke(hotkey: &Hotkey) -> Option<String> {
+    keystroke_on(hotkey, Os::current())
+}
+
+/// The GPUI keystroke string for a binding on `os` (`ctrl-shift-f`,
+/// `cmd-alt-left`), or `None` for a key GPUI cannot name. `Mod` is Cmd on
+/// macOS and Ctrl elsewhere; `Ctrl` is Ctrl and `Meta` the Cmd (Super,
+/// Windows) key everywhere.
+pub fn keystroke_on(hotkey: &Hotkey, os: Os) -> Option<String> {
     let mut parts: Vec<&str> = Vec::new();
     for m in &hotkey.modifiers {
         parts.push(match m.as_str() {
             "Mod" => {
-                if cfg!(target_os = "macos") {
+                if os.is_mac() {
                     "cmd"
                 } else {
                     "ctrl"
@@ -450,49 +558,138 @@ mod tests {
         // `Mod` is Obsidian's platform modifier: Cmd on macOS, Ctrl
         // everywhere else. A literal `Ctrl` stays Ctrl on every platform,
         // because on macOS the two are different keys.
-        let (md, mk) = if cfg!(target_os = "macos") {
-            ("Cmd", "cmd")
-        } else {
-            ("Ctrl", "ctrl")
-        };
-        assert_eq!(
-            hotkey_label(&hk(&["Mod", "Shift"], "F")),
-            format!("{md} + Shift + F")
-        );
-        assert_eq!(
-            hotkey_label(&hk(&["Mod", "Alt"], "ArrowLeft")),
-            format!("{md} + Alt + ←")
-        );
-        assert_eq!(hotkey_label(&hk(&["Mod"], "l")), format!("{md} + L"));
-        assert_eq!(hotkey_label(&hk(&[], "F2")), "F2");
-        assert_eq!(
-            keystroke(&hk(&["Mod", "Shift"], "F")).unwrap(),
-            format!("{mk}-shift-f")
-        );
-        assert_eq!(
-            keystroke(&hk(&["Mod", "Alt"], "ArrowLeft")).unwrap(),
-            format!("{mk}-alt-left")
-        );
-        assert_eq!(keystroke(&hk(&["Mod"], ",")).unwrap(), format!("{mk}-,"));
-        assert_eq!(
-            keystroke(&hk(&["Ctrl"], "PageDown")).unwrap(),
-            "ctrl-pagedown"
-        );
-        assert_eq!(keystroke(&hk(&[], "F1")).unwrap(), "f1");
-        assert_eq!(keystroke(&hk(&["Hyper"], "F1")), None);
-
-        // The mapping above mirrors the implementation's `cfg!`, so it would
-        // still pass with the two branches swapped. These hold whichever way
-        // round they are: on macOS `Mod` is the Cmd key and so matches `Meta`
-        // while differing from `Ctrl`; elsewhere it is the Ctrl key.
-        let m = |mods: &[&str]| hotkey_label(&hk(mods, "F"));
-        if cfg!(target_os = "macos") {
-            assert_eq!(m(&["Mod"]), m(&["Meta"]));
-            assert_ne!(m(&["Mod"]), m(&["Ctrl"]));
-        } else {
-            assert_eq!(m(&["Mod"]), m(&["Ctrl"]));
-            assert_ne!(m(&["Mod"]), m(&["Meta"]));
+        for os in [Os::Linux, Os::Windows] {
+            let label = |mods: &[&str], key: &str| hotkey_label_on(&hk(mods, key), os);
+            let stroke = |mods: &[&str], key: &str| keystroke_on(&hk(mods, key), os);
+            assert_eq!(label(&["Mod", "Shift"], "F"), "Ctrl + Shift + F");
+            assert_eq!(label(&["Mod", "Alt"], "ArrowLeft"), "Ctrl + Alt + ←");
+            assert_eq!(label(&["Mod"], "l"), "Ctrl + L");
+            assert_eq!(label(&["Meta"], "F"), "Win + F");
+            assert_eq!(label(&[], "F2"), "F2");
+            assert_eq!(label(&["Ctrl"], " "), "Ctrl + Space");
+            assert_eq!(stroke(&["Mod", "Shift"], "F").unwrap(), "ctrl-shift-f");
+            assert_eq!(
+                stroke(&["Mod", "Alt"], "ArrowLeft").unwrap(),
+                "ctrl-alt-left"
+            );
+            assert_eq!(stroke(&["Mod"], ",").unwrap(), "ctrl-,");
+            assert_eq!(stroke(&["Meta"], "K").unwrap(), "cmd-k");
         }
+        let label = |mods: &[&str], key: &str| hotkey_label_on(&hk(mods, key), Os::Mac);
+        let stroke = |mods: &[&str], key: &str| keystroke_on(&hk(mods, key), Os::Mac);
+        assert_eq!(label(&["Mod", "Shift"], "F"), "⇧⌘F");
+        // Apple's order whatever order the file lists them in.
+        assert_eq!(label(&["Shift", "Alt", "Mod", "Ctrl"], "F"), "⌃⌥⇧⌘F");
+        assert_eq!(label(&["Mod", "Alt"], "ArrowLeft"), "⌥⌘←");
+        assert_eq!(label(&["Mod"], "l"), "⌘L");
+        assert_eq!(label(&["Meta"], "F"), "⌘F");
+        assert_eq!(label(&["Ctrl"], "Tab"), "⌃⇥");
+        assert_eq!(label(&["Mod"], "Enter"), "⌘↩");
+        assert_eq!(label(&[], "F2"), "F2");
+        assert_eq!(stroke(&["Mod", "Shift"], "F").unwrap(), "cmd-shift-f");
+        assert_eq!(
+            stroke(&["Mod", "Alt"], "ArrowLeft").unwrap(),
+            "cmd-alt-left"
+        );
+        assert_eq!(stroke(&["Mod"], ",").unwrap(), "cmd-,");
+        assert_eq!(stroke(&["Meta"], "K").unwrap(), "cmd-k");
+        for os in [Os::Mac, Os::Linux, Os::Windows] {
+            let stroke = |mods: &[&str], key: &str| keystroke_on(&hk(mods, key), os);
+            assert_eq!(stroke(&["Ctrl"], "PageDown").unwrap(), "ctrl-pagedown");
+            assert_eq!(stroke(&["Ctrl"], "Tab").unwrap(), "ctrl-tab");
+            assert_eq!(stroke(&[], "F1").unwrap(), "f1");
+            assert_eq!(stroke(&["Hyper"], "F1"), None);
+        }
+        // The current platform's wrappers answer for it.
+        let h = hk(&["Mod"], "P");
+        assert_eq!(keystroke(&h), keystroke_on(&h, Os::current()));
+        assert_eq!(hotkey_label(&h), hotkey_label_on(&h, Os::current()));
+        assert_eq!(Os::current().is_mac(), cfg!(target_os = "macos"));
+    }
+
+    /// Every default `Mod` binding becomes a Cmd chord on macOS and a Ctrl
+    /// one elsewhere, and the tab keys, which Obsidian binds to Ctrl on
+    /// every platform, stay Ctrl on macOS too.
+    #[test]
+    fn default_hotkeys_are_cmd_on_macos_only() {
+        let reg = CommandRegistry::with_known_ids();
+        let strokes = |id: &str, os: Os| -> Vec<String> {
+            reg.get(id)
+                .unwrap()
+                .hotkeys
+                .iter()
+                .filter_map(|h| keystroke_on(h, os))
+                .collect()
+        };
+        for (id, mac, pc) in [
+            ("command-palette:open", "cmd-p", "ctrl-p"),
+            ("file-explorer:new-file", "cmd-n", "ctrl-n"),
+            ("editor:save-file", "cmd-s", "ctrl-s"),
+            ("editor:open-search", "cmd-f", "ctrl-f"),
+            ("workspace:close", "cmd-w", "ctrl-w"),
+            ("workspace:new-tab", "cmd-t", "ctrl-t"),
+            ("app:go-back", "cmd-alt-left", "ctrl-alt-left"),
+            ("app:open-settings", "cmd-,", "ctrl-,"),
+        ] {
+            assert_eq!(strokes(id, Os::Mac), [mac], "{id}");
+            assert_eq!(strokes(id, Os::Linux), [pc], "{id}");
+            assert_eq!(strokes(id, Os::Windows), [pc], "{id}");
+        }
+        for os in [Os::Mac, Os::Linux] {
+            assert_eq!(
+                strokes("workspace:next-tab", os),
+                ["ctrl-tab", "ctrl-pagedown"]
+            );
+            assert_eq!(
+                strokes("workspace:previous-tab", os),
+                ["ctrl-shift-tab", "ctrl-pageup"]
+            );
+        }
+        // A `hotkeys.json` entry keeps its meaning: `Mod` follows the
+        // platform, a literal `Ctrl` or `Meta` does not.
+        let mut reg = CommandRegistry::with_known_ids();
+        let text = r#"{"editor:toggle-bold":[{"modifiers":["Mod","Shift"],"key":"B"}],"editor:toggle-italics":[{"modifiers":["Ctrl"],"key":"I"},{"modifiers":["Meta"],"key":"J"}]}"#;
+        reg.apply_overrides(&serde_json::from_str(text).unwrap());
+        let s = |id: &str, os: Os| -> Vec<String> {
+            reg.get(id)
+                .unwrap()
+                .hotkeys
+                .iter()
+                .filter_map(|h| keystroke_on(h, os))
+                .collect()
+        };
+        assert_eq!(s("editor:toggle-bold", Os::Mac), ["cmd-shift-b"]);
+        assert_eq!(s("editor:toggle-bold", Os::Linux), ["ctrl-shift-b"]);
+        assert_eq!(s("editor:toggle-italics", Os::Mac), ["ctrl-i", "cmd-j"]);
+        assert_eq!(s("editor:toggle-italics", Os::Linux), ["ctrl-i", "cmd-j"]);
+    }
+
+    #[test]
+    fn a_binding_spec_resolves_per_platform() {
+        let r = resolve_binding;
+        assert_eq!(r("mod-c", Os::Mac).unwrap(), "cmd-c");
+        assert_eq!(r("mod-c", Os::Linux).unwrap(), "ctrl-c");
+        assert_eq!(r("mod-c", Os::Windows).unwrap(), "ctrl-c");
+        assert_eq!(r("mod-shift-z", Os::Mac).unwrap(), "cmd-shift-z");
+        // The key itself may be `-` or `=`.
+        assert_eq!(r("mod--", Os::Mac).unwrap(), "cmd--");
+        assert_eq!(r("mod--", Os::Linux).unwrap(), "ctrl--");
+        assert_eq!(r("mod-shift-=", Os::Mac).unwrap(), "cmd-shift-=");
+        // A literal Ctrl is Ctrl everywhere.
+        assert_eq!(r("ctrl-tab", Os::Mac).unwrap(), "ctrl-tab");
+        assert_eq!(r("ctrl-a", Os::Mac).unwrap(), "ctrl-a");
+        assert_eq!(r("left", Os::Mac).unwrap(), "left");
+        assert_eq!(r("-", Os::Mac).unwrap(), "-");
+        // Platform-only bindings.
+        assert_eq!(r("mac:alt-left", Os::Mac).unwrap(), "alt-left");
+        assert_eq!(r("mac:alt-left", Os::Linux), None);
+        assert_eq!(r("pc:ctrl-y", Os::Windows).unwrap(), "ctrl-y");
+        assert_eq!(r("pc:ctrl-y", Os::Mac), None);
+        assert_eq!(r("mac:mod-up", Os::Mac).unwrap(), "cmd-up");
+        // Several strokes.
+        assert_eq!(r("mod-k mod-s", Os::Mac).unwrap(), "cmd-k cmd-s");
+        // A colon that is the key is not a platform tag.
+        assert_eq!(r("shift-:", Os::Mac).unwrap(), "shift-:");
     }
 }
 

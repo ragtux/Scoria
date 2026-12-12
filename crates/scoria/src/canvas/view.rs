@@ -26,9 +26,9 @@ use crate::workspace::VaultState;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, Anchor, AnyElement, App,
     AvailableSpace, Bounds, ClipboardItem, Context, Corners, CursorStyle, DispatchPhase, Edges,
-    Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, KeyDownEvent,
-    KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent,
-    Pixels, Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
+    Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyDownEvent, KeyUpEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent, Pixels,
+    Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
@@ -139,34 +139,42 @@ actions!(
 /// view's own, beneath the workspace's, so Ctrl+Z here undoes a card move
 /// rather than reaching the editor's undo command.
 pub fn bind_keys(cx: &mut App) {
+    crate::keys::bind(cx, keys());
+}
+
+/// The canvas's keys for every platform (see [`crate::keys`]). Observed as
+/// Ctrl on Linux; the chords are Mod's, Cmd on macOS, where redo is
+/// Cmd+Shift+Z alone.
+pub(crate) fn keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
     let ctx = Some("CanvasView");
-    cx.bind_keys([
-        KeyBinding::new("delete", DeleteSelection, ctx),
-        KeyBinding::new("backspace", DeleteSelection, ctx),
-        KeyBinding::new("ctrl-a", SelectAll, ctx),
-        KeyBinding::new("ctrl-z", Undo, ctx),
-        KeyBinding::new("ctrl-shift-z", Redo, ctx),
-        KeyBinding::new("ctrl-y", Redo, ctx),
-        KeyBinding::new("escape", ClearSelection, ctx),
-        KeyBinding::new("ctrl-=", ZoomIn, ctx),
-        KeyBinding::new("ctrl--", ZoomOut, ctx),
-        KeyBinding::new("ctrl-0", ResetZoom, ctx),
-        KeyBinding::new("shift-1", ZoomToFit, ctx),
-        KeyBinding::new("shift-2", ZoomToSelection, ctx),
-        KeyBinding::new("ctrl-c", Copy, ctx),
-        KeyBinding::new("ctrl-x", Cut, ctx),
-        KeyBinding::new("ctrl-v", Paste, ctx),
-        KeyBinding::new("ctrl-g", GroupSelection, ctx),
-        KeyBinding::new("left", NudgeLeft, ctx),
-        KeyBinding::new("right", NudgeRight, ctx),
-        KeyBinding::new("up", NudgeUp, ctx),
-        KeyBinding::new("down", NudgeDown, ctx),
-        KeyBinding::new("shift-left", NudgeLeftFar, ctx),
-        KeyBinding::new("shift-right", NudgeRightFar, ctx),
-        KeyBinding::new("shift-up", NudgeUpFar, ctx),
-        KeyBinding::new("shift-down", NudgeDownFar, ctx),
-        KeyBinding::new("enter", EditSelected, ctx),
-    ]);
+    vec![
+        key("delete", DeleteSelection, ctx),
+        key("backspace", DeleteSelection, ctx),
+        key("mod-a", SelectAll, ctx),
+        key("mod-z", Undo, ctx),
+        key("mod-shift-z", Redo, ctx),
+        key("pc:ctrl-y", Redo, ctx),
+        key("escape", ClearSelection, ctx),
+        key("mod-=", ZoomIn, ctx),
+        key("mod--", ZoomOut, ctx),
+        key("mod-0", ResetZoom, ctx),
+        key("shift-1", ZoomToFit, ctx),
+        key("shift-2", ZoomToSelection, ctx),
+        key("mod-c", Copy, ctx),
+        key("mod-x", Cut, ctx),
+        key("mod-v", Paste, ctx),
+        key("mod-g", GroupSelection, ctx),
+        key("left", NudgeLeft, ctx),
+        key("right", NudgeRight, ctx),
+        key("up", NudgeUp, ctx),
+        key("down", NudgeDown, ctx),
+        key("shift-left", NudgeLeftFar, ctx),
+        key("shift-right", NudgeRightFar, ctx),
+        key("shift-up", NudgeUpFar, ctx),
+        key("shift-down", NudgeDownFar, ctx),
+        key("enter", EditSelected, ctx),
+    ]
 }
 
 // ---- state --------------------------------------------------------------------

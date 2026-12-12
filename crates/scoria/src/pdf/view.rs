@@ -195,15 +195,28 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("space", PageDown, keys),
         KeyBinding::new("home", ScrollToTop, keys),
         KeyBinding::new("end", ScrollToBottom, keys),
-        KeyBinding::new("ctrl-f", Find, view),
         KeyBinding::new("f3", FindNext, view),
         KeyBinding::new("shift-f3", FindPrevious, view),
         KeyBinding::new("shift-enter", FindPrevious, view),
         KeyBinding::new("escape", Dismiss, view),
+    ]);
+    crate::keys::bind(cx, mod_keys());
+}
+
+/// The view's Mod chords (see [`crate::keys`]), observed as Ctrl on Linux
+/// and Cmd on macOS.
+pub(crate) fn mod_keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
+    vec![
+        key("mod-f", Find, Some("PdfView")),
         // Observed: Ctrl+C copies the selection as "Copy" does; Ctrl+A
         // selects nothing, so it is not bound.
-        KeyBinding::new("ctrl-c", CopySelection, keys),
-    ]);
+        key(
+            "mod-c",
+            CopySelection,
+            Some("PdfView && !TextInput && !PdfPassword"),
+        ),
+    ]
 }
 
 /// What the view asks the workspace to do; it owns no vault of its own.
