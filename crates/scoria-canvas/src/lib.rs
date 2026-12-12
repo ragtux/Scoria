@@ -320,6 +320,59 @@ impl Viewport {
     }
 }
 
+/// The fit a canvas opens with when its leaf records no `viewState`:
+/// Obsidian queues a zoom to fit until the view has a size. A view's
+/// first frames need not have its final size — a pane laid out before its
+/// window or its docks have settled, or with no height yet — so the fit
+/// waits for a size with area and is made again whenever the size changes,
+/// until the viewport is moved away from it or [`OpenFit::settle`] is
+/// called. A fit made against a provisional size would otherwise stay: a
+/// view with no height frames the content into one pixel, which the zoom
+/// clamps to 1/16.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum OpenFit {
+    /// Nothing has placed the view yet.
+    #[default]
+    Pending,
+    /// Framed for `size`, which gave `viewport`.
+    Fitted {
+        size: (f64, f64),
+        viewport: Viewport,
+    },
+    /// The viewport is the leaf's or the reader's: sizes no longer move it.
+    Settled,
+}
+
+impl OpenFit {
+    /// Whether a view now `size` logical pixels, looking through
+    /// `current`, should frame its content this frame. A viewport no longer
+    /// the one the fit gave settles it first.
+    pub fn needs_fit(&mut self, size: (f64, f64), current: Viewport) -> bool {
+        if let OpenFit::Fitted { viewport, .. } = *self {
+            if viewport != current {
+                *self = OpenFit::Settled;
+            }
+        }
+        let has_area = size.0.is_finite() && size.1.is_finite() && size.0 > 0.0 && size.1 > 0.0;
+        has_area
+            && match *self {
+                OpenFit::Pending => true,
+                OpenFit::Fitted { size: fitted, .. } => fitted != size,
+                OpenFit::Settled => false,
+            }
+    }
+
+    /// Records the fit just made for `size`.
+    pub fn fitted(&mut self, size: (f64, f64), viewport: Viewport) {
+        *self = OpenFit::Fitted { size, viewport };
+    }
+
+    /// The reader has taken the view: no size frames it again.
+    pub fn settle(&mut self) {
+        *self = OpenFit::Settled;
+    }
+}
+
 // ---- colours -----------------------------------------------------------------
 
 /// What a node's or edge's `color` means: one of Obsidian's six presets,
