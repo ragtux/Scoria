@@ -9,7 +9,7 @@ tags:
 The reference development machine runs NixOS on Wayland with an NVIDIA GPU. The GPUI app links libxcb and libxkbcommon and loads Wayland, Vulkan, and GL at run time, so run cargo commands that touch the `scoria` crate inside `nix-shell` (see `shell.nix` at the repository root).
 
 >[!warning] Pinned dependencies
-> `gpui` and `gpui_platform` are git dependencies pinned to a Zed release commit; the crates.io release crashes on NVIDIA. `libc` is pinned in `Cargo.lock` because an old `xattr` in gpui's tree needs a constant newer libc removed. Both pins are explained in the root `Cargo.toml`.
+> `gpui`, `gpui_platform` and `gpui_http_client` are pinned to an exact crates.io release from gpui's own repository, zed-industries/gpui; the root `Cargo.toml` says why and what was run on it. Bump them together, one release at a time, and run the app on a real GPU before committing.
 
 ## Commands
 
@@ -121,7 +121,7 @@ builds the x86_64 Linux archive and creates the release through the instance API
 Forgejo Actions injects for the run. Release notes on both are the commit subjects since the
 previous tag. A tag with a hyphen in it, `v0.2.0-rc1`, is published as a prerelease.
 
-Both builds pass `--locked`, so the pinned `gpui` revision and `libc` come from `Cargo.lock`.
+Both builds pass `--locked`, so `gpui` and everything under it come from `Cargo.lock`.
 
 Both workflows sign `SHA256SUMS` with GPG when the repository holds the maintainer's key as the
 secrets `GPG_SIGNING_KEY` and `GPG_PASSPHRASE`; without them the release is published unsigned and
@@ -149,8 +149,10 @@ enabled on the GitHub repository, and `SECURITY.md` at the root is the policy.
 > CI builds the app on all three runners and launches it (below), but the runners have no real
 > GPU. Nothing is code-signed or notarized yet, so macOS Gatekeeper and Windows SmartScreen will
 > both object. Linux x86_64 is the build that runs on the reference machine; see
-> [[#Windows smoke test, 2026-10-20]] and [[#Windows smoke test, 2026-10-22]] for what the Windows one was
-> seen to do.
+> [[#Windows smoke test, 2026-10-20]], [[#Windows smoke test, 2026-10-22]] and
+> [[#Windows smoke test of gpui 0.3.0, 2026-12-11]] for what the Windows one was seen to do. A
+> local macOS build, not the release binary, was run in
+> [[#macOS smoke test of gpui 0.3.0, 2026-12-11]].
 
 **The launch step.** `ci.yml` builds the app (debug) and `release.yml` the binary that ships,
 and both then run `tools/ci/launch-check.sh` on each runner: `--help` and `--version` must print
@@ -315,6 +317,78 @@ exiting 0 and removing the socket file. The repository's `.mcp.json` wraps the b
 outranks the project file, so on Windows the server is registered there instead, with no
 environment at all so the `.exe` defaults apply:
 `claude mcp add --scope local scoria -- Z:\repos\scoria\target\release\scoria-mcp.exe`.
+
+### Windows smoke test of gpui 0.3.0, 2026-12-11
+
+The bump to gpui 0.3.0 was run on Linux only, so the branch (`gpui-0.3` at b7eb9b3, 0.8.0) was
+cut on `w11` the same day: Windows 11 Pro (build 26300), rustc 1.100.0 MSVC, the NVIDIA GeForce
+RTX 3060 (driver 32.0.16.2147) beside the virtual display adapter, at 175%. The branch was cloned
+to the local disk and built there, target directory included.
+`cargo build --release --locked -p scoria` took 5m36s, and `cargo test --workspace --locked` ran
+to the end with no failing test binary.
+
+The app was started by hand on a copy of `docs/scoria-demo` at 1400x900 with `--control` naming
+the socket `scoria-mcp` looks for (`%TEMP%\scoria\scoria-mcp.sock`), so the server attached to it
+rather than launching its own. Seen to work:
+
+- the hidden frame with its three buttons;
+- live preview: typed bold and a wikilink rendered as typed and autosaved, and the LF file stayed
+  LF;
+- the wheel, which is gpui's `ScrollEvent` now, in the editor, the reading view and the canvas;
+- a canvas with cards, images and edges, a PDF, display and inline math, and the graph;
+- Settings, Help and a popout, each a window of its own, which is what `open_window` answering
+  with a task changed;
+- `window:zoom-in` and `window:reset-zoom` on the main window;
+- quitting over the socket: exit code 0, and nothing on stderr but the socket's `listening` line.
+
+Three things looked wrong and are not the bump's: the `main` build of the day does each of them
+identically on the same vault. The canvas opens small and off-centre with edge labels larger than
+the card text; in reading view the note's title stays at the top while the body scrolls under it;
+and `window:zoom-in` scaled the main window (1.75 to 1.917) while an open popout stayed at 1.75.
+
+The one difference seen from `main` is line wrapping in the backlinks pane: `main` breaks a line
+between the two brackets of `[[` in places, and 0.3.0 keeps them together.
+
+Not driven: a Mermaid diagram (the demo vault has none), a remote image, the title-bar buttons and
+a window drag with the real mouse, and a second Settings command while the first window is still
+opening.
+
+### macOS smoke test of gpui 0.3.0, 2026-12-11
+
+The same commit (`gpui-0.3` at b7eb9b3, 0.8.0) on a Mac: macOS 27.2.1 on an M4 Mac mini (Metal),
+at 2x. The tree was exported to the local disk and
+built there. `cargo build --release -p scoria` is refused by rustc 1.99.1, the stable this Mac had,
+because `crates/scoria` asks for 1.100; with 1.100.1 it took 2m40s. `cargo test --workspace` was
+not run.
+
+`--synthetic 50000 --stress` ran its 600 steps and exited 0, beside the `macos-reopen` branch
+(cf7f81d, still on the Zed pin) built the same way:
+
+| | gpui 0.3.0 | Zed pin |
+| --- | --- | --- |
+| frames | 618 | 614 |
+| shape, mean / max | 0.60 / 3.34 ms | 0.82 / 4.28 ms |
+| parse, mean / max | 131.0 / 141.5 ms | 132.1 / 142.1 ms |
+| edit to decoration | 150.4 ms | 154.0 ms |
+
+Then the app was started on a copy of `docs/scoria-demo` with `--control` and driven over the
+socket, and its window looked at. Seen to work:
+
+- the hidden frame with the three traffic lights;
+- notes in source mode, Live Preview and reading view, with Properties, the cover image and the
+  backlinks pane;
+- the canvas, both bases, the PDF, an SVG and a JPEG;
+- typing into the editor, which autosaved;
+- the command palette, the switcher, Settings, the graph and Search, each opened by its command;
+- a resize through `window`;
+- quitting over the socket: the process gone, the socket removed, and nothing on stderr but the
+  socket's `listening` line.
+
+The canvas opens small and off-centre here too, as [[#Windows smoke test of gpui 0.3.0, 2026-12-11]]
+found on both builds.
+
+Not driven: undo, the wheel and the real mouse, a popout, the window zoom, math and Mermaid, and
+anything in `Scoria.app` beyond launching it.
 
 ## Reader (phase 2)
 
@@ -4390,6 +4464,20 @@ one window, as on Linux.
 Not settled there: the application menu in the menu bar listed no items when read through
 accessibility, so Quit may be reachable on macOS only from the Dock and by Cmd+Q. It was not looked
 at by eye, and Cmd+Q was not pressed.
+
+**On gpui 0.3.0** (merged after both), `open_window` answers with a task, so the `Opener` returns
+one (the `theme: "system"` check runs in it once the window exists), `init` and `ensure` resolve
+to the window rather than return it, and `main`'s startup follows the first window into a task.
+While a main window is on its way, `MainWindow::waiting` holds everyone waiting for it: a second
+`ensure` before gpui is done joins that list instead of opening a second window, as a second
+Settings or Help command finds `settings_opening`. `on_reopen` drops the future (the window opens
+all the same); the control socket awaits it, so a handover call runs against the window once it
+is up, arranged and raised. Re-checked in a headless sway with `QuitMode::Explicit` (not
+committed): the window killed, `scoria <vault> --note Glossary` exited 0 and the window came back
+on Glossary; two `--note Credits` launches fired together exited 0 and left one window, and so did
+a build whose handover called `ensure` twice back to back, the first dropped, as `on_reopen` and a
+handover call arriving together would. The unmodified build still exits when its window is
+killed, and removes its socket.
 
 ### The theme registry, 2026-11-02
 

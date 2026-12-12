@@ -27,8 +27,8 @@ use std::ops::Range;
 
 use gpui::{
     fill, point, px, rgb, size, AnyElement, App, Bounds, Corners, Element, ElementId, Font,
-    GlobalElementId, HighlightStyle, Hsla, InspectorElementId, IntoElement, LayoutId, PathBuilder,
-    Pixels, Point, SharedString, Style, TextLayout, TextSystem, Window,
+    GlobalElementId, HighlightStyle, Hsla, InspectorElementId, LayoutId, PathBuilder, Pixels,
+    Point, SharedString, Style, TextLayout, TextSystem, Window,
 };
 
 use crate::reading::model::Script;
@@ -297,7 +297,14 @@ fn paint_glyph(
             px(glyph.height as f32 / scale),
         ),
     );
-    let _ = window.paint_image(bounds, Corners::default(), glyph.image.clone(), 0, false);
+    let _ = window.paint_image(
+        bounds,
+        bounds,
+        Corners::default(),
+        glyph.image.clone(),
+        0,
+        false,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -413,14 +420,6 @@ pub struct FormulaElement {
 impl FormulaElement {
     pub fn new(formula: Arc<Formula>, em: Pixels, color: Hsla) -> Self {
         FormulaElement { formula, em, color }
-    }
-}
-
-impl IntoElement for FormulaElement {
-    type Element = FormulaElement;
-
-    fn into_element(self) -> FormulaElement {
-        self
     }
 }
 
@@ -585,14 +584,6 @@ pub fn paint_script_run(
     let top = point(origin.x + (slot - line.width) / 2., origin.y - line.ascent);
     let _ = line.paint_background(top, height, gpui::TextAlign::Left, None, window, cx);
     let _ = line.paint(top, height, gpui::TextAlign::Left, None, window, cx);
-}
-
-impl IntoElement for Overlay {
-    type Element = Overlay;
-
-    fn into_element(self) -> Overlay {
-        self
-    }
 }
 
 impl Element for Overlay {

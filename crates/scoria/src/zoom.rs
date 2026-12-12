@@ -216,6 +216,9 @@ impl ZoomPlatform {
 }
 
 impl Platform for ZoomPlatform {
+    fn platform_info(&self) -> gpui::PlatformInfo {
+        self.0.platform_info()
+    }
     fn background_executor(&self) -> BackgroundExecutor {
         self.0.background_executor()
     }
@@ -231,11 +234,20 @@ impl Platform for ZoomPlatform {
     fn quit(&self) {
         self.0.quit()
     }
-    fn restart(&self, binary_path: Option<PathBuf>) {
-        self.0.restart(binary_path)
+    fn set_initial_windowing(&self, request: gpui::WindowingRequest) {
+        self.0.set_initial_windowing(request)
+    }
+    fn request_windowing(&self, request: gpui::WindowingRequest) -> Task<anyhow::Result<()>> {
+        self.0.request_windowing(request)
+    }
+    fn restart(&self, binary_path: Option<PathBuf>, arguments: Vec<std::ffi::OsString>) {
+        self.0.restart(binary_path, arguments)
     }
     fn activate(&self, ignoring_other_apps: bool) {
         self.0.activate(ignoring_other_apps)
+    }
+    fn set_activation_policy(&self, policy: gpui::ActivationPolicy) {
+        self.0.set_activation_policy(policy)
     }
     fn hide(&self) {
         self.0.hide()
@@ -251,6 +263,9 @@ impl Platform for ZoomPlatform {
     }
     fn primary_display(&self) -> Option<Rc<dyn PlatformDisplay>> {
         self.0.primary_display()
+    }
+    fn on_displays_changed(&self, callback: Box<dyn FnMut()>) {
+        self.0.on_displays_changed(callback)
     }
     fn active_window(&self) -> Option<AnyWindowHandle> {
         self.0.active_window()
@@ -283,8 +298,17 @@ impl Platform for ZoomPlatform {
     fn window_appearance(&self) -> WindowAppearance {
         self.0.window_appearance()
     }
+    fn set_window_appearance(&self, appearance: Option<WindowAppearance>) {
+        self.0.set_window_appearance(appearance)
+    }
     fn button_layout(&self) -> Option<WindowButtonLayout> {
         self.0.button_layout()
+    }
+    fn text_scale_factor(&self) -> f32 {
+        self.0.text_scale_factor()
+    }
+    fn on_text_scale_factor_change(&self, callback: Box<dyn FnMut()>) {
+        self.0.on_text_scale_factor_change(callback)
     }
     fn open_url(&self, url: &str) {
         self.0.open_url(url)
@@ -317,11 +341,29 @@ impl Platform for ZoomPlatform {
     fn open_with_system(&self, path: &Path) {
         self.0.open_with_system(path)
     }
-    fn on_quit(&self, callback: Box<dyn FnMut()>) {
+    fn on_quit(&self, callback: Box<dyn FnMut() -> bool>) {
         self.0.on_quit(callback)
     }
     fn on_reopen(&self, callback: Box<dyn FnMut()>) {
         self.0.on_reopen(callback)
+    }
+    fn on_system_sleep(&self, callback: Box<dyn FnMut()>) {
+        self.0.on_system_sleep(callback)
+    }
+    fn on_system_wake(&self, callback: Box<dyn FnMut()>) {
+        self.0.on_system_wake(callback)
+    }
+    fn on_app_lifecycle(&self, callback: Box<dyn FnMut(gpui::AppLifecyclePhase)>) {
+        self.0.on_app_lifecycle(callback)
+    }
+    fn on_memory_warning(&self, callback: Box<dyn FnMut()>) {
+        self.0.on_memory_warning(callback)
+    }
+    fn gestures(&self) -> Option<Rc<dyn gpui::PlatformGestures>> {
+        // Handed through as they are: the trait carries only the
+        // recognizers' tuning and kinds, no positions to divide, and in
+        // gpui 0.3.0 only the web platform returns one.
+        self.0.gestures()
     }
     fn set_menus(&self, menus: Vec<Menu>, keymap: &Keymap) {
         self.0.set_menus(menus, keymap)
@@ -354,14 +396,44 @@ impl Platform for ZoomPlatform {
     fn on_validate_app_menu_command(&self, callback: Box<dyn FnMut(&dyn gpui::Action) -> bool>) {
         self.0.on_validate_app_menu_command(callback)
     }
+    fn debug_state(&self) -> serde_json::Value {
+        self.0.debug_state()
+    }
     fn thermal_state(&self) -> ThermalState {
         self.0.thermal_state()
     }
     fn on_thermal_state_change(&self, callback: Box<dyn FnMut()>) {
         self.0.on_thermal_state_change(callback)
     }
+    fn prevent_idle_sleep(&self, reason: &str) -> Task<anyhow::Result<gpui::ActivityGuard>> {
+        self.0.prevent_idle_sleep(reason)
+    }
+    fn power_mode(&self) -> gpui::PowerMode {
+        self.0.power_mode()
+    }
+    fn on_power_mode_change(&self, callback: Box<dyn FnMut()>) {
+        self.0.on_power_mode_change(callback)
+    }
+    fn set_app_identity(&self, identifier: &str, name: &str) {
+        self.0.set_app_identity(identifier, name)
+    }
+    fn show_system_notification(&self, notification: gpui::SystemNotification) {
+        self.0.show_system_notification(notification)
+    }
+    fn dismiss_system_notification(&self, tag: &str) -> Task<()> {
+        self.0.dismiss_system_notification(tag)
+    }
+    fn on_system_notification_response(
+        &self,
+        callback: Box<dyn FnMut(gpui::SystemNotificationResponse)>,
+    ) {
+        self.0.on_system_notification_response(callback)
+    }
     fn compositor_name(&self) -> &'static str {
         self.0.compositor_name()
+    }
+    fn graphical_environment(&self) -> Option<gpui::GraphicalEnvironment> {
+        self.0.graphical_environment()
     }
     fn app_path(&self) -> anyhow::Result<PathBuf> {
         self.0.app_path()
@@ -387,6 +459,11 @@ impl Platform for ZoomPlatform {
     fn write_to_clipboard(&self, item: ClipboardItem) {
         self.0.write_to_clipboard(item)
     }
+    fn read_from_clipboard_async(
+        &self,
+    ) -> Task<Result<Option<ClipboardItem>, gpui::ClipboardReadError>> {
+        self.0.read_from_clipboard_async()
+    }
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     fn read_from_primary(&self) -> Option<ClipboardItem> {
         self.0.read_from_primary()
@@ -410,6 +487,16 @@ impl Platform for ZoomPlatform {
         password: &[u8],
     ) -> Task<anyhow::Result<()>> {
         self.0.write_credentials(url, username, password)
+    }
+    #[cfg(target_os = "macos")]
+    fn write_credentials_if_not_exists(
+        &self,
+        url: &str,
+        username: &str,
+        password: &[u8],
+    ) -> Task<anyhow::Result<bool>> {
+        self.0
+            .write_credentials_if_not_exists(url, username, password)
     }
     fn read_credentials(&self, url: &str) -> Task<anyhow::Result<Option<(String, Vec<u8>)>>> {
         self.0.read_credentials(url)
@@ -454,6 +541,29 @@ fn grow(p: Pixels, f: f32) -> Pixels {
 fn shrink_point(p: Point<Pixels>, f: f32) -> Point<Pixels> {
     Point::new(shrink(p.x, f), shrink(p.y, f))
 }
+fn shrink_bounds(b: Bounds<Pixels>, f: f32) -> Bounds<Pixels> {
+    Bounds::new(
+        shrink_point(b.origin, f),
+        Size::new(shrink(b.size.width, f), shrink(b.size.height, f)),
+    )
+}
+fn shrink_insets(mut i: gpui::WindowInsets, f: f32) -> gpui::WindowInsets {
+    if f == 1.0 {
+        return i;
+    }
+    for edges in [&mut i.safe_area, &mut i.ime] {
+        edges.top = shrink(edges.top, f);
+        edges.right = shrink(edges.right, f);
+        edges.bottom = shrink(edges.bottom, f);
+        edges.left = shrink(edges.left, f);
+    }
+    let r = &mut i.corner_radii;
+    r.top_left = shrink(r.top_left, f);
+    r.top_right = shrink(r.top_right, f);
+    r.bottom_right = shrink(r.bottom_right, f);
+    r.bottom_left = shrink(r.bottom_left, f);
+    i
+}
 fn grow_bounds(b: Bounds<Pixels>, f: f32) -> Bounds<Pixels> {
     Bounds::new(
         Point::new(grow(b.origin.x, f), grow(b.origin.y, f)),
@@ -488,12 +598,31 @@ fn zoom_input(event: PlatformInput, f: f32) -> PlatformInput {
             e.position = shrink_point(e.position, f);
             PlatformInput::MouseExited(e)
         }
-        PlatformInput::ScrollWheel(mut e) => {
+        PlatformInput::Scroll(mut e) => {
             e.position = shrink_point(e.position, f);
             if let ScrollDelta::Pixels(d) = e.delta {
                 e.delta = ScrollDelta::Pixels(shrink_point(d, f));
             }
-            PlatformInput::ScrollWheel(e)
+            PlatformInput::Scroll(e)
+        }
+        PlatformInput::LongPress(mut e) => {
+            e.start_position = shrink_point(e.start_position, f);
+            e.position = shrink_point(e.position, f);
+            PlatformInput::LongPress(e)
+        }
+        PlatformInput::TouchDrag(mut e) => {
+            e.start_position = shrink_point(e.start_position, f);
+            e.position = shrink_point(e.position, f);
+            PlatformInput::TouchDrag(e)
+        }
+        PlatformInput::BackGesture(mut e) => {
+            e.start_position = shrink_point(e.start_position, f);
+            PlatformInput::BackGesture(e)
+        }
+        PlatformInput::Touch(mut e) => {
+            e.position = shrink_point(e.position, f);
+            e.predicted_position = e.predicted_position.map(|p| shrink_point(p, f));
+            PlatformInput::Touch(e)
         }
         PlatformInput::Pinch(mut e) => {
             e.position = shrink_point(e.position, f);
@@ -511,6 +640,7 @@ fn zoom_input(event: PlatformInput, f: f32) -> PlatformInput {
                 position: shrink_point(position, f),
             },
             FileDropEvent::Exited => FileDropEvent::Exited,
+            FileDropEvent::Ended => FileDropEvent::Ended,
         }),
         other => other,
     }
@@ -543,6 +673,15 @@ impl PlatformWindow for ZoomWindow {
         let s = self.inner.content_size();
         Size::new(shrink(s.width, f), shrink(s.height, f))
     }
+    fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
+        shrink_bounds(self.inner.visual_viewport_bounds(), self.factor())
+    }
+    fn on_visual_viewport_changed(&self, callback: Box<dyn FnMut()>) {
+        self.inner.on_visual_viewport_changed(callback)
+    }
+    fn prepare_frame(&self) -> bool {
+        self.inner.prepare_frame()
+    }
     fn resize(&mut self, size: Size<Pixels>) {
         let f = self.factor();
         self.inner
@@ -572,6 +711,9 @@ impl PlatformWindow for ZoomWindow {
     fn take_input_handler(&mut self) -> Option<PlatformInputHandler> {
         self.inner.take_input_handler()
     }
+    fn set_text_input_configuration(&mut self, configuration: gpui::TextInputConfiguration) {
+        self.inner.set_text_input_configuration(configuration)
+    }
     fn prompt(
         &self,
         level: PromptLevel,
@@ -584,8 +726,14 @@ impl PlatformWindow for ZoomWindow {
     fn activate(&self) {
         self.inner.activate()
     }
+    fn request_attention(&self) {
+        self.inner.request_attention()
+    }
     fn is_active(&self) -> bool {
         self.inner.is_active()
+    }
+    fn visibility(&self) -> gpui::WindowVisibility {
+        self.inner.visibility()
     }
     fn is_hovered(&self) -> bool {
         self.inner.is_hovered()
@@ -611,6 +759,12 @@ impl PlatformWindow for ZoomWindow {
     fn is_fullscreen(&self) -> bool {
         self.inner.is_fullscreen()
     }
+    fn debug_state(&self) -> serde_json::Value {
+        self.inner.debug_state()
+    }
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        self.inner.frame_waker()
+    }
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
         self.inner.on_request_frame(callback)
     }
@@ -622,6 +776,9 @@ impl PlatformWindow for ZoomWindow {
     }
     fn on_active_status_change(&self, callback: Box<dyn FnMut(bool)>) {
         self.inner.on_active_status_change(callback)
+    }
+    fn on_visibility_change(&self, callback: Box<dyn FnMut(gpui::WindowVisibility)>) {
+        self.inner.on_visibility_change(callback)
     }
     fn on_hover_status_change(&self, callback: Box<dyn FnMut(bool)>) {
         self.inner.on_hover_status_change(callback)
@@ -639,6 +796,9 @@ impl PlatformWindow for ZoomWindow {
     fn on_moved(&self, callback: Box<dyn FnMut()>) {
         self.inner.on_moved(callback)
     }
+    fn on_display_changed(&self, callback: Box<dyn FnMut()>) {
+        self.inner.on_display_changed(callback)
+    }
     fn on_should_close(&self, callback: Box<dyn FnMut() -> bool>) {
         self.inner.on_should_close(callback)
     }
@@ -652,6 +812,37 @@ impl PlatformWindow for ZoomWindow {
             callback()
         }))
     }
+    unsafe fn attach_native_view(
+        &self,
+        id: gpui::NativeViewId,
+        view: std::ptr::NonNull<std::ffi::c_void>,
+    ) -> Option<Box<dyn std::any::Any>> {
+        // SAFETY: the caller's promise about `view` is the inner window's
+        // own; nothing is done with the pointer here.
+        unsafe { self.inner.attach_native_view(id, view) }
+    }
+    fn set_focused_native_view(&self, id: Option<gpui::NativeViewId>) {
+        self.inner.set_focused_native_view(id)
+    }
+    fn on_hit_test_native_view(
+        &self,
+        mut callback: Box<dyn FnMut(Point<Pixels>) -> Option<gpui::NativeViewId>>,
+    ) {
+        // Taken to be a pointer position in the desktop's logical pixels,
+        // like an input event's, so divided the same way. Scoria embeds no
+        // native view, so nothing calls this yet.
+        let state = self.state.clone();
+        self.inner
+            .on_hit_test_native_view(Box::new(move |position| {
+                callback(shrink_point(position, factor(state.level.get())))
+            }))
+    }
+    fn on_native_view_focused(&self, callback: Box<dyn FnMut(gpui::NativeViewId)>) {
+        self.inner.on_native_view_focused(callback)
+    }
+    fn on_key_down_before_native_view(&self, callback: Box<dyn FnMut(gpui::KeyDownEvent) -> bool>) {
+        self.inner.on_key_down_before_native_view(callback)
+    }
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>) {
         self.inner.on_appearance_changed(callback)
     }
@@ -661,8 +852,8 @@ impl PlatformWindow for ZoomWindow {
     fn draw(&self, scene: &Scene) {
         self.inner.draw(scene)
     }
-    fn completed_frame(&self) {
-        self.inner.completed_frame()
+    fn schedule_frame(&self) {
+        self.inner.schedule_frame()
     }
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
         self.inner.sprite_atlas()
@@ -685,11 +876,34 @@ impl PlatformWindow for ZoomWindow {
     fn set_document_path(&self, path: Option<&std::path::Path>) {
         self.inner.set_document_path(path)
     }
+    fn can_preview_files(&self) -> bool {
+        self.inner.can_preview_files()
+    }
+    fn preview_file(&self, path: &Path, dismiss_keystrokes: Vec<gpui::KeybindingKeystroke>) {
+        self.inner.preview_file(path, dismiss_keystrokes)
+    }
+    fn toggle_simple_fullscreen(&self) {
+        self.inner.toggle_simple_fullscreen()
+    }
+    fn is_simple_fullscreen(&self) -> bool {
+        self.inner.is_simple_fullscreen()
+    }
+    #[cfg(target_os = "macos")]
+    fn set_traffic_light_position(&self, position: Point<Pixels>) {
+        let f = self.factor();
+        self.inner
+            .set_traffic_light_position(Point::new(grow(position.x, f), grow(position.y, f)))
+    }
+    #[cfg(target_os = "macos")]
+    fn set_native_titlebar_visibility(&self, visible: bool) {
+        self.inner.set_native_titlebar_visibility(visible)
+    }
     fn show_character_palette(&self) {
         self.inner.show_character_palette()
     }
-    fn titlebar_double_click(&self) {
-        self.inner.titlebar_double_click()
+    fn titlebar_double_click(&self, is_resizable: bool, is_minimizable: bool) {
+        self.inner
+            .titlebar_double_click(is_resizable, is_minimizable)
     }
     fn on_move_tab_to_new_window(&self, callback: Box<dyn FnMut()>) {
         self.inner.on_move_tab_to_new_window(callback)
@@ -718,6 +932,12 @@ impl PlatformWindow for ZoomWindow {
     fn set_tabbing_identifier(&self, identifier: Option<String>) {
         self.inner.set_tabbing_identifier(identifier)
     }
+    fn native_window_state(&self) -> Option<Vec<u8>> {
+        self.inner.native_window_state()
+    }
+    fn restore_native_window_state(&self, state: &[u8]) {
+        self.inner.restore_native_window_state(state)
+    }
     #[cfg(target_os = "windows")]
     fn get_raw_handle(&self) -> windows::Win32::Foundation::HWND {
         self.inner.get_raw_handle()
@@ -736,8 +956,27 @@ impl PlatformWindow for ZoomWindow {
     fn start_window_move(&self) {
         self.inner.start_window_move()
     }
+    fn can_start_external_drag(&self) -> bool {
+        self.inner.can_start_external_drag()
+    }
+    fn start_external_drag(&self, payload: &gpui::ExternalDragPayload) -> bool {
+        self.inner.start_external_drag(payload)
+    }
     fn start_window_resize(&self, edge: ResizeEdge) {
         self.inner.start_window_resize(edge)
+    }
+    fn set_exclusive_zone(&self, zone: Pixels) {
+        self.inner.set_exclusive_zone(grow(zone, self.factor()))
+    }
+    // `set_exclusive_edge` (Linux, and only under gpui's own `wayland`
+    // feature, which this crate cannot test for) is left at the trait's
+    // default, which does nothing: a layer-shell window opened through the
+    // wrapper would not get its edge. Scoria opens none.
+    fn set_input_region(&self, region: Option<&[Bounds<Pixels>]>) {
+        let f = self.factor();
+        let grown: Option<Vec<Bounds<Pixels>>> =
+            region.map(|r| r.iter().map(|b| grow_bounds(*b, f)).collect());
+        self.inner.set_input_region(grown.as_deref())
     }
     fn window_decorations(&self) -> Decorations {
         self.inner.window_decorations()
@@ -754,6 +993,15 @@ impl PlatformWindow for ZoomWindow {
     fn set_client_inset(&self, inset: Pixels) {
         self.inner.set_client_inset(grow(inset, self.factor()))
     }
+    fn set_client_corner_radii(&self, radii: gpui::Corners<Pixels>) {
+        let f = self.factor();
+        self.inner.set_client_corner_radii(gpui::Corners {
+            top_left: grow(radii.top_left, f),
+            top_right: grow(radii.top_right, f),
+            bottom_right: grow(radii.bottom_right, f),
+            bottom_left: grow(radii.bottom_left, f),
+        })
+    }
     fn gpu_specs(&self) -> Option<GpuSpecs> {
         self.inner.gpu_specs()
     }
@@ -761,8 +1009,43 @@ impl PlatformWindow for ZoomWindow {
         self.inner
             .update_ime_position(grow_bounds(bounds, self.factor()))
     }
+    fn insets(&self) -> gpui::WindowInsets {
+        shrink_insets(self.inner.insets(), self.factor())
+    }
+    fn on_insets_changed(&self, mut callback: Box<dyn FnMut(gpui::WindowInsets)>) {
+        let state = self.state.clone();
+        self.inner.on_insets_changed(Box::new(move |insets| {
+            callback(shrink_insets(insets, factor(state.level.get())))
+        }))
+    }
+    fn set_back_handler(&self, callback: Box<dyn FnMut()>) {
+        self.inner.set_back_handler(callback)
+    }
+    fn set_back_enabled(&self, enabled: bool) {
+        self.inner.set_back_enabled(enabled)
+    }
+    fn show_soft_keyboard(&self) {
+        self.inner.show_soft_keyboard()
+    }
+    fn hide_soft_keyboard(&self) {
+        self.inner.hide_soft_keyboard()
+    }
+    fn text_input_state_changed(&self, change: gpui::TextInputStateChange) {
+        self.inner.text_input_state_changed(change)
+    }
     fn play_system_bell(&self) {
         self.inner.play_system_bell()
+    }
+    fn a11y_init(&self, callbacks: gpui::A11yCallbacks) {
+        self.inner.a11y_init(callbacks)
+    }
+    // gpui writes a node's bounds in device pixels from `scale_factor`,
+    // which is the zoomed one here, so the tree needs no conversion.
+    fn a11y_tree_update(&self, tree_update: gpui::accesskit::TreeUpdate) {
+        self.inner.a11y_tree_update(tree_update)
+    }
+    fn a11y_update_window_bounds(&self) {
+        self.inner.a11y_update_window_bounds()
     }
 }
 

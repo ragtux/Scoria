@@ -45,9 +45,9 @@ use gpui::{
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font,
     FontStyle, FontWeight, GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId,
     KeyBinding, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    PaintQuad, Pixels, Point, ScrollWheelEvent, SharedString, StrikethroughStyle, Style,
-    Subscription, Task, TextAlign, TextRun, TextStyle, UTF16Selection, UnderlineStyle, Window,
-    WindowTextSystem, WrappedLine,
+    PaintQuad, Pixels, Point, ScrollEvent, SharedString, StrikethroughStyle, Style, Subscription,
+    Task, TextAlign, TextRun, TextStyle, UTF16Selection, UnderlineStyle, Window, WindowTextSystem,
+    WrappedLine,
 };
 use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{self as props, PropertiesInDocument};
@@ -905,7 +905,7 @@ pub struct Editor {
     /// What measures a scripted run (`<sup>`, `<sub>`, `<small>`) of an
     /// inline HTML element for its placeholder: the text system and the
     /// body font, caught in the same frame as `spaces`.
-    script_measure: Option<(Arc<WindowTextSystem>, Font)>,
+    script_measure: Option<(Rc<WindowTextSystem>, Font)>,
     /// Resolves embeds for the widgets; `None` before a vault is open.
     embed_source: Option<Arc<dyn EmbedSource + Send + Sync>>,
     /// The live views behind the note's embedded bases, shared with the
@@ -7926,14 +7926,6 @@ struct Prepaint {
     prepaint_ms: f64,
 }
 
-impl IntoElement for EditorElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 impl Element for EditorElement {
     type RequestLayoutState = ();
     type PrepaintState = Prepaint;
@@ -9281,7 +9273,7 @@ impl Element for EditorElement {
         });
         let editor = self.editor.clone();
         let hitbox = prepaint.hitbox.clone();
-        window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
             // `should_handle_scroll` rather than `is_hovered`: a wheel event
             // is not an interaction with what is directly under the pointer.
             if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {

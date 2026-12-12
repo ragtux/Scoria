@@ -28,7 +28,7 @@ use gpui::{
     AvailableSpace, Bounds, ClipboardItem, Context, Corners, CursorStyle, DispatchPhase, Edges,
     Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, KeyDownEvent,
     KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent,
-    Pixels, Render, ScrollWheelEvent, SharedString, Subscription, TextAlign, Window,
+    Pixels, Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
@@ -1695,7 +1695,7 @@ impl CanvasView {
             return;
         }
         // The background.
-        if event.modifiers.secondary() && self.editable() {
+        if event.modifiers.secondary(cx) && self.editable() {
             // Ctrl+drag (Cmd on macOS) draws the rectangle "Default Ctrl +
             // Drag behavior" acts on; a Ctrl+click with no drag does nothing.
             self.scene.selection.clear();
@@ -1957,7 +1957,7 @@ impl CanvasView {
         cx.notify();
     }
 
-    fn scroll(&mut self, event: &ScrollWheelEvent, line_height: Pixels, cx: &mut Context<Self>) {
+    fn scroll(&mut self, event: &ScrollEvent, line_height: Pixels, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(line_height);
         let (mut dx, mut dy) = (f64::from(f32::from(delta.x)), f64::from(f32::from(delta.y)));
         // "Default mouse wheel behavior": Ctrl (or Cmd) swaps zooming and
@@ -3267,14 +3267,11 @@ impl Render for CanvasView {
                         });
                         let e = paint_entity.clone();
                         let hb = hitbox.clone();
-                        window.on_mouse_event(
-                            move |event: &ScrollWheelEvent, phase, window, cx| {
-                                if phase == DispatchPhase::Bubble && hb.should_handle_scroll(window)
-                                {
-                                    e.update(cx, |v, cx| v.scroll(event, line_height, cx));
-                                }
-                            },
-                        );
+                        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                            if phase == DispatchPhase::Bubble && hb.should_handle_scroll(window) {
+                                e.update(cx, |v, cx| v.scroll(event, line_height, cx));
+                            }
+                        });
                         let e = paint_entity.clone();
                         let hb = hitbox.clone();
                         window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {

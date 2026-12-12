@@ -12,7 +12,7 @@
 use crate::theme::Theme;
 use crate::workspace::{client_frame, frame_window_options, popout_margin, Workspace};
 use gpui::{
-    div, prelude::*, px, size, App, Entity, Subscription, WeakEntity, Window, WindowBounds,
+    div, prelude::*, px, size, App, Entity, Subscription, Task, WeakEntity, Window, WindowBounds,
     WindowHandle, WindowOptions,
 };
 
@@ -41,20 +41,22 @@ impl PopoutWindow {
     /// maximized when they say so.
     /// Closing it from the desktop closes its groups through the workspace,
     /// as Obsidian's `close-window` does.
+    ///
+    /// gpui opens a window from a task of its own, so the handle comes
+    /// later; dropping the task before it is done cancels the window.
     pub fn open(
         workspace: Entity<Workspace>,
         id: u64,
         bounds: WindowBounds,
         cx: &mut App,
-    ) -> anyhow::Result<WindowHandle<PopoutWindow>> {
-        let handle = cx.open_window(
+    ) -> Task<anyhow::Result<WindowHandle<PopoutWindow>>> {
+        cx.open_window(
             WindowOptions {
                 window_bounds: Some(bounds),
                 window_min_size: Some(size(px(480.), px(320.))),
                 ..frame_window_options("Scoria")
             },
             {
-                let workspace = workspace.clone();
                 move |window, cx| {
                     // The inset before the first commit, not at the first
                     // render as `client_frame` sets it: a compositor that
@@ -68,10 +70,20 @@ impl PopoutWindow {
                         closing.update(cx, |ws, cx| ws.drop_popout(id, cx)).ok();
                         true
                     });
+                    // Down with the workspace, as the Settings window goes.
+                    // Subscribed here, where the window already has its
+                    // handle, rather than after `open_window` returned one.
+                    let handle = window.window_handle();
+                    let gone = cx.observe_release(&workspace, move |_, cx| {
+                        handle
+                            .update(cx, |_, window, _| window.remove_window())
+                            .ok();
+                    });
                     cx.new(|cx| PopoutWindow {
                         workspace: weak,
                         id,
                         _subscriptions: vec![
+                            gone,
                             cx.observe(&workspace, |_, _, cx| cx.notify()),
                             // The desktop's focus coming here brings the
                             // active group with it.
@@ -89,18 +101,7 @@ impl PopoutWindow {
                     })
                 }
             },
-        )?;
-        // Down with the workspace, as the Settings window goes.
-        let window = handle;
-        let gone = cx.observe_release(&workspace, move |_, cx| {
-            window
-                .update(cx, |_, window, _| window.remove_window())
-                .ok();
-        });
-        handle
-            .update(cx, |root, _, _| root._subscriptions.push(gone))
-            .ok();
-        Ok(handle)
+        )
     }
 }
 

@@ -1,8 +1,11 @@
 # Development shell for NixOS and other Nix users.
 #
 # gpui links against libxcb and libxkbcommon at build time and dlopens
-# wayland, libvulkan, and libGL at run time. `nix-shell` puts all of them
-# on the path so `cargo test --workspace` and `cargo run -p scoria` work.
+# wayland, libvulkan, and libGL at run time: its wgpu renderer draws through
+# Vulkan, or through GLES on libEGL (libglvnd, the libGL package) where there
+# is no Vulkan driver. `nix-shell` puts all of them on the path so
+# `cargo test --workspace` and `cargo run -p scoria` work. The Rust toolchain
+# does not come from here; the app needs rustc 1.100 or newer (gpui 0.3.0).
 {
   pkgs ? import <nixpkgs> { },
 }:

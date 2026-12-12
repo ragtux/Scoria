@@ -90,7 +90,15 @@ impl Source {
 
 /// Mod: Cmd on macOS (Ctrl raised nothing there), Ctrl elsewhere.
 pub fn mod_held(modifiers: &Modifiers) -> bool {
-    modifiers.secondary()
+    // gpui's `Modifiers::secondary` takes the `App` to ask the platform
+    // which OS it follows; every desktop platform answers with the one it
+    // was built for, so the choice is made here at compile time and the
+    // callers need no `cx`.
+    if cfg!(target_os = "macos") {
+        modifiers.platform
+    } else {
+        modifiers.control
+    }
 }
 
 /// The popover's left edge for an element whose left edge is at

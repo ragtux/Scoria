@@ -146,14 +146,6 @@ fn scale(d: &Diagram, width: Option<f32>) -> f32 {
     }
 }
 
-impl IntoElement for DiagramElement {
-    type Element = DiagramElement;
-
-    fn into_element(self) -> DiagramElement {
-        self
-    }
-}
-
 impl Element for DiagramElement {
     type RequestLayoutState = ();
     type PrepaintState = ();
@@ -249,28 +241,31 @@ pub fn paint(
                 stroke,
             } => {
                 if let Some(fill) = fill {
-                    // SVG fills by the non-zero rule; lyon's default is even-odd.
-                    let mut b = PathBuilder::fill()
-                        .with_style(gpui::PathStyle::Fill(gpui::FillOptions::non_zero()));
+                    // SVG fills by the non-zero rule; gpui's default is even-odd.
+                    let mut b =
+                        PathBuilder::fill().with_style(gpui::PathStyle::Fill(gpui::FillOptions {
+                            fill_rule: gpui::FillRule::NonZero,
+                        }));
                     trace(&mut b, segments, &at);
                     if let Ok(p) = b.build() {
                         window.paint_path(p, hsla(*fill));
                     }
                 }
                 if let Some(s) = stroke {
-                    let options = gpui::StrokeOptions::default()
-                        .with_line_width(s.width as f32 * k)
-                        .with_line_cap(match s.cap {
-                            LineCap::Butt => lyon::tessellation::LineCap::Butt,
-                            LineCap::Round => lyon::tessellation::LineCap::Round,
-                            LineCap::Square => lyon::tessellation::LineCap::Square,
-                        })
-                        .with_line_join(match s.join {
-                            LineJoin::Miter => lyon::tessellation::LineJoin::Miter,
-                            LineJoin::Round => lyon::tessellation::LineJoin::Round,
-                            LineJoin::Bevel => lyon::tessellation::LineJoin::Bevel,
-                        })
-                        .with_miter_limit(4.0);
+                    let options = gpui::StrokeOptions {
+                        line_width: s.width as f32 * k,
+                        line_cap: match s.cap {
+                            LineCap::Butt => gpui::LineCap::Butt,
+                            LineCap::Round => gpui::LineCap::Round,
+                            LineCap::Square => gpui::LineCap::Square,
+                        },
+                        line_join: match s.join {
+                            LineJoin::Miter => gpui::LineJoin::Miter,
+                            LineJoin::Round => gpui::LineJoin::Round,
+                            LineJoin::Bevel => gpui::LineJoin::Bevel,
+                        },
+                        miter_limit: 4.0,
+                    };
                     let mut b = PathBuilder::stroke(px(s.width as f32 * k))
                         .with_style(gpui::PathStyle::Stroke(options));
                     if !s.dash.is_empty() {

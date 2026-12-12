@@ -432,14 +432,6 @@ struct Frame {
     div: Option<Div>,
 }
 
-impl IntoElement for Frame {
-    type Element = Frame;
-
-    fn into_element(self) -> Frame {
-        self
-    }
-}
-
 impl Element for Frame {
     type RequestLayoutState = DivFrameState;
     type PrepaintState = Option<Hitbox>;
@@ -805,7 +797,7 @@ impl Pages {
             // listener runs after the div's own has moved it (gpui runs the
             // bubble listeners innermost first, and the div's own is
             // registered after this one).
-            .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+            .on_scroll(|_, _, cx| cx.stop_propagation())
             .flex_1()
             .min_h_0()
             .w_full()
@@ -821,14 +813,6 @@ impl Pages {
                 zoom,
             },
         )
-    }
-}
-
-impl IntoElement for Pages {
-    type Element = Pages;
-
-    fn into_element(self) -> Pages {
-        self
     }
 }
 

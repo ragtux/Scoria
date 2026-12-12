@@ -2183,7 +2183,7 @@ pub(crate) struct Renderer<'a> {
     select: Option<&'a SelectHost>,
     on_link: LinkHandler,
     on_toggle: ToggleHandler,
-    text_system: Arc<WindowTextSystem>,
+    text_system: Rc<WindowTextSystem>,
     /// Inner width of a top-level block, in pixels.
     available: f32,
     /// The host's live views for its embedded bases, by the host's id. A
@@ -2206,7 +2206,7 @@ impl<'a> Renderer<'a> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         theme: &'a Theme,
-        text_system: Arc<WindowTextSystem>,
+        text_system: Rc<WindowTextSystem>,
         available: f32,
         toggled: &'a HashSet<usize>,
         property_types: &'a PropertyTypes,
@@ -5125,14 +5125,6 @@ struct LinkMenu {
     links: Vec<(Range<usize>, LinkTarget)>,
     on_menu: Option<MenuHandler>,
     hover: Option<HoverHost>,
-}
-
-impl IntoElement for LinkMenu {
-    type Element = LinkMenu;
-
-    fn into_element(self) -> LinkMenu {
-        self
-    }
 }
 
 impl Element for LinkMenu {

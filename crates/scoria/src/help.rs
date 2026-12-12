@@ -18,7 +18,7 @@ use crate::workspace::{
 };
 use gpui::{
     actions, div, prelude::*, px, size, AnyWindowHandle, App, Bounds, Context, FocusHandle,
-    Focusable, FontWeight, KeyBinding, SharedString, WeakEntity, Window, WindowBounds,
+    Focusable, FontWeight, KeyBinding, SharedString, Task, WeakEntity, Window, WindowBounds,
     WindowHandle, WindowOptions,
 };
 
@@ -125,7 +125,7 @@ impl HelpWindow {
         workspace: WeakEntity<Workspace>,
         main: AnyWindowHandle,
         cx: &mut App,
-    ) -> anyhow::Result<WindowHandle<HelpWindow>> {
+    ) -> Task<anyhow::Result<WindowHandle<HelpWindow>>> {
         let (w, h) = WINDOW_SIZE;
         let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
         cx.open_window(
