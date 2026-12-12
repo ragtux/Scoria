@@ -664,6 +664,12 @@ a definition resolves to that block rather than past the end.
 
 **Landed 2026-10-25, the scrolling half** (`c95d250`): PageDown/PageUp, Space/Shift+Space, Up/Down, Home/End and Ctrl+Home/Ctrl+End are bound in the `ReadingView` context and scroll the list.
 
+**Landed 2026-12-11, the ids** (issue #56): `editor:copy`, `editor:cut` and `editor:paste` run by
+id (a `hotkeys.json` binding, the control socket) what Ctrl+C, Ctrl+X and Ctrl+V run — paste with
+its HTML conversion and attachments — all three in Source mode and Live Preview and the copy alone
+in a reading leaf (`clipboard_command_applies`). Obsidian 1.15.0 registers none of the three on a
+desktop and has no name for them, so the palette does not list them.
+
 **The rest landed 2026-10-30.** A selection is an anchor and a head, each
 `{block, rich, offset}`, ordered over a document-order walk of every `RichText`
 in the note rather than by id, since ids come off a build counter. A press,

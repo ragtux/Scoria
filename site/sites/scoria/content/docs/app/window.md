@@ -196,7 +196,7 @@ Command shortcuts start from Obsidian's defaults, and your vault's `hotkeys.json
 unbinds them. `Ctrl + Q`, which quits, the zoom keys below, which are Obsidian's View menu
 keys, and the editing keys inside a view or a field are fixed. See [hotkeys](/docs/hotkeys/).
 
-Scoria can run 210 commands, and the command palette offers the ones that apply where you
+Scoria can run 213 commands, and the command palette offers the ones that apply where you
 are. Settings' Hotkeys tab also lists named commands that do not do anything yet, so you can
 see your bindings for them. The full list is in [commands and
 hotkeys](/docs/reference/commands/).

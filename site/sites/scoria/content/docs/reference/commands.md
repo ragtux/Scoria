@@ -1,13 +1,13 @@
 ---
 title: Commands and hotkeys
-description: The commands Scoria registers — the 244 Obsidian command ids, the 41 with a default hotkey, and the 210 Scoria can actually run today, with every id and default key listed.
+description: The commands Scoria registers — the 244 Obsidian command ids, the 41 with a default hotkey, and the 213 Scoria can actually run today, with every id and default key listed.
 ---
 
 # Commands and hotkeys
 
 Scoria registers **244 command ids** — the exact strings Obsidian registers, so your
 `hotkeys.json` matches them — of which **227 have an observed desktop name**. **41** carry a
-default hotkey. **210** do something in Scoria today; the 34 that do not are listed
+default hotkey. **213** do something in Scoria today; the 31 that do not are listed
 [below](#the-ones-that-do-not-run).
 
 Those four numbers are different things and the difference is the point:
@@ -17,11 +17,11 @@ Those four numbers are different things and the difference is the point:
 - A **name** is what the command palette and the Hotkeys tab display.
 - A **default hotkey** is Obsidian's binding, applied unless your file overrides it.
 - **Runnable** means Scoria implements the behavior. The [command
-  palette](/docs/app/switcher/) offers only these; the [Hotkeys tab](/docs/hotkeys/) lists
+  palette](/docs/app/switcher/) offers only these, and only the named ones; the [Hotkeys tab](/docs/hotkeys/) lists
   the 227 named commands, except those of core plugins that are off, plus any other id your
   `hotkeys.json` binds.
 
-Some of the 210 are runnable only in the right place, which is also how Obsidian treats
+Some of the 213 are runnable only in the right place, which is also how Obsidian treats
 them. **62** need an editor on screen with the keyboard in it, so they leave the
 palette in a reading leaf. *Add alias* is not one of them: it also runs in reading view, with
 the keyboard in the note. The **fifteen table commands** that act on an existing table are
@@ -282,17 +282,23 @@ A few keys belong to a widget rather than to the command registry, and are not r
 
 ## The ones that do not run
 
-34 of the 244 ids do nothing in Scoria, and the palette does not offer them:
+31 of the 244 ids do nothing in Scoria, and the palette does not offer them:
 
-- **Not registered on desktop** — 17 ids Obsidian 1.15.0 itself does not register on a
-  desktop: the caret, clipboard and undo ids (`editor:go-start`, `editor:copy`,
-  `editor:undo` and their kin), the mobile toolbar's two, `app:show-tab-switcher`,
+- **Not registered on desktop** — 14 ids Obsidian 1.15.0 itself does not register on a
+  desktop: the caret and undo ids (`editor:go-start`, `editor:undo` and their kin), the
+  mobile toolbar's two, `app:show-tab-switcher`,
   `markdown-importer:open`, and the 1.12.7 `editor:table-row-duplicate` and
   `editor:table-col-duplicate`, which became the `-copy` commands that do run. On a desktop
   the clipboard, undo and caret keys belong to the editor, not to commands.
 - **Mobile only** — `mobile:quick-action`, which Obsidian registers on a desktop but never
   offers there.
 - **Services Scoria does not have** — Sync, Publish and the Web viewer.
+
+The clipboard ids `editor:copy`, `editor:cut` and `editor:paste` are not registered on a
+desktop either, but Scoria runs them when they are asked for by id — a binding in
+`hotkeys.json`, or the control socket — doing what `Ctrl + C`, `Ctrl + X` and `Ctrl + V`
+do: all three in Source mode and Live Preview, and the copy alone in reading view. Having no
+desktop name, they are not in the palette.
 
 ## The full id list
 
