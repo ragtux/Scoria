@@ -460,6 +460,43 @@ mod tests {
     }
 
     #[test]
+    fn every_call_after_the_ping_brings_a_closed_window_back() {
+        // On macOS the instance may be running with its window closed. The
+        // app opens it again for each call `reopens_window` names, so a
+        // handover that sent anything else after its ping would land on a
+        // window that is gone and leave the person with none.
+        let env = Env::new();
+        // The name, the flags, and whether it is a file argument.
+        let launches: [(&str, &[&str], bool); 5] = [
+            ("bare", &[], false),
+            ("note", &["--note", "Basalt"], false),
+            ("mode", &["--reading"], false),
+            ("uri", &["obsidian://open?file=Basalt"], false),
+            ("file", &[], true),
+        ];
+        for (name, extra, file) in launches {
+            let (vault, socket) = env.vault(name);
+            let seen = listen(&socket);
+            let mut parts = vec![vault.to_string_lossy().to_string()];
+            parts.extend(extra.iter().map(|a| a.to_string()));
+            let mut args = parse(parts).expect("parses");
+            if file {
+                args.open_path = Some("Rocks/Basalt.md".into());
+            }
+            assert_eq!(forward(&args, None), Ok(Forward::Handled), "{name}");
+            let calls = methods(&seen);
+            assert_eq!(calls.first().map(String::as_str), Some("ping"), "{name}");
+            assert_eq!(calls.last().map(String::as_str), Some("window"), "{name}");
+            for call in &calls[1..] {
+                assert!(
+                    scoria_control::reopens_window(call),
+                    "{name}: {call} would reach a closed window"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_launch_with_no_vault_raises_the_window_used_last() {
         let env = Env::new();
         let (older, older_socket) = env.vault("older");

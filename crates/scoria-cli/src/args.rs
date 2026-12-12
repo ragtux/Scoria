@@ -549,7 +549,8 @@ pub fn usage() -> String {
          \u{20} SCORIA_FRAME              Like --frame, for a whole session\n\
          \u{20} SCORIA_SINGLE_INSTANCE=0  Like --new-window, for a whole session\n\
          \u{20} SCORIA_CONFIG_DIR         Where scoria.json (the vault list) lives\n\
-         \u{20} SCORIA_INSTANCE_DIR       Where the per-vault handover sockets live\n",
+         \u{20} SCORIA_INSTANCE_DIR       Where the per-vault handover sockets live\n\
+         \u{20} SCORIA_CARET_BLINK        The caret's blink cycle in ms (1200), 0 for a solid caret\n",
     );
     out
 }

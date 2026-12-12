@@ -334,6 +334,8 @@ pub struct BookmarksPane {
     menu_focus: file_menu::MenuFocus,
     renaming: Option<RowEdit>,
     rename_focus: file_menu::MenuFocus,
+    /// The open field's caret blink.
+    rename_blink: crate::caret::CaretBlink,
     /// The row being dragged, and the drop the pointer is over.
     dragging: Option<String>,
     drop: Option<(String, Zone)>,
@@ -385,6 +387,7 @@ impl BookmarksPane {
             menu_focus: file_menu::MenuFocus::new(cx),
             renaming: None,
             rename_focus: file_menu::MenuFocus::new(cx),
+            rename_blink: crate::caret::CaretBlink::default(),
             dragging: None,
             drop: None,
             drop_claim: None,
@@ -771,6 +774,14 @@ impl BookmarksPane {
         selection_color.a = if theme.dark { 0.35 } else { 0.25 };
         let field = canvas(
             move |bounds, window, cx| {
+                let focused = read_focus.is_focused(window);
+                let live = focused && window.is_window_active();
+                let caret_on = read_entity.update(cx, |pane, cx| {
+                    match pane.renaming.as_ref().map(|e| e.editing.caret_key()) {
+                        Some(key) => pane.rename_blink.frame(key, live, cx),
+                        None => true,
+                    }
+                });
                 let pane = read_entity.read(cx);
                 let edit = pane.renaming.as_ref();
                 let text: SharedString = edit
@@ -785,7 +796,7 @@ impl BookmarksPane {
                     text,
                     edit.map(|e| &e.editing),
                     color,
-                    read_focus.is_focused(window),
+                    focused && caret_on,
                     bounds,
                     scroll_x,
                     window,

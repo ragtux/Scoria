@@ -71,8 +71,9 @@ with **Split right**, **Split down** and
 Delete and the rest of the [file menu](/docs/app/files/#the-right-click-menu), plus **Add
 file property**, **Find...** and **Replace...** on a note, and **Open linked view**, whose
 rows open a [linked view](/docs/app/panes/#linked-views) of the tab's file beside it. The
-right click does not bring the tab to the front. The view header's **More options** offers the same split and window
-rows.
+right click does not bring the tab to the front. **More options**, the last button of a note's
+or a base's view header, offers the same split, window and file rows; on a note it starts with
+**Backlinks in document** and adds **Export to PDF...** after Add file property.
 
 A pinned tab shows a pin where its close button was; click the pin to unpin it. A note
 opened from a pinned tab — a link followed, a file picked in the quick switcher — opens in
@@ -196,7 +197,7 @@ Command shortcuts start from Obsidian's defaults, and your vault's `hotkeys.json
 unbinds them. `Ctrl + Q`, which quits, the zoom keys below, which are Obsidian's View menu
 keys, and the editing keys inside a view or a field are fixed. See [hotkeys](/docs/hotkeys/).
 
-Scoria can run 210 commands, and the command palette offers the ones that apply where you
+Scoria can run 213 commands, and the command palette offers the ones that apply where you
 are. Settings' Hotkeys tab also lists named commands that do not do anything yet, so you can
 see your bindings for them. The full list is in [commands and
 hotkeys](/docs/reference/commands/).

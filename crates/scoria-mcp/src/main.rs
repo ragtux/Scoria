@@ -16,7 +16,8 @@
 //!
 //! Configuration, all environment variables: `SCORIA_MCP_SOCKET`,
 //! `SCORIA_MCP_BIN`, `SCORIA_MCP_REPO`, `SCORIA_MCP_SCREENSHOT`,
-//! `SCORIA_MCP_TIMEOUT_MS`.
+//! `SCORIA_MCP_TIMEOUT_MS`. The app it launches gets `SCORIA_CARET_BLINK=0`,
+//! a solid caret for screenshots, unless the server's environment sets it.
 
 mod app;
 mod base64;

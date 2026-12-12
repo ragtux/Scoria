@@ -68,7 +68,12 @@ pub enum Scope {
 /// Starts a control socket. One thread accepts connections and gives each
 /// one a reader thread; the readers hand requests to the main thread and block
 /// on the answer, so the app itself is only ever touched where gpui expects.
-pub fn start(path: PathBuf, scope: Scope, window: WindowHandle<Workspace>, cx: &mut App) {
+///
+/// Each request is served against the main window as it is then
+/// ([`crate::main_window`]): on macOS the app outlives a closed window, and
+/// a call on the handover socket that shows the person something
+/// ([`scoria_control::reopens_window`]) opens it again first.
+pub fn start(path: PathBuf, scope: Scope, cx: &mut App) {
     // A socket file outlives the run that bound it, and `bind` refuses an
     // existing path, so a stale one has to go. One that still answers is
     // not stale: taking its name away would leave another Scoria's clients
@@ -127,14 +132,28 @@ pub fn start(path: PathBuf, scope: Scope, window: WindowHandle<Workspace>, cx: &
     cx.spawn(async move |cx| {
         while let Ok(pending) = incoming.recv().await {
             let id = pending.request.id;
-            let mut ctl = Ctl {
-                win: window,
-                cx: &mut *cx,
-            };
             // The handover socket serves a launcher, not a driver, and says
             // so by name rather than answering `unknown method`.
             let out_of_scope = scope == Scope::Instance
                 && !scoria_control::is_instance_method(&pending.request.method);
+            // Only a launcher's handover brings a closed window back: a
+            // driver on `--control` reads the closed window as an error.
+            let reopen =
+                scope == Scope::Instance && scoria_control::reopens_window(&pending.request.method);
+            // gpui opens a window in a task, so the call waits for it here
+            // before it runs against it.
+            let win = if reopen {
+                cx.update(crate::main_window::ensure).await
+            } else {
+                cx.update(|cx| crate::main_window::handle(cx))
+            };
+            let Some(win) = win else {
+                let _ = pending
+                    .reply
+                    .send(Response::err(id, "the app has no main window yet").line());
+                continue;
+            };
+            let mut ctl = Ctl { win, cx: &mut *cx };
             let line = if out_of_scope {
                 let error = format!(
                     "the handover socket does not answer `{}`; run the app with --control for that",

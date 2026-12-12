@@ -105,6 +105,19 @@ pub fn is_instance_method(name: &str) -> bool {
     INSTANCE_METHODS.contains(&name)
 }
 
+/// Whether a call on the handover socket brings the main window back when
+/// the app is running without one. On macOS an app outlives its last window
+/// (the close button leaves it in the Dock), and a second `scoria` that
+/// hands its arguments over then has to be shown a window, not told the
+/// window is gone. Every handover call that puts something in front of the
+/// person does so -- waiting for the vault, opening a note, a path or a
+/// URI, a mode, raising the window -- but not `ping` or `protocol`, which
+/// only ask whether anyone is listening. The app asks only for the handover
+/// socket: a driver on `--control` reads a closed window as an error.
+pub fn reopens_window(name: &str) -> bool {
+    is_instance_method(name) && !matches!(name, "ping" | "protocol")
+}
+
 /// Every method, in the order the specification lists them.
 pub const METHODS: &[MethodSpec] = &[
     m(
@@ -723,6 +736,30 @@ mod tests {
         // The point of the list is what it leaves out.
         for name in ["keys", "click", "type", "write_file", "state", "quit"] {
             assert!(!is_instance_method(name), "{name} should need --control");
+        }
+    }
+
+    #[test]
+    fn a_handover_brings_a_closed_window_back() {
+        // What `scoria_cli::instance::forward` sends, in every shape: each
+        // call after the ping would otherwise land on a window that is gone.
+        for name in [
+            "wait_loaded",
+            "open",
+            "open_path",
+            "set_mode",
+            "uri",
+            "window",
+        ] {
+            assert!(reopens_window(name), "{name} should open the window again");
+        }
+        // Asking whether anyone is listening opens nothing.
+        for name in ["ping", "protocol"] {
+            assert!(!reopens_window(name), "{name} should not open a window");
+        }
+        // Nor does anything outside the handover's list.
+        for name in ["state", "keys", "click", "quit", "wait_idle", "frobnicate"] {
+            assert!(!reopens_window(name), "{name} should not open a window");
         }
     }
 

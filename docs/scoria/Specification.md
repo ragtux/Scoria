@@ -1294,13 +1294,11 @@ selected edge gets a translucent halo (an uncoloured selected card's ring
 in `--color-accent` was observed on 2026-11-04, see
 [[#The Bases, canvas, graph and PDF chrome, 2026-11-04]]); a link card shows its address
 rather than a web view and its label is the address rather than the
-page title; *Align*, *Set background*, *Edit label*, *Add web page*,
-*Read-only*, the snapping toggles, the settings and help buttons and
-`canvas:export-as-image` are not there; the card menu's buttons are
-clicked, not dragged; an edge dropped on empty space makes its card at
-once rather than through the creation menu; the editor in a card draws
-at the base font size rather than scaled with the zoom; *Convert to
-file* names the note after the card's first line rather than asking.
+page title; *Set background*, *Add web page* and the help button are not
+there (the menus as built on 2026-12-11 are listed under the 1.14.5 menu
+section below); the card menu's buttons are
+clicked, not dragged; the editor in a card draws
+at the base font size rather than scaled with the zoom.
 
 **Unprobed:** the exact fit padding of Shift+1, the zoom step of the
 buttons, and the colour of an uncoloured card's selection ring.
@@ -1439,6 +1437,36 @@ and several-objects lists, so `Canvas::raise_selection` has no menu home in
 whether *Edit label* on a group focuses the label the way an edge's does (the
 click left focus on the button), and *Arrange in a grid* with more than three
 cards.
+
+**Scoria, 2026-12-11 (#48).** The lists are data in `scoria_canvas::menus`
+(`floating_row`, `context_list`, `quick_settings`, `direction_list`,
+`align_list`), each the list above **less the rows Scoria cannot carry out**,
+which are left out rather than drawn dead; the view draws them and dispatches
+their ids. Built on that day: *Align* on several nodes, its twelve rows as
+`Scene::align_selection` (the numbers above are its unit test); *Line
+direction* as the three-row submenu with the shared direction checked;
+*Edit label* on an edge and a group as a field over the label (Enter or a
+press on the canvas writes it, one undo step, an emptied label removed;
+Escape leaves it); the right-click selection rules, the group label's list,
+the edge label's silence, the several-objects list for any mix; the file
+card's file rows (run as the file menu runs them), the link card's *Open
+external link* and *Copy URL*; the background's conditional *Undo* and the
+three quick settings rows, which the gear opens too: the snap rows write
+`canvas.json` through the Settings tab's path, both snap keys first, and
+*Read-only* is the view's alone, collapsing the menus and refusing every edit;
+*Convert to file...* as the *File name* modal (Save writes the card's text as
+the note, no newline added, and `Scene::replace_with_file_card` puts a file
+card with a fresh id in the text card's place, the edges rewired). **Left
+out until probed:** *Arrange in a grid*; *Align* and *Set background* on a
+single group; *Edit* on a Markdown file card; *Swap file...*, the two
+*Narrow to...*, *Merge entire file with...* and *Copy path* on a file card;
+*Change URL...* and *Reload page* on a link card (Scoria draws no page);
+*Add web page* (the "Enter URL" prompt's rows); the background's *Create group*
+(where a group goes with nothing selected); the custom colour swatch. And
+inferred rather than observed: the read-only lists other than a text card's
+(each drops its editing rows), the list of a PDF or audio card (the image
+card's), Escape on an *Edit label* field, a converted card keeping its colour,
+the note going beside the canvas, and a taken name keeping the modal open.
 
 ## Observed editing command behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -2843,7 +2871,50 @@ shapes the bytes before it on the line through the same Live Preview display
 the line would get -- `- ` as `•`, `- [ ] ` as its box, `> ` as nothing plus
 its bar -- paints that at the widget's foot, and draws the embed after it. The
 lazy-continuation case (an embed sharing its paragraph with text) is the
-inline-placement case and is still drawn as the line's text.
+inline-placement case, [[#Image embeds that share a line with text]] since
+2026-12-11: its line `  ![[pic.png]]` draws the picture at the item's indent.
+
+## Image embeds that share a line with text
+
+What is observed, and what it rests on: the corpus (`crates/scoria-markdown/tests/corpus`,
+`edge/Probe Embeds`) has Obsidian put an embed written among words **inside the paragraph's
+`<p>`**, between them -- `<p>Markdown image external <img alt="ext" src="https://…"> and
+absolute <span alt="abs" src="/root.png" class="internal-embed is-loaded file-embed
+mod-empty-attachment">“/root.png” could not be found.</span>…</p>`, a missing `![[img-1.png|200]]`
+the same span with `width="200"` on it. The 2026-10-18 pass above saw a remote image mid-sentence
+the same way (`<p>Text before <img …> and text after…</p>`), and the 2026-11-04 pass saw Live
+Preview's image as an inline-flex `span.internal-embed.image-embed` in its line, which grows to
+the picture with the text on the picture's baseline at its foot. The corpus holds no vault image
+that resolved, and nothing measured a picture among words in a heading or a table cell: those
+follow from the same `<p>`-like inline content (a heading's and a cell's are), not from a probe.
+
+Scoria (2026-12-11):
+
+- **Which embeds flow.** A picture -- a vault image, an `http(s):` image, or a missing image
+  (its target has an image extension) -- that shares its line of the paragraph with anything
+  that is not blank: words, a link, another picture. One alone on its line stays the block it
+  was, on a row of its own (Obsidian's `<br><img>`), and so does every note, PDF, base, canvas,
+  audio or video embed, wherever it is written. Under "Strict line breaks" a soft break joins
+  the lines, so only a hard break leaves a picture alone. In a heading, a table cell, a
+  callout's title and a link's text every picture flows, `[![ci](https://…/badge.svg)](https://…)`
+  being a picture that follows the link.
+- **Size.** `|W` keeps the picture's ratio, `|WxH` is that box, no hint is the picture's own
+  size (a vault image's read from its header when the note is built), and nothing is ever wider
+  than the text (`max-width: 100%`). A remote image with no hint takes its size when it loads.
+- **Placement.** The picture's foot is on the text's baseline and its line grows to hold it; the
+  words of the line stand at the line's foot. A missing image is the "could not be found" box,
+  its foot on the line's.
+- **Reading view.** The paragraph flows as a wrapping row of words and pictures; a selection,
+  a click on a link and a hover over one are the paragraph's, and copying across a picture
+  copies the words around it and nothing for the picture.
+- **Live Preview.** A picture no cursor touches is drawn over a run of no-break spaces its width;
+  a cursor touching its source shows the source, as a block image embed's does, and the
+  pictures beside it stay drawn. A click on the picture lands at one end of its source, which
+  reveals it. Every wrapped row of a line with a picture is as tall as the line's tallest
+  picture needs, where Obsidian grows only the row the picture is on. A remote
+  picture that failed to load shows its source.
+- **Export to PDF** prints the picture among the words, its line as tall as it; a remote or
+  missing one is its alt text or name, muted.
 
 ## Observed UI rules, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -8113,6 +8184,47 @@ follows is this build's own reading where the run did not reach.
 - **`foldHeading: false`** removes the reading view's chevron entirely
   rather than keeping a hidden, clickable one.
 
+## The caret's blink, from CodeMirror's documentation
+
+Not probed in Obsidian: written from CodeMirror 6's public documentation,
+which is the editor Obsidian's Live Preview and Source mode are. Built on
+2026-12-11 (GitHub issue #62); see
+[[Development#The caret's blink, 2026-12-11]].
+
+- **The cycle is 1200 ms**, CodeMirror's default `cursorBlinkRate`, which
+  Obsidian does not expose as a setting: the caret is shown for the first
+  600 ms and hidden for the next 600, starting from the moment it was last
+  shown again.
+- **Any change shows it again at once and restarts the cycle**: typing,
+  an edit that leaves the caret in place (Delete, undo, a paste over a
+  selection), any caret or selection move (keys, a click, a drag, a
+  command, the socket's `set_selection`), a click that lands it where it
+  already was, the editor taking focus, and an IME composition changing.
+- **It blinks only while the editor has the keyboard in the active
+  window.** An editor without focus draws no caret, as before. In a window
+  that is not active the caret is drawn solid and still: CodeMirror's
+  source suggests Obsidian hides it there (the window's blur is the editor's
+  blur), but that was not observed, so Scoria keeps what it drew before.
+  OBSERVE: the caret of a focused note when another application is in
+  front.
+- **Vim's block blinks with the bar**: normal and visual mode's block on
+  the character under the cursor turns on and off on the same cycle, and a
+  motion (`l`, `w`) shows it again.
+- **The fields blink on the same cycle**: the inline title, a property's
+  value or key in the note's own properties block, a Live Preview table
+  cell, the view-header title, the Files
+  and Bookmarks rename rows, and every boxed input (the command palette,
+  the quick switcher, Search, find and replace, the prompts, Settings'
+  search). Obsidian's own fields are HTML inputs whose caret blinks at the
+  platform's rate (Electron reads the system setting), which is not
+  necessarily 1200 ms. OBSERVE: an input's blink rate on each platform.
+  Three carets stay solid: the PDF password field's (a drawn bar, not a
+  field), and a property field opened in the File properties pane or in the
+  reading view's block, which are drawn by those views' own renderers.
+- **`SCORIA_CARET_BLINK`** overrides the cycle in milliseconds; `0` keeps
+  every caret solid. It is an environment variable rather than a key in
+  `app.json`, which has no such key.
+
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 
 Run on 2026-10-30 over CDP (`tools/obsidian-probe/editor-menus.mjs`, raw run in
@@ -9368,6 +9480,22 @@ A check command, offered whenever **any** Markdown leaf exists, in any mode:
 | A canvas, with `Note B` and `Note C` in other tabs | nothing visible |
 
 So the command does not switch tabs: it brings back the keyboard to a note that is on screen.
+
+### The last window closed on macOS
+
+Not probed in Obsidian; written for GitHub issue #63 from the platform's convention, which is
+what an Electron app such as Obsidian follows unless it opts out.
+
+- **On macOS the app outlives its last window.** The close button closes the window and the app
+  stays in the Dock, as macOS apps do; it is quit from the Dock's menu (or Cmd+Q while a window is
+  open). On Linux and Windows closing the last window quits, as before.
+- **Launching it again shows a window**: the Dock icon or the Finder (a reopen event, since macOS
+  starts no second process) opens the main window again, and so does a second `scoria` from a
+  terminal, whose handover would otherwise land on a window that is gone. The window comes back
+  on the vault it last showed, its tabs as `workspace.json` kept them; a handover then opens what
+  its arguments named.
+- OBSERVE: whether Obsidian 1.15 on macOS stays in the Dock after its last window closes, and
+  what a click on the Dock icon brings back (the last vault, or the vault chooser).
 
 ### Not settled: app and window commands
 - **`app:open-file` with a path chosen**, settled 2026-11-09 by a stub at the main process's
@@ -12688,7 +12816,9 @@ front of it, the bottom half under its whole section.
 `![[PLMCRZY Mindmap.canvas]]` with `#day4` on the next line, one paragraph, is drawn in Live
 Preview as the canvas with the tag under it, as the reading view draws it (the gate vault's
 daily note, by hand). Scoria draws an embed that has a source line to itself; one sharing its
-line with text stays source, which Obsidian was not asked about.
+line with text stays source, which Obsidian was not asked about. A picture sharing its line is
+drawn in the line since 2026-12-11 ([[#Image embeds that share a line with text]]); any other
+embed there still stays source.
 
 ### Not settled: day 2
 - What a drop on a folded Outline row does, and what a section with no blank line after it

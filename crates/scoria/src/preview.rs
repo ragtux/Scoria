@@ -72,6 +72,43 @@ pub struct TaskBox {
 /// em in the text font, room for the box and its gap to the text.
 pub const TASK_BOX: &str = "\u{2007}\u{2007}";
 
+/// A picture drawn over its placeholder: an `![[pic.png]]` or `![](…)`
+/// no cursor touches, substituted by a run of no-break spaces as wide as
+/// the picture, which the editor draws with its foot on the text's
+/// baseline, growing the line to hold it -- CodeMirror's line around
+/// Obsidian's inline `span.internal-embed.image-embed`
+/// ([[Specification#Image embeds nested in lists and quotes, Obsidian 1.15.0]]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InlineImage {
+    /// The placeholder's bytes in the display text.
+    pub display: Range<usize>,
+    pub picture: LinePicture,
+}
+
+/// What a picture in a line is drawn from, and the box it is drawn in, in
+/// pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinePicture {
+    pub source: PictureSource,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PictureSource {
+    File(std::path::PathBuf),
+    Url(String),
+    /// A missing image: Obsidian's `mod-empty-attachment` box with this
+    /// message, standing on the row's foot rather than the baseline.
+    Missing(String),
+}
+
+/// Lays out a picture for the display text: given the source of an embed
+/// or image span, the placeholder to shape in its place and the picture,
+/// or `None` to show the source with its brackets hidden as before (not a
+/// picture, or one whose size is not known yet).
+pub type PicturePlaceholder<'a> = dyn Fn(&str) -> Option<(String, LinePicture)> + 'a;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct DisplayLine {
     pub text: String,
@@ -86,6 +123,8 @@ pub struct DisplayLine {
     pub html: Vec<InlineHtml>,
     /// Task checkboxes drawn in place of their source.
     pub tasks: Vec<TaskBox>,
+    /// Pictures drawn in place of their source.
+    pub images: Vec<InlineImage>,
 }
 
 /// One inline HTML element, `<b>bold</b>`, drawn as what it renders to
@@ -154,6 +193,7 @@ impl DisplayLine {
             math: Vec::new(),
             html: Vec::new(),
             tasks: Vec::new(),
+            images: Vec::new(),
         }
     }
 
@@ -363,8 +403,22 @@ pub fn display_line_scripted(
     math: &MathPlaceholder<'_>,
     script: &ScriptPlaceholder<'_>,
 ) -> DisplayLine {
+    display_line_pictured(line, spans, touch, math, script, &|_| None)
+}
+
+/// [`display_line_scripted`] with every picture no cursor touches shaped
+/// as the placeholder `picture` answers, to be drawn over it.
+pub fn display_line_pictured(
+    line: &str,
+    spans: &[HighlightSpan],
+    touch: &[Range<usize>],
+    math: &MathPlaceholder<'_>,
+    script: &ScriptPlaceholder<'_>,
+    picture: &PicturePlaceholder<'_>,
+) -> DisplayLine {
     let (scale, mut decor) = line_block(spans);
     let mut formulas: Vec<(Range<usize>, String, bool)> = Vec::new();
+    let mut pictures: Vec<(Range<usize>, LinePicture)> = Vec::new();
     decor.task_done = spans.iter().any(|s| {
         s.kind == HighlightKind::Task
             && line
@@ -382,6 +436,15 @@ pub fn display_line_scripted(
             continue;
         };
         let k = span.kind;
+        // A picture is drawn whole over its placeholder; what it holds (an
+        // alt's emphasis) goes with it.
+        if k == HighlightKind::Embed || (k == HighlightKind::Link && t.starts_with("![")) {
+            if let Some((placeholder, found)) = picture(t).filter(|(p, _)| !p.is_empty()) {
+                hides.push((r.clone(), placeholder.into(), k));
+                pictures.push((r.clone(), found));
+                continue;
+            }
+        }
         let both_ends =
             |n: usize,
              open: &[&str],
@@ -668,6 +731,23 @@ pub fn display_line_scripted(
             })
         })
         .collect();
+    let images = pictures
+        .into_iter()
+        .filter_map(|(source, picture)| {
+            pieces.iter().find_map(|p| match p {
+                Piece::Sub {
+                    display,
+                    source: s,
+                    len,
+                    kind: HighlightKind::Embed | HighlightKind::Link,
+                } if *s == source => Some(InlineImage {
+                    display: *display..display + len,
+                    picture: picture.clone(),
+                }),
+                _ => None,
+            })
+        })
+        .collect();
     let tasks = pieces
         .iter()
         .filter_map(|p| match p {
@@ -694,6 +774,7 @@ pub fn display_line_scripted(
         math,
         html,
         tasks,
+        images,
     }
 }
 
@@ -905,6 +986,60 @@ mod tests {
         let d = display_line_with(src, &lines[0], std::slice::from_ref(&(5..5)), &math);
         assert_eq!(d.text, "so $x^2$ and y or $a");
         assert!(d.math.is_empty());
+    }
+
+    /// A picture no cursor touches is shaped as the placeholder the
+    /// layout answers, at its place among the words, a wikilink embed and a
+    /// Markdown image alike; one the cursor touches shows its source; and a
+    /// span the layout declines (not a picture) keeps the old link text.
+    #[test]
+    fn a_picture_in_a_line_is_shaped_as_its_placeholder() {
+        let src = "Look ![[pic.png]] and ![a *b*](x.png) or ![[Note]] end";
+        let doc = scoria_markdown::parse(src);
+        let lines = highlight_lines(&doc);
+        let picture = |t: &str| -> Option<(String, LinePicture)> {
+            let width = match t {
+                "![[pic.png]]" => 40.,
+                "![a *b*](x.png)" => 20.,
+                "![[Note]]" => return None,
+                other => panic!("unexpected {other:?}"),
+            };
+            Some((
+                "\u{a0}".repeat(width as usize / 10),
+                LinePicture {
+                    source: PictureSource::File(t.into()),
+                    width,
+                    height: 30.,
+                },
+            ))
+        };
+        let none = |_: &str, _: bool| None;
+        let no_script = |_: &str, _: InlineStyle, _: Script| None;
+        let d = display_line_pictured(src, &lines[0], &[], &none, &no_script, &picture);
+        assert_eq!(
+            d.text,
+            "Look \u{a0}\u{a0}\u{a0}\u{a0} and \u{a0}\u{a0} or Note end"
+        );
+        let shown: Vec<(Range<usize>, f32)> = d
+            .images
+            .iter()
+            .map(|i| (i.display.clone(), i.picture.width))
+            .collect();
+        assert_eq!(shown, [(5..13, 40.), (18..22, 20.)]);
+        // A click on the picture lands at one end of its source, which
+        // touches it and reveals the source.
+        assert_eq!(d.to_source(6), 5);
+        assert_eq!(d.to_source(12), 17);
+        let d = display_line_pictured(
+            src,
+            &lines[0],
+            std::slice::from_ref(&(17..17)),
+            &none,
+            &no_script,
+            &picture,
+        );
+        assert!(d.text.starts_with("Look ![[pic.png]] and "), "{}", d.text);
+        assert_eq!(d.images.len(), 1, "the other picture is still drawn");
     }
 
     #[test]
