@@ -107,6 +107,51 @@ pub(crate) fn same_note(current: Option<&str>, next: Option<&str>) -> bool {
 /// padding, with the inline title inside it when one is shown.
 pub(crate) const HEADER_TOP: f32 = 24.;
 
+/// The reading view's list items ahead of the blocks: one, the header (the
+/// top padding and the inline title). It is an item of the list rather than
+/// a sibling above it so it scrolls away with the note, as Obsidian's
+/// `.mod-header` does: drawn outside the list it stayed pinned while the
+/// blocks scrolled under it (#72).
+const HEAD: usize = 1;
+
+/// The list item that draws top-level block `ix`.
+fn item_of_block(ix: usize) -> usize {
+    ix + HEAD
+}
+
+/// The top-level block list item `item` draws: none for the header. The
+/// footer's item comes out as one past the last block, which callers that
+/// index the model see as no block.
+fn block_of_item(item: usize) -> Option<usize> {
+    item.checked_sub(HEAD)
+}
+
+/// How many items the list holds: the header, one per top-level block, and
+/// the footer when there is one.
+fn item_count(blocks: usize, footer: bool) -> usize {
+    HEAD + blocks + usize::from(footer)
+}
+
+/// The top-level block a scroll position reads as: the one at the top of
+/// the view, or the first block while the header is showing, since nothing
+/// of the note comes before it.
+fn block_at_top(item: usize) -> usize {
+    block_of_item(item).unwrap_or(0)
+}
+
+/// The item a scroll to top-level block `ix` puts at the top of the view:
+/// the block's own, but the header for the first block, so a jump to the
+/// start of the note (Scroll to top, a history entry or a mode switch made
+/// at the top, which [`block_at_top`] reads as block 0) shows the title
+/// again rather than scrolling it away.
+fn scroll_item(ix: usize) -> usize {
+    if ix == 0 {
+        0
+    } else {
+        item_of_block(ix)
+    }
+}
+
 /// The inline title a note shows above its first block: the basename
 /// without its extension. Only a markdown note has one; the image a
 /// synthetic model embeds, or a file no view can draw, shows none.
@@ -964,6 +1009,9 @@ pub struct ReadingView {
     readable_line_length: bool,
     /// `showInlineTitle`: the note's name at h1 size above its first block.
     show_inline_title: bool,
+    /// What the header item was last measured for: the title, the base
+    /// font size and the readable line length (see `render`).
+    header_key: Option<(Option<String>, u32, bool)>,
     properties_in_document: PropertiesInDocument,
     /// The vault's `types.json`, for the type each property row shows.
     property_types: PropertyTypes,
@@ -1077,7 +1125,7 @@ impl ReadingView {
             focus_handle: cx.focus_handle(),
             path: None,
             model: Arc::new(Model::default()),
-            list: ListState::new(0, ListAlignment::Top, px(1200.)),
+            list: ListState::new(HEAD, ListAlignment::Top, px(1200.)),
             footer: None,
             toggled: HashSet::new(),
             folds: Vec::new(),
@@ -1086,6 +1134,7 @@ impl ReadingView {
             hidden: Vec::new(),
             readable_line_length: true,
             show_inline_title: true,
+            header_key: None,
             properties_in_document: PropertiesInDocument::default(),
             property_types: PropertyTypes::default(),
             copied: None,
@@ -1192,7 +1241,7 @@ impl ReadingView {
     ) {
         if !same_note(self.built_path.as_deref(), Some(&path)) {
             self.model = Arc::new(Model::default());
-            self.list.reset(0);
+            self.list.reset(item_count(0, self.footer.is_some()));
             self.built_path = None;
         }
         self.path = Some(path.clone());
@@ -1237,7 +1286,7 @@ impl ReadingView {
     /// Hands the view what to draw under the note's last block: one more
     /// item at the end of the list.
     pub fn set_footer(&mut self, footer: Option<FooterBuilder>) {
-        let n = self.model.blocks.len();
+        let n = item_of_block(self.model.blocks.len());
         match (self.footer.is_some(), footer.is_some()) {
             (false, true) if self.list.item_count() == n => self.list.splice(n..n, 1),
             (true, false) if self.list.item_count() == n + 1 => self.list.splice(n..n + 1, 0),
@@ -1267,7 +1316,7 @@ impl ReadingView {
         self.built_path = path.clone();
         self.path = path;
         self.list
-            .reset(model.blocks.len() + usize::from(self.footer.is_some()));
+            .reset(item_count(model.blocks.len(), self.footer.is_some()));
         if same {
             // A reload after a change on disk keeps the reader's place.
             self.list.scroll_to(top);
@@ -1528,7 +1577,7 @@ impl ReadingView {
         }
         if ix < self.model.blocks.len() {
             self.list.scroll_to(ListOffset {
-                item_ix: ix,
+                item_ix: scroll_item(ix),
                 offset_in_item: px(0.),
             });
             cx.notify();
@@ -1545,7 +1594,7 @@ impl ReadingView {
     /// is what the Outline marks in reading mode.
     pub fn top_offset(&self) -> Option<usize> {
         let top = self.list.logical_scroll_top();
-        self.model.starts.get(top.item_ix).copied()
+        self.model.starts.get(block_at_top(top.item_ix)).copied()
     }
 
     pub fn scroll_to_end(&mut self, cx: &mut Context<Self>) {
@@ -1600,15 +1649,18 @@ impl ReadingView {
     }
 
     /// What the reader is looking at, for the control socket's state dump.
-    /// The scroll position is the list's own: the top-level block at the top
-    /// of the view and how far into it the view starts, which is what
-    /// [`ReadingView::scroll_to_block`] takes back.
+    /// The scroll position is the list's own: the item at the top of the
+    /// view (0 the header with the inline title, then one per top-level
+    /// block) and how far into it the view starts; `block` is the top-level
+    /// block that reads as, which is what [`ReadingView::scroll_to_block`]
+    /// takes back.
     pub fn describe(&self, cx: &gpui::App) -> Value {
         let top = self.list.logical_scroll_top();
         json!({
             "path": self.path,
             "scroll": {
                 "item": top.item_ix,
+                "block": block_at_top(top.item_ix),
                 "offset": f32::from(top.offset_in_item),
             },
             // The reader's text selection, the way `editor.selection`
@@ -1695,6 +1747,54 @@ impl ReadingView {
                     .child(element),
             )
             .into_any_element()
+    }
+
+    /// Obsidian's `div.mod-header`: the inline title, the note's basename at
+    /// h1 size, above the properties block, as the list's first item so it
+    /// scrolls with the note. It holds the top padding the first block used
+    /// to carry, so the blocks sit where they did; with the title off it is
+    /// that padding alone.
+    fn render_header(&self, cx: &mut Context<Self>) -> AnyElement {
+        let base = cx.global::<Theme>().base_font_size;
+        let title = self
+            .inline_title()
+            .map(|t| SharedString::from(t.to_string()));
+        let (size, weight, line_height) = crate::theme::heading_style(1);
+        let h1 = base * size;
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .justify_center()
+            .px(px(32.))
+            .pt(px(HEADER_TOP))
+            .child(
+                div()
+                    .w_full()
+                    .when(self.readable_line_length, |d| d.max_w(px(700.)))
+                    .children(title.map(|title| {
+                        div()
+                            .text_size(px(h1))
+                            .line_height(px(h1 * line_height))
+                            .font_weight(FontWeight(weight))
+                            .mb(px(h1 * 0.5))
+                            .child(title)
+                    })),
+            )
+            .into_any_element()
+    }
+
+    /// List item `item`: the header, a top-level block, or the footer.
+    fn render_item(
+        &mut self,
+        item: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        match block_of_item(item) {
+            None => self.render_header(cx),
+            Some(ix) => self.render_block(ix, window, cx),
+        }
     }
 
     fn render_block(
@@ -1957,8 +2057,9 @@ impl Render for ReadingView {
                 .iter()
                 .position(|b| matches!(b, RBlock::Properties(_)))
             {
-                if ix < self.list.item_count() {
-                    self.list.remeasure_items(ix..ix + 1);
+                let item = item_of_block(ix);
+                if item < self.list.item_count() {
+                    self.list.remeasure_items(item..item + 1);
                 }
             }
         }
@@ -1976,36 +2077,20 @@ impl Render for ReadingView {
         let theme = cx.global::<Theme>().clone();
         let base = theme.base_font_size;
         let view = cx.entity().downgrade();
-        // Obsidian's `div.mod-header`: the inline title, the note's basename
-        // at h1 size, above the properties block. A sibling of the list
-        // rather than its first item, so block indices, `scroll_to_block`
-        // and the folds keep their meaning; it holds the top padding the
-        // first block used to carry, so the blocks sit where they did.
-        let title = self
-            .inline_title()
-            .map(|t| SharedString::from(t.to_string()));
-        let (size, weight, line_height) = crate::theme::heading_style(1);
-        let h1 = base * size;
-        let header = div()
-            .w_full()
-            .flex()
-            .flex_row()
-            .justify_center()
-            .px(px(32.))
-            .pt(px(HEADER_TOP))
-            .child(
-                div()
-                    .w_full()
-                    .when(self.readable_line_length, |d| d.max_w(px(700.)))
-                    .children(title.map(|title| {
-                        div()
-                            .text_size(px(h1))
-                            .line_height(px(h1 * line_height))
-                            .font_weight(FontWeight(weight))
-                            .mb(px(h1 * 0.5))
-                            .child(title)
-                    })),
-            );
+        // The header item's height follows the title, the setting and the
+        // font size, none of which the list sees change: it is measured
+        // again when one of them does.
+        let header_key = (
+            self.inline_title().map(str::to_string),
+            base.to_bits(),
+            self.readable_line_length,
+        );
+        if self.header_key.as_ref() != Some(&header_key) {
+            self.header_key = Some(header_key);
+            if self.list.item_count() > 0 {
+                self.list.remeasure_items(0..HEAD);
+            }
+        }
         let root = div()
             .key_context(if field_editor.is_some() {
                 PANE_CONTEXT
@@ -2055,19 +2140,18 @@ impl Render for ReadingView {
             .relative()
             .flex()
             .flex_col()
-            .child(header)
             .child(
                 // The footer's height follows the host's state, which the
                 // list cannot see change: it is measured again each frame.
                 {
                     if self.footer.is_some() {
-                        let n = self.model.blocks.len();
+                        let n = item_of_block(self.model.blocks.len());
                         if self.list.item_count() == n + 1 {
                             self.list.remeasure_items(n..n + 1);
                         }
                     }
-                    list(self.list.clone(), move |ix, window, cx| {
-                        view.update(cx, |this, cx| this.render_block(ix, window, cx))
+                    list(self.list.clone(), move |item, window, cx| {
+                        view.update(cx, |this, cx| this.render_item(item, window, cx))
                             .unwrap_or_else(|_| div().into_any_element())
                     })
                     .w_full()
@@ -5245,9 +5329,10 @@ impl Element for LinkMenu {
 #[cfg(test)]
 mod tests {
     use super::{
-        header_height, inline_title, line_distance, ordered, page_distance, runs, same_note,
-        selected_ranges, selected_text, shown_title, whole_note, with_selection, word_at,
-        ReadingPos, Remap, HEADER_TOP, LINE_HEIGHT,
+        block_at_top, block_of_item, header_height, inline_title, item_count, item_of_block,
+        line_distance, ordered, page_distance, runs, same_note, scroll_item, selected_ranges,
+        selected_text, shown_title, whole_note, with_selection, word_at, ReadingPos, Remap,
+        HEADER_TOP, LINE_HEIGHT,
     };
 
     /// A paragraph with a scripted run or a formula is laid out with a
@@ -5470,6 +5555,32 @@ mod tests {
         );
         // It scales with the body font, as an em-sized heading does.
         assert!(header_height(20., true) > with);
+    }
+
+    #[test]
+    fn the_header_is_the_lists_first_item_and_scrolls_with_the_blocks() {
+        // #72: the header (and the inline title in it) is item 0 of the
+        // scrolled list, not a row pinned above it; block `ix` is item
+        // `ix + 1`, and the footer comes after the last block.
+        assert_eq!(block_of_item(0), None);
+        assert_eq!(item_of_block(0), 1);
+        assert_eq!(block_of_item(item_of_block(7)), Some(7));
+        assert_eq!(item_count(0, false), 1, "an empty note still has its title");
+        assert_eq!(item_count(3, false), 4);
+        assert_eq!(item_count(3, true), 5);
+        // With the header at the top the view reads as the first block, so
+        // the Outline and the history see the start of the note ...
+        assert_eq!(block_at_top(0), 0);
+        assert_eq!(block_at_top(1), 0);
+        assert_eq!(block_at_top(5), 4);
+        // ... and a scroll back to the first block shows the title again,
+        // while any other block goes to the top edge itself.
+        assert_eq!(scroll_item(0), 0);
+        assert_eq!(scroll_item(4), item_of_block(4));
+        for item in 0..6 {
+            let back = scroll_item(block_at_top(item));
+            assert!(back <= item, "{item} came back as {back}");
+        }
     }
 
     // ----- selection ------------------------------------------------------------
