@@ -366,7 +366,18 @@ pub enum Target {
     /// `moreOptions`): the file menu with the leaf's two splits in place
     /// of the open-in rows, Rename beside Move and Bookmark, and "Delete
     /// file" alone in the danger pair. The path is the leaf's file.
+    ///
+    /// Obsidian 1.15.1 draws the same menu over a PDF, an image, an audio
+    /// file and a video, and a canvas's adds **Export as image** after
+    /// Bookmark... (`tools/obsidian-probe/results/2026-12-12-interface-tab.json`,
+    /// `s05`).
     View(String),
+    /// **More options** over a leaf with no file: the graph view
+    /// (`graph`) and the empty tab. Obsidian 1.15.1's are Split right and
+    /// Split down, and the graph's adds Copy screenshot and Bookmark...
+    /// after a separator (`2026-12-12-interface-tab.json`, `s05`). Copy
+    /// screenshot is left out: Scoria cannot capture a view's pixels.
+    Leaf { graph: bool },
     /// **More options** over a markdown leaf: [`Target::View`]'s rows under
     /// a first row, "Backlinks in document", checked while the leaf shows
     /// the block (`tools/obsidian-probe/results/2026-11-09-panes-workspaces-headings.json`,
@@ -516,7 +527,10 @@ impl Target {
             | Target::Tab { path, .. }
             | Target::Note { path, .. }
             | Target::Search { path, .. } => path,
-            Target::Blank | Target::Property { .. } | Target::SideTab { .. } => "",
+            Target::Blank
+            | Target::Property { .. }
+            | Target::SideTab { .. }
+            | Target::Leaf { .. } => "",
             Target::Editor(click) => match &click.spot {
                 Spot::Link(path) => path,
                 Spot::Text | Spot::Tag(_) => "",
@@ -902,6 +916,23 @@ pub fn items(target: &Target) -> Vec<Item> {
         } => tab_items(path, *ix, *tabs, *pinned, *active, *backlinks, *linked),
         Target::SideTab { .. } => vec![item("Close", "x", S::Close, P::CloseTab)],
         Target::Note { path, backlinks } => note_items(path, *backlinks),
+        Target::Leaf { graph } => {
+            let mut rows = vec![
+                item("Split right", "separator-vertical", S::Open, P::SplitRight),
+                item("Split down", "separator-horizontal", S::Open, P::SplitDown),
+            ];
+            if *graph {
+                // The graph's own bookmark: what `bookmark-current-view`
+                // makes of a graph leaf.
+                rows.push(item(
+                    "Bookmark...",
+                    "bookmark",
+                    S::Action,
+                    P::Command("bookmarks:bookmark-current-view"),
+                ));
+            }
+            rows
+        }
         Target::View(_) => vec![
             item("Split right", "separator-vertical", S::Open, P::SplitRight),
             item("Split down", "separator-horizontal", S::Open, P::SplitDown),
@@ -917,6 +948,7 @@ pub fn items(target: &Target) -> Vec<Item> {
         ]
         .into_iter()
         .chain(merge_row(target.path()))
+        .chain(export_image_row(target.path()))
         .chain([
             copy_path_row(false),
             linked_view_row(target.path()),
@@ -997,13 +1029,29 @@ fn merge_row(path: &str) -> Option<Item> {
     })
 }
 
+/// "Export as image" (`lucide-image`, `action`, after Bookmark...), on a
+/// canvas's view header (2026-12-12, `s05`) and on its tab's menu, which
+/// takes the header's rows (`2026-11-09-tab-header-menu.json`): the
+/// command it runs exports the active canvas.
+fn export_image_row(path: &str) -> Option<Item> {
+    path.to_ascii_lowercase().ends_with(".canvas").then(|| {
+        item(
+            "Export as image",
+            "image",
+            Section::Action,
+            Pick::Command("canvas:export-as-image"),
+        )
+    })
+}
+
 /// The tab header's menu, as the 2026-11-09 probe drew it, with **Link
 /// with tab...** or **Unlink tab** after Pin (`lucide-link` either way,
 /// 2026-11-22, `link-with-tab.mjs`). Left out for want of anything behind
 /// them: a markdown tab's two
 /// view-mode rows (their labels in the other modes were not captured),
-/// **Export to PDF...**, a canvas's **Export as image** and **Open version
-/// history**. Copy path opens its submenu of three and Open linked view its
+/// **Export to PDF...** and **Open version history**. A canvas's **Export
+/// as image** after Bookmark... is the view header's row, which that probe
+/// recorded here too. Copy path opens its submenu of three and Open linked view its
 /// own, the view header's rows ([`copy_path_row`], [`linked_view_row`]).
 fn tab_items(
     path: &str,
@@ -1571,6 +1619,7 @@ pub fn describe(menu: &Menu) -> Value {
             Spot::Link(_) => "editor-link",
         },
         Target::View(_) | Target::Note { .. } => "view",
+        Target::Leaf { .. } => "leaf",
         Target::Row(_) => "row",
         Target::Property { .. } => "property",
         Target::SideTab { .. } => "side-tab",
@@ -2350,6 +2399,39 @@ mod tests {
         );
     }
 
+    /// Obsidian 1.15.1's More options on the other leaf kinds
+    /// (`2026-12-12-interface-tab.json`, `s05`): a PDF, an image, an audio
+    /// file and a video take the base leaf's menu; a canvas's adds Export
+    /// as image after Bookmark...; the graph's and the empty tab's are
+    /// their splits, the graph's with Bookmark... after a separator (its
+    /// Copy screenshot left out).
+    #[test]
+    fn the_other_leaf_kinds_more_options_are_the_probes() {
+        let base = drawn(&Target::View("Shelf/Rocks.base".into()));
+        for path in ["Doc.pdf", "Shot.png", "Tone.mp3", "Clip.mp4"] {
+            assert_eq!(drawn(&Target::View(path.into())), base, "{path}");
+        }
+        let canvas = drawn(&Target::View("Board.canvas".into()));
+        let at = canvas.iter().position(|r| r == "Bookmark...").unwrap();
+        assert_eq!(canvas[at + 1], "Export as image");
+        assert_eq!(canvas.len(), base.len() + 1);
+        let export = items(&Target::View("Board.canvas".into()))
+            .into_iter()
+            .find(|i| i.label == "Export as image")
+            .unwrap();
+        assert_eq!(export.pick, Pick::Command("canvas:export-as-image"));
+        assert_eq!(export.icon, "image");
+        assert_eq!(
+            drawn(&Target::Leaf { graph: true }),
+            ["Split right", "Split down", "---", "Bookmark..."]
+        );
+        assert_eq!(
+            drawn(&Target::Leaf { graph: false }),
+            ["Split right", "Split down"]
+        );
+        assert_eq!(Target::Leaf { graph: true }.path(), "");
+    }
+
     fn tab(path: &str, ix: usize, tabs: usize, pinned: bool, active: bool) -> Target {
         Target::Tab {
             group: 1,
@@ -2594,7 +2676,7 @@ mod tests {
     }
 
     /// The last of two tabs has no Close tabs after; a canvas has no
-    /// markdown rows; a pinned tab's row reads Unpin.
+    /// markdown rows but its Export as image; a pinned tab's row reads Unpin.
     #[test]
     fn a_last_canvas_tab_has_no_close_after_and_no_markdown_rows() {
         assert_eq!(
@@ -2615,6 +2697,7 @@ mod tests {
                 "Rename...",
                 "Move file to...",
                 "Bookmark...",
+                "Export as image",
                 "---",
                 "Copy path",
                 "---",

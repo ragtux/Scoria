@@ -1778,6 +1778,26 @@ probe: "Ribbon menu configuration" (its button and its modal were not read), "Zo
 range whose limits and step were not read) and "Open settings in new window" (a toggle whose store
 was not found).
 
+**Landed 2026-12-12, the Interface rows and More options everywhere** (issue #47): a re-probe on
+1.15.1 (`interface-tab.mjs`,
+[[Specification#Observed Interface tab and view header actions, Obsidian 1.15.1]]) found the
+same eight rows as 1.14.4 and read the three. **Zoom level** is built: a range over the zoom
+commands' twelve levels (-2.5 to 3 by 0.5) showing Obsidian's percentages (63% to 173%), whose
+pick goes through the commands' own setter (`Workspace::zoom_main`) into `zoom` in the window
+file; Obsidian writes no vault file for it either. **Open settings in new window** writes
+`settingsPopoutWindow` in `app.json` exactly as observed (on while absent, `false` and `true`
+both written) and is tagged "not in Scoria yet": Scoria's Settings is always a window of its
+own, which is the setting on, and the embedded modal the setting off asks for is not built. **Ribbon menu configuration** turned out to be a navigable row opening a page
+of the ribbon's buttons with Delete and a drag handle, writing `left-ribbon.hiddenItems`; the
+row and its chevron are drawn, inert and tagged "not in Scoria yet", the page is not. More
+options is now on every leaf's header, as 1.15.1 draws it: a canvas, a PDF, an image, an audio
+file and a video take the base's menu (`file_menu::Target::View`), the canvas's with Export as
+image; the graph and the empty tab take their splits (`Target::Leaf`), the graph's with
+Bookmark.... Still open: the ribbon page (the list, Delete, Other ribbon items, the drag), the
+Zoom level row's Restore default button, the graph's Copy screenshot, Settings embedded in the
+vault window (the toggle off), and the `separator-horizontal` icon Split down draws in every
+such menu, which is not cut yet.
+
 **Scoria.** Since [[Development#The frame, the type and the icons, 2026-10-20]] the window draws
 Obsidian's hidden frame by default and `--frame native` / `SCORIA_FRAME=native` asks for the
 desktop's; the Interface tab shows the row with that value but cannot change it, since Scoria has
@@ -2481,7 +2501,8 @@ dark theme Obsidian ships.
 
 Not built, each for a reason given in the Development entry: the reading
 view's pills still have no remove control, the explorer's context menus stay a
-subset, the empty tab's header has no Bookmark or More options, and
+subset, the empty tab's header has no Bookmark or More options (More options
+landed 2026-12-12, issue #47), and
 `.inline-title` is untouched. **As with every entry here, read the Obsidian
 half below as the record of what was observed; the "Scoria" halves describe a
 binary that no longer exists.**

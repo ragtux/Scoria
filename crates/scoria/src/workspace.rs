@@ -1126,9 +1126,9 @@ impl VaultState {
             // Not a vault's setting at all; `Workspace::change_setting`
             // writes it to `scoria.json` before it gets here.
             SettingChange::Frame(_) => {}
-            // Not a file of the vault: `Workspace::change_setting` keeps it
-            // in the vault's window file.
-            SettingChange::FontSize(_) => {}
+            // Not a file of the vault: `Workspace::change_setting` keeps
+            // them in the vault's window file.
+            SettingChange::FontSize(_) | SettingChange::Zoom(_) => {}
         }
         Ok(())
     }
@@ -3216,15 +3216,21 @@ fn header_shows_mode_switch(current: &Option<String>, mode: ViewMode) -> bool {
     current.is_some() && mode != ViewMode::Graph
 }
 
-/// The note a leaf's **More options** button opens its menu over: a
-/// markdown file in reading, Live Preview or Source mode. A graph, an empty
-/// tab and the other file kinds draw none here -- on a canvas and a PDF the
-/// 2026-11-22 probe found no such button, and a base draws its own
-/// (`render_base_header_actions`).
-fn note_menu_path(current: Option<&str>, mode: ViewMode) -> Option<String> {
-    current
-        .filter(|p| mode != ViewMode::Graph && FileKind::from_path(p) == FileKind::Markdown)
-        .map(str::to_string)
+/// What a leaf's **More options** button opens its menu over: the leaf's
+/// file, or `""` for a leaf with none -- the graph and the empty tab, whose
+/// menus are their splits ([`file_menu::Target::Leaf`]). Obsidian 1.15.1
+/// draws the button on every leaf kind: a note in each mode, a canvas, a
+/// PDF, an image, an audio file, a video, a base, the graph and the empty
+/// tab (`tools/obsidian-probe/results/2026-12-12-interface-tab.json`,
+/// `s05`). A file of a kind Obsidian does not open was not observed and
+/// draws none. A base draws its own (`render_base_header_actions`).
+fn header_menu_path(current: Option<&str>, mode: ViewMode) -> Option<String> {
+    match current {
+        _ if mode == ViewMode::Graph => Some(String::new()),
+        None => Some(String::new()),
+        Some(p) if FileKind::from_path(p) == FileKind::Other => None,
+        Some(p) => Some(p.to_string()),
+    }
 }
 
 /// How many properties a note's text has: the keys of its block.
@@ -5439,6 +5445,13 @@ impl Workspace {
         // The slider's size, kept outside the vault like the commands'.
         if let SettingChange::FontSize(size) = change {
             crate::theme::fonts::set_font_size(size as f32, cx);
+            cx.refresh_windows();
+            return;
+        }
+        // The Zoom level range: what Zoom in, Zoom out and Reset zoom set,
+        // through their own setter, which keeps it in the window file.
+        if let SettingChange::Zoom(level) = change {
+            self.zoom_main(level, cx);
             cx.refresh_windows();
             return;
         }
@@ -12665,10 +12678,10 @@ impl Workspace {
                                     }),
                                 ))
                             })
-                            // More options, after the mode toggle, on a
-                            // markdown note in any of its three modes.
+                            // More options, the last action, on every leaf
+                            // kind Obsidian opens.
                             .children(
-                                note_menu_path(view.current.as_deref(), view.mode)
+                                header_menu_path(view.current.as_deref(), view.mode)
                                     .map(|path| self.render_more_options(id, path, theme, cx)),
                             )
                     }),
@@ -12782,8 +12795,13 @@ impl Workspace {
             Some(b) => point(b.right(), b.bottom() + px(2.)),
             None => point(px(0.), px(0.)),
         };
-        // A markdown leaf's menu opens on "Backlinks in document".
+        // A markdown leaf's menu opens on "Backlinks in document"; a leaf
+        // with no file has its splits alone (the button made its group
+        // active, so the mode is the leaf's).
         let target = match self.active_backlinks_in_document() {
+            _ if path.is_empty() => file_menu::Target::Leaf {
+                graph: self.mode == ViewMode::Graph,
+            },
             Some(backlinks) if self.current.as_deref() == Some(path.as_str()) => {
                 file_menu::Target::Note { path, backlinks }
             }
@@ -23877,22 +23895,35 @@ mod tests {
         ));
     }
 
-    /// A markdown note's header ends in More options in all three of its
-    /// modes (issue #47); a graph, an empty tab, a canvas and a PDF draw
-    /// none there.
+    /// Every leaf kind's header ends in More options (issue #47; Obsidian
+    /// 1.15.1, `2026-12-12-interface-tab.json` `s05`): a note in all three
+    /// of its modes, a canvas, a PDF, an image, an audio file and a video
+    /// over their file, the graph and the empty tab over none. A file of a
+    /// kind Obsidian does not open draws none.
     #[test]
-    fn more_options_is_on_a_notes_header_in_every_mode() {
+    fn more_options_is_on_every_leafs_header() {
         for mode in [ViewMode::Reading, ViewMode::LivePreview, ViewMode::Source] {
-            assert_eq!(
-                note_menu_path(Some("Notes/A.md"), mode).as_deref(),
-                Some("Notes/A.md"),
-                "{mode:?}"
-            );
-            assert_eq!(note_menu_path(None, mode), None);
-            assert_eq!(note_menu_path(Some("Board.canvas"), mode), None);
-            assert_eq!(note_menu_path(Some("Paper.pdf"), mode), None);
+            for path in [
+                "Notes/A.md",
+                "Board.canvas",
+                "Paper.pdf",
+                "Shot.png",
+                "Tone.mp3",
+                "Clip.mp4",
+            ] {
+                assert_eq!(
+                    header_menu_path(Some(path), mode).as_deref(),
+                    Some(path),
+                    "{path} {mode:?}"
+                );
+            }
+            assert_eq!(header_menu_path(None, mode).as_deref(), Some(""));
+            assert_eq!(header_menu_path(Some("data.xyz"), mode), None);
         }
-        assert_eq!(note_menu_path(Some("Notes/A.md"), ViewMode::Graph), None);
+        assert_eq!(
+            header_menu_path(Some("Notes/A.md"), ViewMode::Graph).as_deref(),
+            Some("")
+        );
     }
 
     /// Reaching the empty tab by closing every tab gives the same view as
