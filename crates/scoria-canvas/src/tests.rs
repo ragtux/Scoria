@@ -2177,6 +2177,34 @@ fn align_matches_obsidians_numbers_for_the_probes_three_cards() {
     }
 }
 
+/// *Arrange in a grid* on the probe's three cards came out identical to
+/// the column, and was one undo step like the rest. With more cards its
+/// shape is unobserved, so nothing moves and nothing is recorded.
+#[test]
+fn arrange_in_a_grid_is_the_column_as_far_as_it_was_observed() {
+    assert_eq!(aligned(Align::Grid), aligned(Align::Column));
+    assert_eq!(
+        aligned(Align::Grid),
+        vec![
+            (2600., 0., 160., 80.),
+            (2600., 100., 240., 60.),
+            (2600., 180., 120., 140.),
+        ]
+    );
+    let mut scene = align_fixture();
+    scene
+        .canvas
+        .nodes
+        .push(card("a4", 3000.0, 600.0, 50.0, 50.0));
+    scene.selection.nodes.push("a4".into());
+    let before = scene.canvas.clone();
+    scene.begin();
+    scene.align_selection(Align::Grid);
+    scene.commit();
+    assert_eq!(scene.canvas, before);
+    assert!(!scene.can_undo());
+}
+
 #[test]
 fn arranging_follows_the_files_order_not_the_selections() {
     // The selection lists a3 first; the row still starts with a1.

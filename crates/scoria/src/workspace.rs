@@ -2186,6 +2186,8 @@ enum PendingOp {
         text: String,
         folder: String,
     },
+    /// A canvas's "Add web page": the address for its link card.
+    CanvasWebPage,
 }
 
 /// One tab of the main area: what it shows and where it has been. The
@@ -3864,6 +3866,8 @@ pub struct Workspace {
     /// A canvas asked for "Convert to file..."'s name, or ran one of a file
     /// card's file rows: the next render, which has the window, does it.
     pending_canvas_convert: bool,
+    /// The canvas asked for "Add web page"'s address; the next render asks.
+    pending_canvas_webpage: bool,
     pending_canvas_file: Option<(String, Pick)>,
     palette: Entity<CommandPalette>,
     settings: Entity<SettingsView>,
@@ -4239,6 +4243,10 @@ fn view_subscriptions(
                 }
                 CanvasEvent::ConvertToFile => {
                     this.pending_canvas_convert = true;
+                    cx.notify();
+                }
+                CanvasEvent::AddWebPage => {
+                    this.pending_canvas_webpage = true;
                     cx.notify();
                 }
                 CanvasEvent::FileAction(path, pick) => {
@@ -4936,6 +4944,7 @@ impl Workspace {
             migration_undo: Vec::new(),
             pending_canvas_pick: None,
             pending_canvas_convert: false,
+            pending_canvas_webpage: false,
             pending_canvas_file: None,
             palette,
             settings,
@@ -6010,6 +6019,28 @@ impl Workspace {
                     PromptButton::new("Cancel", PromptAction::Cancel),
                 ],
                 no_enter: true,
+                ..PromptSpec::default()
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// A canvas's "Add web page", from the background menu, the Ctrl+drag
+    /// rectangle's menu or its `webpage` behavior: Obsidian's "Enter URL"
+    /// prompt (`mod-confirmation`, 1.15.0). Its rows were not observed: this
+    /// is a field and Save, and the address goes into the link card as
+    /// typed.
+    fn ask_canvas_web_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.is_none() || self.main_view(cx) != MainView::Canvas {
+            return;
+        }
+        self.open_prompt(
+            PendingOp::CanvasWebPage,
+            PromptSpec {
+                title: "Enter URL".into(),
+                input: Some(String::new()),
+                confirm: "Save".into(),
                 ..PromptSpec::default()
             },
             window,
@@ -11436,6 +11467,14 @@ impl Workspace {
             PendingOp::CanvasConvert { id, text, folder } => {
                 self.finish_canvas_convert(&id, &text, &folder, value, window, cx);
             }
+            PendingOp::CanvasWebPage => {
+                if value.is_empty() {
+                    return;
+                }
+                self.pending = None;
+                self.close_modal(window, cx);
+                self.canvas.update(cx, |c, cx| c.add_link_card(value, cx));
+            }
             PendingOp::Rename(from) => {
                 // The box holds the stem, which is what `renamed_path`
                 // takes -- the same path and the same validator the view
@@ -11533,6 +11572,9 @@ impl Workspace {
         if let Some(PendingOp::UpdateLinks { from, to }) = self.pending.clone() {
             self.finish_rename(&from, &to, false, window, cx);
             return;
+        }
+        if matches!(self.pending, Some(PendingOp::CanvasWebPage)) {
+            self.canvas.update(cx, |c, cx| c.cancel_pending(cx));
         }
         self.pending = None;
         self.close_modal(window, cx);
@@ -17622,6 +17664,7 @@ impl Workspace {
                 Some(PendingOp::CanvasConvert { id, folder, .. }) => {
                     json!({"op": "canvas-convert", "card": id, "folder": folder})
                 }
+                Some(PendingOp::CanvasWebPage) => json!({"op": "canvas-web-page"}),
             },
         );
         Value::Object(modal)
@@ -22078,6 +22121,9 @@ impl Render for Workspace {
         }
         if std::mem::take(&mut self.pending_canvas_convert) {
             self.convert_card_to_file(window, cx);
+        }
+        if std::mem::take(&mut self.pending_canvas_webpage) {
+            self.ask_canvas_web_page(window, cx);
         }
         if let Some((path, pick)) = self.pending_canvas_file.take() {
             self.file_menu_pick(pick, &file_menu::Target::File(path), window, cx);
