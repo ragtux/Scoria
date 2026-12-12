@@ -702,7 +702,13 @@ pub fn plan(text: &str, props: &Properties, changes: &[Change]) -> Option<Vec<Ed
                 Some(existing) => edits.push(Edit {
                     start: existing.span.start,
                     end: existing.span.end,
-                    text: render_entry(key, value, nl),
+                    text: keep_inline_comment(
+                        render_entry(key, value, nl),
+                        text,
+                        existing,
+                        value,
+                        nl,
+                    ),
                 }),
                 None => {
                     let entry = render_entry(key, value, nl);
@@ -751,6 +757,81 @@ pub fn plan(text: &str, props: &Properties, changes: &[Change]) -> Option<Vec<Ed
         return None;
     }
     Some(edits)
+}
+
+/// `rendered` with the inline comment of the one-line entry it replaces put
+/// back at the end of its first line: `title: Old   # why` set to `New` is
+/// `title: New   # why`. The comment is the person's, not the value's, and
+/// everything else about the block keeps its comments. YAML takes a comment
+/// after a key whose value follows on the next lines (`tags:  # why`, then
+/// the items) and after a block scalar's indicator (`|-  # why`), so it goes
+/// on the first line whatever the new value renders as.
+fn keep_inline_comment(
+    rendered: String,
+    text: &str,
+    existing: &Property,
+    value: &Value,
+    nl: &str,
+) -> String {
+    let line = &text[existing.span.clone()];
+    if line.contains('\n') || matches!(value, Value::Other(_)) {
+        return rendered;
+    }
+    let after_key = existing.key_span.end - existing.span.start;
+    let Some(hash) = inline_comment_at(line, after_key) else {
+        return rendered;
+    };
+    let value_end = line[..hash].trim_end_matches([' ', '\t']).len();
+    let comment = &line[value_end..];
+    match rendered.find(nl) {
+        Some(i) => format!("{}{comment}{}", &rendered[..i], &rendered[i..]),
+        None => format!("{rendered}{comment}"),
+    }
+}
+
+/// Where the inline comment of a one-line `key: value` starts, if it has
+/// one: the first `#` after a space or tab that is not inside a quoted
+/// scalar. `from` is the end of the key. A quote opens a scalar only where a
+/// scalar can start (after the colon, `[`, `{` or `,`), so the quotes of
+/// `say "hi" # c` are the plain text they are.
+fn inline_comment_at(line: &str, from: usize) -> Option<usize> {
+    let bytes = line.as_bytes();
+    let mut i = from;
+    // The colon that ends the key.
+    if bytes.get(i) == Some(&b':') {
+        i += 1;
+    }
+    let mut can_open = true;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match b {
+            b'"' | b'\'' if can_open => {
+                i += 1;
+                while i < bytes.len() {
+                    if b == b'"' && bytes[i] == b'\\' {
+                        i += 2;
+                        continue;
+                    }
+                    if bytes[i] == b {
+                        // `''` is an escaped quote inside a single-quoted one.
+                        if b == b'\'' && bytes.get(i + 1) == Some(&b'\'') {
+                            i += 2;
+                            continue;
+                        }
+                        break;
+                    }
+                    i += 1;
+                }
+                can_open = false;
+            }
+            b'#' if i > 0 && matches!(bytes[i - 1], b' ' | b'\t') => return Some(i),
+            b' ' | b'\t' => {}
+            b'[' | b'{' | b',' => can_open = true,
+            _ => can_open = false,
+        }
+        i += 1;
+    }
+    None
 }
 
 /// Applies planned edits to `text`.
@@ -1006,6 +1087,53 @@ mod tests {
             Some(edits) => apply(text, &edits),
             None => text.to_string(),
         }
+    }
+
+    /// Found by the Writer gate's harness over a hand-written block: setting
+    /// `title` replaced its whole line, the comment after the value with it.
+    #[test]
+    fn a_changed_value_keeps_the_comment_after_it() {
+        let set = |key: &str, value: Value| {
+            vec![Change::Set {
+                key: key.into(),
+                value,
+            }]
+        };
+        let text = "---\ntitle:   \"Old # not a comment\"   # why\nn: 1 # count\nsay: say \"hi\" # plain\ntags: [a, 'b # c'] # flow\nbare: x#y\n---\n";
+        assert_eq!(
+            applied(text, &set("title", Value::Text("New".into()))),
+            text.replace("title:   \"Old # not a comment\"", "title: New")
+        );
+        assert_eq!(
+            applied(text, &set("n", Value::Number(2.0))),
+            text.replace("n: 1 # count", "n: 2 # count")
+        );
+        assert_eq!(
+            applied(text, &set("say", Value::Text("bye".into()))),
+            text.replace("say: say \"hi\" # plain", "say: bye # plain")
+        );
+        // A value that renders over several lines takes the comment on its
+        // first, where YAML allows one.
+        assert_eq!(
+            applied(text, &set("tags", Value::List(vec!["z".into()]))),
+            text.replace("tags: [a, 'b # c'] # flow", "tags: # flow\n  - z")
+        );
+        // No comment, nothing added: a `#` inside a word is not one.
+        assert_eq!(
+            applied(text, &set("bare", Value::Text("w".into()))),
+            text.replace("bare: x#y", "bare: w")
+        );
+        let crlf = text.replace('\n', "\r\n");
+        assert_eq!(
+            applied(&crlf, &set("tags", Value::List(vec!["z".into()]))),
+            crlf.replace("tags: [a, 'b # c'] # flow", "tags: # flow\r\n  - z")
+        );
+        // Every result reads back as the value it was set to.
+        let out = applied(text, &set("tags", Value::List(vec!["z".into()])));
+        assert_eq!(
+            split(&out).get("tags").unwrap().value,
+            Value::List(vec!["z".into()])
+        );
     }
 
     #[test]

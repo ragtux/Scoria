@@ -347,6 +347,10 @@ pub struct Hotkey {
     pub modifiers: Vec<String>,
     /// A `KeyboardEvent.key` name such as `P`, `Enter`, `ArrowLeft`.
     pub key: String,
+    /// Keys Scoria does not model. The file is written whole, so a key
+    /// dropped here would leave every binding the next time any one changed.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 /// `hotkeys.json`: command id to its user overrides; an empty list unbinds
@@ -387,6 +391,9 @@ pub struct GraphColor {
     pub a: f32,
     #[serde(default)]
     pub rgb: u32,
+    /// Keys Scoria does not model; a changed group list is written whole.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 fn one() -> f32 {

@@ -1334,7 +1334,11 @@ impl GraphView {
         let rgb = GROUP_COLORS[ix % GROUP_COLORS.len()];
         self.config.color_groups.push(GraphColorGroup {
             query: String::new(),
-            color: GraphColor { a: 1.0, rgb },
+            color: GraphColor {
+                a: 1.0,
+                rgb,
+                extra: Default::default(),
+            },
             extra: Default::default(),
         });
         self.schedule_save(cx);
@@ -2912,6 +2916,7 @@ mod tests {
                 color: GraphColor {
                     a: 1.0,
                     rgb: 0xe93147,
+                    extra: Default::default(),
                 },
                 extra: Default::default(),
             }],
@@ -2945,7 +2950,11 @@ mod tests {
         let mut config = GraphConfig::default();
         config.color_groups.push(GraphColorGroup {
             query: String::new(),
-            color: GraphColor { a: 1.0, rgb: 0 },
+            color: GraphColor {
+                a: 1.0,
+                rgb: 0,
+                extra: Default::default(),
+            },
             extra: Default::default(),
         });
         assert!(set_group_query(&mut config, 0, "path:Ar".into()));
