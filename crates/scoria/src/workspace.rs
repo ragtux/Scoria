@@ -3123,6 +3123,17 @@ fn header_shows_mode_switch(current: &Option<String>, mode: ViewMode) -> bool {
     current.is_some() && mode != ViewMode::Graph
 }
 
+/// The note a leaf's **More options** button opens its menu over: a
+/// markdown file in reading, Live Preview or Source mode. A graph, an empty
+/// tab and the other file kinds draw none here -- on a canvas and a PDF the
+/// 2026-11-22 probe found no such button, and a base draws its own
+/// (`render_base_header_actions`).
+fn note_menu_path(current: Option<&str>, mode: ViewMode) -> Option<String> {
+    current
+        .filter(|p| mode != ViewMode::Graph && FileKind::from_path(p) == FileKind::Markdown)
+        .map(str::to_string)
+}
+
 /// How many properties a note's text has: the keys of its block.
 fn property_count(text: &str) -> usize {
     scoria_cache::note_properties(text).map_or(0, |block| block.entries.len())
@@ -12413,6 +12424,12 @@ impl Workspace {
                                     }),
                                 ))
                             })
+                            // More options, after the mode toggle, on a
+                            // markdown note in any of its three modes.
+                            .children(
+                                note_menu_path(view.current.as_deref(), view.mode)
+                                    .map(|path| self.render_more_options(id, path, theme, cx)),
+                            )
                     }),
             )
     }
@@ -12473,6 +12490,24 @@ impl Workspace {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
+        div()
+            .flex()
+            .flex_row()
+            .gap(px(2.))
+            .child(self.render_more_options(id, path, theme, cx))
+    }
+
+    /// The view header's **More options** button (`lucide-more-vertical`,
+    /// Lucide's `ellipsis-vertical` now; tooltip "More options"), the last
+    /// action, over group `id`'s file `path`; its box is recorded for
+    /// [`Self::open_view_menu`] to hang the menu under.
+    fn render_more_options(
+        &self,
+        id: u64,
+        path: String,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
         let boxes = self.header_boxes.clone();
         let record = canvas(
             move |bounds, _, _| {
@@ -12484,19 +12519,17 @@ impl Workspace {
         .top_0()
         .left_0()
         .size_full();
-        div().flex().flex_row().gap(px(2.)).child(
-            div()
-                .relative()
-                .child(
-                    icon_button("more-options", "ellipsis-vertical", theme)
-                        .tooltip(tooltip("More options"))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.activate_group(id, cx);
-                            this.open_view_menu(id, path.clone(), cx);
-                        })),
-                )
-                .child(record),
-        )
+        div()
+            .relative()
+            .child(
+                icon_button("more-options", "ellipsis-vertical", theme)
+                    .tooltip(tooltip("More options"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.activate_group(id, cx);
+                        this.open_view_menu(id, path.clone(), cx);
+                    })),
+            )
+            .child(record)
     }
 
     /// Opens the view header's **More options** menu for group `id` over
@@ -18129,7 +18162,12 @@ impl Workspace {
                     self.unlink_tab(*group, *ix, cx);
                 }
             }
-            Pick::AddFileProperty => self.run_command("markdown:add-metadata-property", window, cx),
+            // The command wants the note to hold the keyboard, which the
+            // header or the tab the menu hung from has just taken.
+            Pick::AddFileProperty => {
+                self.focus_main(window, cx);
+                self.run_command("markdown:add-metadata-property", window, cx);
+            }
             Pick::ToggleBacklinksInDocument => self.toggle_backlinks_in_document(cx),
             Pick::Find => self.run_command("editor:open-search", window, cx),
             Pick::Replace => self.run_command("editor:open-search-replace", window, cx),
@@ -23575,6 +23613,24 @@ mod tests {
             &Some("Note.md".to_string()),
             ViewMode::Graph
         ));
+    }
+
+    /// A markdown note's header ends in More options in all three of its
+    /// modes (issue #47); a graph, an empty tab, a canvas and a PDF draw
+    /// none there.
+    #[test]
+    fn more_options_is_on_a_notes_header_in_every_mode() {
+        for mode in [ViewMode::Reading, ViewMode::LivePreview, ViewMode::Source] {
+            assert_eq!(
+                note_menu_path(Some("Notes/A.md"), mode).as_deref(),
+                Some("Notes/A.md"),
+                "{mode:?}"
+            );
+            assert_eq!(note_menu_path(None, mode), None);
+            assert_eq!(note_menu_path(Some("Board.canvas"), mode), None);
+            assert_eq!(note_menu_path(Some("Paper.pdf"), mode), None);
+        }
+        assert_eq!(note_menu_path(Some("Notes/A.md"), ViewMode::Graph), None);
     }
 
     /// Reaching the empty tab by closing every tab gives the same view as
