@@ -787,6 +787,17 @@ metrics are the reading view's own `heading_style(1)`, not a fresh measurement o
 `.inline-title`. Click-to-rename on the inline title is **not** built, and the entry's own note
 stands: what a plain click on the *view header* title does was never settled.
 
+**Amended 2026-12-12** (issue #72): the sibling row was the bug. Drawn outside the list it stayed
+pinned at the top of the view while the blocks scrolled under it, on every platform (first seen on
+Windows at 175%). The header is now the list's **first item**, so it scrolls away with the note as
+Obsidian's `.mod-header` does; block `ix` is item `ix + 1` behind `item_of_block` and
+`block_of_item`, and nothing outside `reading/view.rs` sees list items. With the header at the top
+the view reads as block 0 (`top_offset`, the Outline, history), and a scroll to block 0 -- Scroll to
+top, a history entry or mode switch made at the top -- goes to the header, so the title comes back.
+`reading.scroll` in the state dump reports the list `item` (0 is the header) and the `block` it
+reads as. The editor was never affected: it paints the header as part of line 0, offset by the
+scroll.
+
 **Scoria.** `show_inline_title` occurs exactly twice in the workspace: the Settings row and the
 serde field. Live, with it true and the properties block hidden, a note whose whole body is one
 embed puts that embed at y 82..106 — the pane header plus the list's first-block padding — with no
@@ -798,9 +809,9 @@ holding the `.inline-title`, the basename at h1 size, above the properties block
 on the *view header* title does is **not** settled — Specification.md:2026-2028 leaves it open — so
 the inline title is the backed half of this entry and click-to-rename is not.
 
-**Fix.** A `show_inline_title: bool` on `ReadingView` set from `apply_app_config`, drawn in Render as
-a sibling header row above the list — a sibling, never a list item, so block indices and
-`scroll_to_block` keep their meaning. Do the same in the editor so the two modes agree.
+**Fix.** A `show_inline_title: bool` on `ReadingView` set from `apply_app_config`, drawn as the
+reading list's first item so it scrolls with the note (a sibling row above the list, as first
+landed, stays pinned: #72). Do the same in the editor so the two modes agree.
 
 ### Clicking a footnote reference scrolls to the end of the note
 
@@ -1778,6 +1789,26 @@ probe: "Ribbon menu configuration" (its button and its modal were not read), "Zo
 range whose limits and step were not read) and "Open settings in new window" (a toggle whose store
 was not found).
 
+**Landed 2026-12-12, the Interface rows and More options everywhere** (issue #47): a re-probe on
+1.15.1 (`interface-tab.mjs`,
+[[Specification#Observed Interface tab and view header actions, Obsidian 1.15.1]]) found the
+same eight rows as 1.14.4 and read the three. **Zoom level** is built: a range over the zoom
+commands' twelve levels (-2.5 to 3 by 0.5) showing Obsidian's percentages (63% to 173%), whose
+pick goes through the commands' own setter (`Workspace::zoom_main`) into `zoom` in the window
+file; Obsidian writes no vault file for it either. **Open settings in new window** writes
+`settingsPopoutWindow` in `app.json` exactly as observed (on while absent, `false` and `true`
+both written) and is tagged "not in Scoria yet": Scoria's Settings is always a window of its
+own, which is the setting on, and the embedded modal the setting off asks for is not built. **Ribbon menu configuration** turned out to be a navigable row opening a page
+of the ribbon's buttons with Delete and a drag handle, writing `left-ribbon.hiddenItems`; the
+row and its chevron are drawn, inert and tagged "not in Scoria yet", the page is not. More
+options is now on every leaf's header, as 1.15.1 draws it: a canvas, a PDF, an image, an audio
+file and a video take the base's menu (`file_menu::Target::View`), the canvas's with Export as
+image; the graph and the empty tab take their splits (`Target::Leaf`), the graph's with
+Bookmark.... Still open: the ribbon page (the list, Delete, Other ribbon items, the drag), the
+Zoom level row's Restore default button, the graph's Copy screenshot, Settings embedded in the
+vault window (the toggle off), and the `separator-horizontal` icon Split down draws in every
+such menu, which is not cut yet.
+
 **Scoria.** Since [[Development#The frame, the type and the icons, 2026-10-20]] the window draws
 Obsidian's hidden frame by default and `--frame native` / `SCORIA_FRAME=native` asks for the
 desktop's; the Interface tab shows the row with that value but cannot change it, since Scoria has
@@ -2481,7 +2512,8 @@ dark theme Obsidian ships.
 
 Not built, each for a reason given in the Development entry: the reading
 view's pills still have no remove control, the explorer's context menus stay a
-subset, the empty tab's header has no Bookmark or More options, and
+subset, the empty tab's header has no Bookmark or More options (More options
+landed 2026-12-12, issue #47), and
 `.inline-title` is untouched. **As with every entry here, read the Obsidian
 half below as the record of what was observed; the "Scoria" halves describe a
 binary that no longer exists.**

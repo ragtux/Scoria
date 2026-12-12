@@ -64,7 +64,7 @@ with the command inventory and bundle evidence.
 | JSON Canvas 1.0 fields, z-order by array order, unknown keys at every level; written as Obsidian 1.14.4 writes an edited save: the file's own key order kept with the model's keys appended in its fixed order, groups first, default edge ends dropped, one object per line unless it nests one, tabs, no trailing newline, see [[#Observed canvas write behavior, Obsidian 1.14.4 (installer build 1.13.7)]] | `scoria-formats::canvas`, `scoria-formats/tests/canvas_obsidian.rs` (ratchet), `scoria-text/tests/writer_roundtrip.rs` |
 | Canvas view: the dot grid, cards, groups, edges, labels and controls drawn as Obsidian 1.14.4 draws them; pan, zoom, selection, moving, resizing, drawing edges, typing into a card, the menus and the keyboard, saving through the canvas writer; the leaf's `viewState`, see [[#Observed canvas view behavior, Obsidian 1.14.4 (installer build 1.13.7)]] | `scoria::canvas`, `scoria-canvas` |
 | Bases top-level keys and recursive filters | `scoria-formats::base` |
-| Command ids, palette names and default hotkeys as Obsidian 1.14.4 registers them; `hotkeys.json` entries replace the defaults and an empty list unbinds; labels read `Ctrl + Shift + F` | `scoria-commands` |
+| Command ids, palette names and default hotkeys as Obsidian 1.14.4 registers them; `hotkeys.json` entries replace the defaults and an empty list unbinds; labels read `Ctrl + Shift + F` (`⇧⌘F` on macOS, where `Mod` is Cmd; see [[#Keys on macOS]]) | `scoria-commands`, `scoria::keys` |
 | Command palette: fuzzy over names, pinned ids from `command-palette.json` first (in the file's order), then this session's recent commands, then by name; commands that cannot run are not listed | `scoria::palette`, `scoria-suggest::slash::rank_commands` |
 | Slash commands: `/` at a line start or after whitespace opens the palette's list in the editor, fuzzy matched, at most 100 rows; Enter takes the `/query` out and runs the command, one undo step with it (see [[#Observed Slash commands, Obsidian 1.15.0]]) | `scoria-suggest::slash`, `scoria::suggest` |
 | Settings tabs, rows and defaults as Obsidian 1.14.4 shows them, and the Daily notes and Templates tabs as 1.14.5 does (see [[#Observed Daily notes and Templates tabs, Obsidian 1.14.5]]); `switcher.json`, `command-palette.json`, `daily-notes.json`, `templates.json` and plugin manifests round-trip | `scoria::settings`, `scoria-formats::config` |
@@ -1222,6 +1222,12 @@ black text (white in the light theme) for a coloured group, the default
 colour at alpha 0.1 under `--text-muted` for a plain one. An edge's label
 is a pill at the curve's midpoint: 20 units of text in 26 of line, padded
 6, radius 4, the canvas background behind it, drawn above the cards.
+So at every zoom below 16/9 an edge label is larger on screen than card
+text (20√s px against 15s px): twice it at s = 0.44 and 2.4 times it at
+the 0.3 that `docs/scoria-demo`'s `Rock cycle.canvas` fits to in a 1400
+by 900 window with both sidebars open, where card content is already
+hidden (both from the measured transform: the label's
+`font-size` was 37.3851 px under a multiplier of 1.86926, 20 units).
 
 **Edges.** The curve starts 7 units out from the middle of the side and
 ends 7 units short of the other; an end without an arrow gets a straight
@@ -1294,11 +1300,16 @@ selected edge gets a translucent halo (an uncoloured selected card's ring
 in `--color-accent` was observed on 2026-11-04, see
 [[#The Bases, canvas, graph and PDF chrome, 2026-11-04]]); a link card shows its address
 rather than a web view and its label is the address rather than the
-page title; *Set background*, *Add web page* and the help button are not
-there (the menus as built on 2026-12-11 are listed under the 1.14.5 menu
-section below); the card menu's buttons are
+page title; the help button is not there (the menus as built, and the
+rows they list but do not carry out, are under the 1.14.5 menu section
+below); the card menu's buttons are
 clicked, not dragged; the editor in a card draws
-at the base font size rather than scaled with the zoom.
+at the base font size rather than scaled with the zoom. A canvas opened
+with no recorded `viewState` is fitted once its view has a width and a
+height, and fitted again whenever that size changes until the view is
+moved, pressed or edited (issue #71): Obsidian fits once (its
+`zoomToFitQueued`), but a gpui view's first frames need not have its
+final size.
 
 **Unprobed:** the exact fit padding of Shift+1, the zoom step of the
 buttons, and the colour of an uncoloured card's selection ring.
@@ -1438,35 +1449,59 @@ whether *Edit label* on a group focuses the label the way an edge's does (the
 click left focus on the button), and *Arrange in a grid* with more than three
 cards.
 
-**Scoria, 2026-12-11 (#48).** The lists are data in `scoria_canvas::menus`
+**Scoria, 2026-12-12 (#48).** The lists are data in `scoria_canvas::menus`
 (`floating_row`, `context_list`, `quick_settings`, `direction_list`,
-`align_list`), each the list above **less the rows Scoria cannot carry out**,
-which are left out rather than drawn dead; the view draws them and dispatches
-their ids. Built on that day: *Align* on several nodes, its twelve rows as
-`Scene::align_selection` (the numbers above are its unit test); *Line
-direction* as the three-row submenu with the shared direction checked;
+`align_list`, `copy_path_list`), each the list above **row for row**; the
+view draws them and dispatches their ids. A row whose effect was never
+observed, or that Scoria cannot carry out yet, is listed all the same and
+marked `not_yet`: drawn greyed with "not in Scoria yet" in its tooltip (the
+tag the Settings modal uses), and a click on it does nothing.
+
+Carried out: *Align* on several nodes, its thirteen rows as
+`Scene::align_selection` (the numbers above are its unit test), *Arrange in
+a grid* as the column for up to three nodes, which is all that was observed;
+*Line direction* as the three-row submenu with the shared direction checked;
 *Edit label* on an edge and a group as a field over the label (Enter or a
 press on the canvas writes it, one undo step, an emptied label removed;
 Escape leaves it); the right-click selection rules, the group label's list,
 the edge label's silence, the several-objects list for any mix; the file
-card's file rows (run as the file menu runs them), the link card's *Open
-external link* and *Copy URL*; the background's conditional *Undo* and the
-three quick settings rows, which the gear opens too: the snap rows write
-`canvas.json` through the Settings tab's path, both snap keys first, and
-*Read-only* is the view's alone, collapsing the menus and refusing every edit;
-*Convert to file...* as the *File name* modal (Save writes the card's text as
-the note, no newline added, and `Scene::replace_with_file_card` puts a file
-card with a fresh id in the text card's place, the edges rewired). **Left
-out until probed:** *Arrange in a grid*; *Align* and *Set background* on a
-single group; *Edit* on a Markdown file card; *Swap file...*, the two
-*Narrow to...*, *Merge entire file with...* and *Copy path* on a file card;
-*Change URL...* and *Reload page* on a link card (Scoria draws no page);
-*Add web page* (the "Enter URL" prompt's rows); the background's *Create group*
-(where a group goes with nothing selected); the custom colour swatch. And
-inferred rather than observed: the read-only lists other than a text card's
-(each drops its editing rows), the list of a PDF or audio card (the image
-card's), Escape on an *Edit label* field, a converted card keeping its colour,
-the note going beside the canvas, and a taken name keeping the modal open.
+card's file rows, run as the file menu runs them, *Merge entire file
+with...* and *Copy path*'s submenu included; the link card's *Open external
+link* and *Copy URL*; the background's conditional *Undo* and the three
+quick settings rows, which the gear opens too: the snap rows write
+`canvas.json` through the Settings tab's path, both snap keys first
+(`options::snap_toggled`, tested against the bytes above), and *Read-only*
+is the view's alone, collapsing the menus and refusing every edit;
+*Convert to file...* as the *File name* modal (Save writes the card's text
+as the note, no newline added, and `Scene::replace_with_file_card` puts a
+file card with a fresh id in the text card's place, the edges rewired);
+*Add web page* (background, Ctrl+drag menu, and the `webpage` Ctrl+drag
+behavior) as an "Enter URL" prompt whose address becomes a link card; and
+the background's *Create group* as an `Untitled group`.
+
+**Listed but not built**, each marked: *Swap file...* on a file card, and on
+a Markdown one *Edit* (here and on the floating row), *Narrow to
+heading...* and *Narrow to block...* — what each writes was not observed,
+and Scoria's file card is a reading view; *Change URL...* (not observed) and
+*Reload page* (Scoria draws the address, not the page) on a link card;
+*Set background* on a group (what a pick in its suggester writes was not
+observed); every *Align* row on a single group (what they do to a group
+alone was not observed); *Arrange in a grid* over more than three nodes;
+the custom colour swatch, the eighth of *Set color* (Scoria has no colour
+picker for it). `Canvas::raise_selection` has no menu row, as observed.
+
+**Inferred rather than observed:** the read-only lists other than a text
+card's (each drops its editing rows); the list of a PDF or audio card (the
+image card's); *Copy path*'s three rows on a canvas card (every other file
+menu's: as Obsidian URL, from vault folder, from system root), opened by a
+click at the pointer rather than by a hover; the "Enter URL" prompt's rows (a
+field and Save) and the address taken as typed; where *Add web page*'s and
+the background *Create group*'s object goes — its corner where the menu was
+opened, as the background's *Add card* and *Add note from vault* put theirs,
+400 by 400 as every file, link or group card made from the menus is, the
+link card last in the array and the group before the first card; Escape on
+an *Edit label* field; a converted card keeping its colour, the note going
+beside the canvas, and a taken name keeping the modal open.
 
 ## Observed editing command behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -5654,6 +5689,90 @@ fresh vault; dragging the left handle 120 px wrote `"width": 419.50215911865234`
 removes it again. `app:toggle-left-sidebar`, `app:toggle-right-sidebar` and `app:toggle-ribbon`
 are the commands ("Toggle left sidebar", "Toggle right sidebar", "Toggle ribbon").
 
+## Observed Interface tab and view header actions, Obsidian 1.15.1
+
+Read on 2026-12-12 with `tools/obsidian-probe/interface-tab.mjs` (raw runs merged in
+`tools/obsidian-probe/results/2026-12-12-interface-tab.json`) on Obsidian 1.15.1 under Linux, in
+a private headless sway with a data directory and debugging port of its own, on a scratch vault.
+
+**The rows did not move since 1.14.4.** Settings → Interface is, in order: Show tab title bar
+(toggle), Show ribbon (toggle), **Ribbon menu configuration**, an **Advanced** heading, **Zoom
+level**, Native menus (toggle), Window frame style (dropdown) and **Open settings in new window**
+(toggle) — the eight `2026-10-20-frame-setting-key.json` listed. Window frame style's control
+now also holds a `button.mod-cta` "Relaunch", `display: none` until a pick is made. Settings
+opened in its own window (the row's default), titled "Settings - <vault> - Obsidian 1.15.1".
+
+**Ribbon menu configuration** ("Configure what commands appear in the ribbon menu.") is not a
+button and not a modal: it is a navigable row (`setting-item mod-navigable tappable`, a
+`lucide-chevron-right` in `.setting-item-chevron`), and a click opens a page inside Settings
+(`setting-page vertical-tab-content`) with a `setting-page-titlebar` — a
+`clickable-icon setting-page-back-button` and the title "Ribbon menu configuration" — over a
+`setting-group mod-list`: one `setting-item` per ribbon button in ribbon order, each its icon
+(`.setting-item-icon`), its name, and two `extra-setting-button`s, **Delete** (`lucide-x`) and
+**Drag to rearrange** (`mod-drag-handle`, `lucide-menu`). Delete took "Open quick switcher" off
+the ribbon at once and moved it to a second group headed **Other ribbon items**, where it is a
+`setting-item mod-action tappable` with its icon and name and no control. The write is
+`workspace.json`'s `left-ribbon.hiddenItems`, which on a fresh vault already lists every button
+as `"<plugin>:<name>": false` in ribbon order; Delete turned its entry to `true` and changed
+nothing else:
+
+```
+"left-ribbon": { "hiddenItems": { "switcher:Open quick switcher": true, "graph:Open graph view": false,
+  "canvas:Create new canvas": false, "daily-notes:Open today's daily note": false,
+  "templates:Insert template": false, "command-palette:Open command palette": false,
+  "bases:Create new base": false } }
+```
+
+The back button returns to the tab's rows. (Re-adding from Other ribbon items and the drag were
+not driven.) Scoria draws the row with its chevron but not the page, and marks it "not in Scoria
+yet"; its ribbon does hide the buttons `hiddenItems` marks `true`.
+
+**Zoom level** ("Controls the overall zoom level of the app.") is `input.slider[type=range]`
+`min="-2.5" max="3" step="0.5"` — the limits and step of Zoom in and Zoom out
+([[#Window zoom]]) — preceded by a **Restore default** `extra-setting-button`
+(`lucide-rotate-ccw`, `aria-disabled="true"` at 0) and a `span.slider-value` reading the factor
+1.2^level as a whole percentage:
+
+| Level | −2.5 | −2 | −1.5 | −1 | −0.5 | 0 | 0.5 | 1 | 1.5 | 2 | 2.5 | 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Shown | 63% | 69% | 76% | 83% | 91% | 100% | 110% | 120% | 131% | 144% | 158% | 173% |
+
+A pick set the vault window's `webFrame` zoom level to it at once (`devicePixelRatio` 1.2 at 1);
+0.25 snapped to 0.5, −5 to −2.5 and 5 to 3. **No file changed during the session**, neither under
+`.obsidian` nor in the data directory, and no local storage key: the level is the one the zoom
+commands set, kept in the window file at quit ([[#Window zoom]]). Running `window:zoom-in` with
+the tab open left the range where it was; reopening the tab showed the new level. Restore
+default from 1 went back to 0 (100%) and disabled itself. Scoria's row is a range over the same
+twelve levels showing the same percentages, and a pick goes through the zoom commands' setter.
+
+**Open settings in new window** ("Open settings in its own window instead of embedded in the
+app.") is on with no key. Turning it off wrote `app.json` `{"settingsPopoutWindow": false}`, and
+Settings then reopened as the modal in the vault window; turning it on again wrote
+`"settingsPopoutWindow": true` (the key stays) and Settings reopened in its own window. Scoria
+writes the key the same way and marks the row "not in Scoria yet": its Settings is always a
+window of its own, which is the setting on, and the embedded modal is not built.
+
+**More options on every leaf.** The view header's actions, on a leaf of each kind, are the
+Bookmark action (zero size, unbookmarked) and then, on a note only, the mode toggle
+(`lucide-book-open` editing, `lucide-edit-3` reading), and last **More options**
+(`clickable-icon view-action`, `lucide-more-vertical`, 28 by 24, `padding: 4px 6px`, at the
+header's right edge). The note, a canvas, a PDF, an image, an audio file, a video, a base, the
+graph and an empty tab all draw it, which settles the 2026-11-22 run that found none on a
+canvas and a PDF. Its menus (sections by `---`):
+
+- **a note, editing**: Backlinks in document · Reading view · Source mode --- Split right · Split
+  down · Open in new window --- Rename... · Move file to... · Bookmark... · Merge entire file
+  with... · Add file property · Export to PDF... --- Find... · Replace... --- Copy path --- Open
+  version history · Open linked view --- the three system rows --- --- Delete file. Reading view
+  drops Source mode, checks Reading view and disables Replace.... (No Publish current file and
+  no Start presentation here: the vault had neither plugin on.)
+- **a PDF, an image, an audio file, a video, a base**: Split right · Split down · Open in new
+  window --- Rename... · Move file to... · Bookmark... --- Copy path --- Open version history ·
+  Open linked view --- the three system rows --- --- Delete file.
+- **a canvas**: the same with **Export as image** (`lucide-image`, `action`) after Bookmark....
+- **the graph**: Split right · Split down --- Copy screenshot (`lucide-image`) · Bookmark....
+- **an empty tab**: Split right · Split down.
+
 ## Observed tab group behavior, Obsidian 1.14.4 (installer build 1.13.7)
 
 One CDP-driven run on 2026-10-20 (`tools/obsidian-probe/splits-bookmarks.mjs`,
@@ -9296,6 +9415,58 @@ acts on the vault window whichever window is active. The popout's own frame zoom
 (`electronWindow.setFrameZoomLevel(0.5)` on the popout — not a command) made its node read
 `"zoom": 0.5`: the key is that window's zoom level.
 
+### Window zoom with popouts open
+
+Observed 2026-12-12 on Obsidian 1.15.1 (Electron 43.1.0) for issue #73, in a private headless
+sway at scale 1 (so `devicePixelRatio` is the zoom factor), with its own data directory:
+`tools/obsidian-probe/popout-zoom.mjs`, results in
+`tools/obsidian-probe/results/2026-12-12-popout-zoom.json`. Each window's level was read three
+ways that always agreed: the renderer's `webFrame.getZoomLevel()`, the window's
+`devicePixelRatio`, and the main process's `webContents.getZoomLevel()` per `BrowserWindow`.
+
+**Every window has a level of its own; there is no one zoom for the vault.** Levels below are
+[vault window, P1, P2], P1 being Note B moved to a new window, P2 Note C moved later.
+
+| Step | Run from | Levels after |
+| --- | --- | --- |
+| start, P1 open | — | 0, 0 |
+| Zoom in | vault window active (a real click in its editor) | 0.5, 0 |
+| Zoom in | the same | 1, 0 |
+| Zoom out | the same | 0.5, 0 |
+| Reset zoom | the same | 0, 0 |
+| Zoom in, then a real click in P1 and 1.5 s | — | 0.5, 0 (P1 did not catch up) |
+| Zoom in ×2, Zoom out, Reset zoom | P1 active (`activeWindow` P1), by command id | 0.5, 1, 0.5, 0 for the vault window; P1 0 throughout |
+| Zoom in, Zoom in, Reset zoom | P1's own command palette (Ctrl+P in P1, typed, Enter) | 0.5, 1, 0 for the vault window; P1 0 throughout |
+| View ▸ Zoom In ×2, Zoom Out, Actual Size | the menu item clicked with P1 as the focused window | vault window 0 throughout; P1 0.5, 1, 0.5, 0 |
+| View ▸ Zoom In ×2 in P1, then Zoom in and Reset zoom by command | — | P1 stayed at 1; the vault window 0.5, then 0 |
+| Zoom in ×2, then Note C moved to a new window (P2) | vault window | 1, 0, **1** |
+| Zoom in, then Zoom out | vault window | 1.5, 0, 1, then 1, 0, 1 |
+| quit and relaunch (left at 1, 0, 1) | — | **1, 1, 1** |
+
+So:
+
+- **The three commands act on the vault window only**, from whichever window they are run —
+  by id or from a popout's own palette — and never change an open popout's level, not even
+  Reset zoom.
+- **The View menu's Zoom In / Zoom Out / Actual Size act on the window they are given**, a popout
+  included, in the same half steps. Their accelerators are Ctrl+= / Ctrl+- / Ctrl+0
+  ([[#The application menu]]), and Electron hands an accelerator's item the focused window, so a
+  key pressed in a popout zooms that popout. The headless compositor reports no focused window,
+  so the probe passed the popout to the item itself; a real key press in a popout was not seen.
+- **A popout opens at the vault window's level of the moment** (P2 at 1, the vault window being
+  at 1) and keeps it afterwards: it does not follow the vault window's later steps.
+- **A popout's `zoom` in `workspace.json`** (its `floating` → `window` node) **is that popout's own
+  level**: P1 `0` and P2 `1` while the vault window was at 1. The width and height beside it are the
+  desktop's pixels, not the zoomed page's: P2 at level 1 recorded a width of 530 where P1 at 0
+  recorded 529, both tiled side by side.
+- **After a relaunch every popout comes back at the vault window's level**, not at the `zoom` its
+  node recorded: P1, recorded at 0, came back at 1, and the next save wrote its node's `zoom` as 1
+  ([[#App reload]] saw the same: a reopened popout took the vault window's level).
+- **Where it is kept**: the vault window's level in the data directory's `<vault id>.json` only,
+  written at quit (`null` all session, then `"zoom":1`), and nothing in Chromium's `Preferences`
+  (no `partition` zoom map, no `default_zoom_level`). A popout's level is kept nowhere that
+  outlives it: the node's `zoom` is written but not read back.
+
 ### Toggle window always on top
 
 A check command that is **not offered in the vault window** (active window the vault window) and
@@ -9496,6 +9667,34 @@ what an Electron app such as Obsidian follows unless it opts out.
   its arguments named.
 - OBSERVE: whether Obsidian 1.15 on macOS stays in the Dock after its last window closes, and
   what a click on the Dock icon brings back (the last vault, or the vault chooser).
+
+### Keys on macOS
+
+Not probed in Obsidian on a Mac; written for GitHub issue #84 from Obsidian's `Mod` (Cmd on macOS,
+Ctrl elsewhere) and from CodeMirror's standard keymap, which is Obsidian's editor's.
+
+- **Command hotkeys** already followed the platform: a default or `hotkeys.json` `Mod` binds Cmd
+  on macOS, a literal `Ctrl` binds Ctrl and `Meta` the Cmd key on every platform. Ctrl+Tab and
+  Ctrl+PageDown stay Ctrl on a Mac, as Obsidian registers them with `Ctrl`.
+- **The views' own keys were Ctrl on every platform** (the editor's and every text field's
+  clipboard, undo and select all, the reading view's, the canvas's, a base's cells, the PDF's
+  Ctrl+F and Ctrl+C, the graph's zoom, Quit), so on a Mac Cmd+C did nothing and Ctrl+C copied.
+  They are `Mod` now: Cmd on macOS, unchanged elsewhere.
+- **The editor on macOS**: Option+Left/Right a word (with Shift to select, Option+Backspace and
+  Option+Delete to delete one), Cmd+Left/Right the line's ends, Cmd+Up/Down the document's,
+  Cmd+Backspace the line before the caret and Cmd+Delete the line after it; redo is Cmd+Shift+Z
+  alone (Ctrl+Y and Ctrl+Shift+Z are Windows' and Linux's); and the Mac's Emacs-style keys,
+  Ctrl+A/E (line start and end), Ctrl+B/F/P/N, Ctrl+D, Ctrl+H and Ctrl+K (delete to the line's
+  end). A text field takes the same moves; it swallows Cmd+E (Mod+E, see
+  [[#Ctrl+E inside a text input does nothing]]) and Ctrl+E is its End. Vim's normal mode keeps
+  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's.
+- **Mod+click** on a link in the editor is Cmd+click on a Mac, where Ctrl+click is a right click.
+- **Labels** on macOS are the Mac's notation, the modifiers as symbols in Apple's order and run
+  together with the key: `⇧⌘F`, `⌥⌘←`, `⌃⇥`, `⌘↩`. Elsewhere they stay `Ctrl + Shift + F`.
+- OBSERVE: how Obsidian on a Mac draws a hotkey in the palette and the Hotkeys tab (symbols,
+  spacing, order); whether its Files view deletes on Cmd+Backspace; whether the setting strings
+  that say Ctrl ("Require Ctrl to trigger page preview on hover", "Default Ctrl + Drag behavior",
+  "Ctrl + Scroll") read Cmd there, and whether Quick font size takes Cmd+wheel.
 
 ### Not settled: app and window commands
 - **`app:open-file` with a path chosen**, settled 2026-11-09 by a stub at the main process's
@@ -11714,7 +11913,8 @@ with its extension).
 - the **tab header** menu on a canvas tab and a PDF tab (on the note's tab the hover missed, but
   the 2026-11-09 record has the submenu there too, [[#Observed tab header menu and pinned tabs, Obsidian 1.15.0]]);
 - the **view header**'s More options on a note (on the canvas and the PDF leaf the script found
-  no More options button and read nothing);
+  no More options button and read nothing; the 2026-12-12 run found it on both,
+  [[#Observed Interface tab and view header actions, Obsidian 1.15.1]]);
 - a **wikilink's editor menu**, in Live Preview and in Source mode alike, on `[[One]]`: the
   rows act on the linked note (`…&file=search%2FOne`, `search/One`, `<vault>/search/One.md`);
 - a **reading-view link**'s menu: Open in new tab, Open to the right, Open in new window, ---,

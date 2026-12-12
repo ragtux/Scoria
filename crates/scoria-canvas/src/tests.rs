@@ -315,6 +315,58 @@ fn fit_nodes_frames_their_bounds_and_is_none_for_none() {
 }
 
 #[test]
+fn open_fit_waits_for_a_size_with_area() {
+    let mut fit = OpenFit::default();
+    let none = Viewport::default();
+    // A frame laid out with no height, or none at all, is not framed:
+    // fitting it would frame the content into one pixel (zoom -4).
+    assert!(!fit.needs_fit((0.0, 0.0), none));
+    assert!(!fit.needs_fit((706.0, 0.0), none));
+    assert!(!fit.needs_fit((0.0, 770.0), none));
+    assert!(!fit.needs_fit((f64::NAN, 770.0), none));
+    assert_eq!(fit, OpenFit::Pending);
+    assert!(fit.needs_fit((706.0, 770.0), none));
+}
+
+#[test]
+fn open_fit_follows_the_size_until_the_view_is_moved() {
+    let rect = Rect::new(-760.0, -300.0, 2100.0, 760.0);
+    let mut fit = OpenFit::default();
+    let frame = |fit: &mut OpenFit, size: (f64, f64), vp: Viewport| {
+        if fit.needs_fit(size, vp) {
+            let vp = Viewport::fit(rect, size, 40.0);
+            fit.fitted(size, vp);
+            vp
+        } else {
+            vp
+        }
+    };
+    // A provisional first frame, then the pane's real size: the second
+    // fit replaces the first rather than keeping its zoom.
+    let first = frame(&mut fit, (300.0, 200.0), Viewport::default());
+    let real = frame(&mut fit, (706.0, 770.0), first);
+    assert_eq!(real, Viewport::fit(rect, (706.0, 770.0), 40.0));
+    assert!(real.zoom > first.zoom);
+    // The same size again frames nothing new.
+    assert!(!fit.needs_fit((706.0, 770.0), real));
+    // A wheel zoom moves the view: from then on a resize keeps it.
+    let mut moved = real;
+    moved.zoom_step(-0.5, (706.0, 770.0));
+    assert_eq!(frame(&mut fit, (900.0, 770.0), moved), moved);
+    assert_eq!(fit, OpenFit::Settled);
+}
+
+#[test]
+fn open_fit_settled_stays_settled() {
+    let mut fit = OpenFit::default();
+    fit.fitted((706.0, 770.0), Viewport::default());
+    // A press on the canvas, or the leaf's recorded view, settles it.
+    fit.settle();
+    assert!(!fit.needs_fit((900.0, 770.0), Viewport::default()));
+    assert_eq!(fit, OpenFit::Settled);
+}
+
+#[test]
 fn visible_is_the_canvas_rectangle_the_view_shows() {
     let size = (800.0, 600.0);
     assert_eq!(
@@ -2175,6 +2227,34 @@ fn align_matches_obsidians_numbers_for_the_probes_three_cards() {
     for (how, want) in table {
         assert_eq!(aligned(how), want.to_vec(), "{how:?}");
     }
+}
+
+/// *Arrange in a grid* on the probe's three cards came out identical to
+/// the column, and was one undo step like the rest. With more cards its
+/// shape is unobserved, so nothing moves and nothing is recorded.
+#[test]
+fn arrange_in_a_grid_is_the_column_as_far_as_it_was_observed() {
+    assert_eq!(aligned(Align::Grid), aligned(Align::Column));
+    assert_eq!(
+        aligned(Align::Grid),
+        vec![
+            (2600., 0., 160., 80.),
+            (2600., 100., 240., 60.),
+            (2600., 180., 120., 140.),
+        ]
+    );
+    let mut scene = align_fixture();
+    scene
+        .canvas
+        .nodes
+        .push(card("a4", 3000.0, 600.0, 50.0, 50.0));
+    scene.selection.nodes.push("a4".into());
+    let before = scene.canvas.clone();
+    scene.begin();
+    scene.align_selection(Align::Grid);
+    scene.commit();
+    assert_eq!(scene.canvas, before);
+    assert!(!scene.can_undo());
 }
 
 #[test]

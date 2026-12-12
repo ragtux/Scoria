@@ -71,6 +71,7 @@ are the ones that change how Scoria behaves:
 | Themes, CSS snippets | `cssTheme`, `enabledCssSnippets` | The custom properties they set, such as colors; their other rules are ignored |
 | Fonts | `interfaceFontFamily`, `textFontFamily`, `monospaceFontFamily` | Typography |
 | Font size | `baseFontSize` | The text size. It is only the starting size, and the one you set is kept in [Scoria's own folder](/docs/app/window/) |
+| Zoom level | none: kept with the window | The vault window's zoom, the one **Zoom in**, **Zoom out** and **Reset zoom** set, shown as a percentage from 63% to 173%; kept in [Scoria's own folder](/docs/app/window/), as Obsidian keeps it outside the vault |
 
 So are auto-pairing of brackets and of Markdown (`autoPairBrackets`, `autoPairMarkdown`),
 which take effect on the next keystroke without reopening the note.
@@ -88,6 +89,12 @@ expression (`/daily-.*/`), and neither cares about case. Excluded files disappea
 the graph, unlinked mentions, the Tags pane's counts and Bases, and come last, muted, in the
 quick switcher and link autocompletion; links to them still resolve and linked mentions still
 list them. Deleting the last rule writes `null`, as Obsidian does.
+
+**Ribbon menu configuration** is drawn but its page is not yet: rearranging and removing
+ribbon buttons there is Obsidian's only, though Scoria hides the buttons it lists as removed
+(`left-ribbon` in `workspace.json`). **Open settings in new window** writes
+`settingsPopoutWindow` for Obsidian; Scoria always opens Settings in a window of its own,
+which is that setting turned on, and does not yet offer it embedded in the vault window.
 
 A few settings are **shown but not yet acted on**. They are read from your configuration and displayed
 truthfully, and changing one still writes the key for Obsidian to honor; the behavior behind
@@ -146,7 +153,7 @@ experiment in builds from source: its row has a working toggle and says what the
 Some settings are absent rather than disabled, because the specification does not yet record
 the `app.json` key behind them — and inventing a key would be worse than omitting the row.
 These include: the default file to open, deleting attachments with their note, Mermaid
-support, zoom level, and URI callbacks. Obsidian's Keychain tab is also not shown.
+support, and URI callbacks. Obsidian's Keychain tab is also not shown.
 
 ## Unknown keys are safe
 

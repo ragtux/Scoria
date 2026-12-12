@@ -3,10 +3,14 @@
 //! or at a button (the floating row's submenus, the quick settings).
 //!
 //! This is the mechanism only. What each menu holds is
-//! `scoria_canvas::menus`, Obsidian 1.14.5's lists as observed less the
-//! rows Scoria cannot carry out. Every button names an item id that
+//! `scoria_canvas::menus`: Obsidian 1.14.5's lists as observed on
+//! 2026-10-25, row for row (`docs/scoria/Specification.md`, "Observed canvas
+//! menu behavior"). Every button names an item id that
 //! [`CanvasView::menu_pick`] dispatches on, so a menu's contents are a
-//! `Vec` of items and nothing else.
+//! `Vec` of items and nothing else. A row Scoria does not carry out yet —
+//! most were never observed doing anything — is drawn greyed, with
+//! [`NOT_YET`] in its tooltip, and a click on it does nothing; a row that
+//! opens a submenu carries a chevron.
 
 use crate::assets::icon;
 use crate::canvas::view::CanvasView;
@@ -28,6 +32,10 @@ pub const ICON_BUTTON: f32 = 32.0;
 /// Gap between buttons and the row's padding.
 pub const ICON_GAP: f32 = 0.0;
 pub const ICON_PAD: f32 = 0.0;
+
+/// What a row or button Scoria lists but does not carry out says, the tag
+/// the Settings modal puts on a setting Scoria does not read.
+pub const NOT_YET: &str = "not in Scoria yet";
 
 /// The width an icon row of `n` buttons takes.
 pub fn icon_row_width(n: usize) -> f32 {
@@ -93,16 +101,22 @@ pub fn icon_row(
     for (ix, item) in items.iter().enumerate() {
         let id = item.id;
         let group: SharedString = format!("{prefix}-{ix}").into();
-        row = row.child(
-            div()
-                .id((prefix, ix))
-                .group(group.clone())
-                .w(px(ICON_BUTTON))
-                .h(px(ICON_BUTTON))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_sm()
+        let button = div()
+            .id((prefix, ix))
+            .group(group.clone())
+            .w(px(ICON_BUTTON))
+            .h(px(ICON_BUTTON))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_sm();
+        // Not built: greyed, no hover, the tooltip says so, a click is lost.
+        let button = if item.not_yet {
+            button
+                .tooltip(tooltip(format!("{}\n({NOT_YET})", item.label)))
+                .child(icon(item.icon, crate::theme::ICON_SIZE, t.text_faint))
+        } else {
+            button
                 .cursor_pointer()
                 .hover(|s| s.bg(t.background_modifier_hover))
                 .tooltip(tooltip(item.label))
@@ -114,8 +128,9 @@ pub fn icon_row(
                             s.opacity(t.icon_opacity_hover)
                                 .text_color(t.icon_color_hover)
                         }),
-                ),
-        );
+                )
+        };
+        row = row.child(button);
     }
     row
 }
@@ -156,29 +171,39 @@ pub fn context_menu(
             );
             continue;
         }
-        list = list.child(
-            div()
-                .id(("canvas-context-item", ix))
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_4()
-                .px_3()
-                .py_1()
-                .cursor_pointer()
+        let row = div()
+            .id(("canvas-context-item", ix))
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .px_3()
+            .py_1()
+            .child(item.label)
+            // `mod-checked`: a `lucide-check` after the title.
+            .children(
+                item.checked
+                    .then(|| icon("check", 14.0, theme.tokens.text_normal)),
+            )
+            .children(
+                item.submenu
+                    .then(|| icon("chevron-right", 14.0, theme.tokens.text_muted)),
+            );
+        // Not built: greyed like Obsidian's `is-disabled`, no hover, the
+        // tooltip says why, and a click neither closes the list nor acts.
+        let row = if item.not_yet {
+            row.text_color(theme.tokens.text_faint)
+                .tooltip(tooltip(NOT_YET))
+        } else {
+            row.cursor_pointer()
                 .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.close_context_menu(cx);
                     this.menu_pick(id, window, cx);
                 }))
-                .child(item.label)
-                // `mod-checked`: a `lucide-check` after the title.
-                .children(
-                    item.checked
-                        .then(|| icon("check", 14.0, theme.tokens.text_normal)),
-                ),
-        );
+        };
+        list = list.child(row);
     }
     deferred(
         anchored()

@@ -46,19 +46,11 @@ pub fn bind_keys(cx: &mut App) {
     let confirm = Some("NoteComposerConfirm");
     cx.bind_keys([
         KeyBinding::new("shift-enter", AtTop, prompt),
-        KeyBinding::new(
-            if cfg!(target_os = "macos") {
-                "cmd-enter"
-            } else {
-                "ctrl-enter"
-            },
-            CreateNew,
-            prompt,
-        ),
         KeyBinding::new("enter", ConfirmMerge, confirm),
         KeyBinding::new("escape", CancelMerge, confirm),
         KeyBinding::new("space", ToggleDontAsk, confirm),
     ]);
+    crate::keys::bind(cx, vec![crate::keys::key("mod-enter", CreateNew, prompt)]);
 }
 
 /// Which command opened the prompt: the second instruction differs.

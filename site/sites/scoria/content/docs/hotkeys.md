@@ -46,7 +46,14 @@ An empty list, as on `graph:open` above, unbinds the command.
 
 A binding is shown the way Obsidian shows it: `Ctrl + Shift + F`, `Ctrl + Alt + ←`.
 Modifiers are in Obsidian's order, arrow keys are arrows, and a single letter is
-capitalised.
+capitalised. On macOS a binding is shown in the Mac's own notation, its modifiers as
+symbols in Apple's order: `⇧⌘F`, `⌥⌘←`, `⌃⇥`.
+
+The keys that are not commands — copy, paste, undo, select all, moving by word and by line —
+follow the platform too. On macOS they are Cmd+C, Cmd+V, Cmd+Z and Cmd+Shift+Z to redo,
+Cmd+A, Option+arrow for a word and Cmd+arrow for a line. The editor also takes the Mac's
+Emacs-style Ctrl keys (Ctrl+A and Ctrl+E for the line's ends, Ctrl+K to delete to its end,
+Ctrl+B, F, P, N, D and H), and a text field Ctrl+A, E, B, F, D and H.
 
 ## The Hotkeys tab
 

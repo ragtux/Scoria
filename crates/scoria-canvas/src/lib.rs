@@ -320,6 +320,59 @@ impl Viewport {
     }
 }
 
+/// The fit a canvas opens with when its leaf records no `viewState`:
+/// Obsidian queues a zoom to fit until the view has a size. A view's
+/// first frames need not have its final size — a pane laid out before its
+/// window or its docks have settled, or with no height yet — so the fit
+/// waits for a size with area and is made again whenever the size changes,
+/// until the viewport is moved away from it or [`OpenFit::settle`] is
+/// called. A fit made against a provisional size would otherwise stay: a
+/// view with no height frames the content into one pixel, which the zoom
+/// clamps to 1/16.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum OpenFit {
+    /// Nothing has placed the view yet.
+    #[default]
+    Pending,
+    /// Framed for `size`, which gave `viewport`.
+    Fitted {
+        size: (f64, f64),
+        viewport: Viewport,
+    },
+    /// The viewport is the leaf's or the reader's: sizes no longer move it.
+    Settled,
+}
+
+impl OpenFit {
+    /// Whether a view now `size` logical pixels, looking through
+    /// `current`, should frame its content this frame. A viewport no longer
+    /// the one the fit gave settles it first.
+    pub fn needs_fit(&mut self, size: (f64, f64), current: Viewport) -> bool {
+        if let OpenFit::Fitted { viewport, .. } = *self {
+            if viewport != current {
+                *self = OpenFit::Settled;
+            }
+        }
+        let has_area = size.0.is_finite() && size.1.is_finite() && size.0 > 0.0 && size.1 > 0.0;
+        has_area
+            && match *self {
+                OpenFit::Pending => true,
+                OpenFit::Fitted { size: fitted, .. } => fitted != size,
+                OpenFit::Settled => false,
+            }
+    }
+
+    /// Records the fit just made for `size`.
+    pub fn fitted(&mut self, size: (f64, f64), viewport: Viewport) {
+        *self = OpenFit::Fitted { size, viewport };
+    }
+
+    /// The reader has taken the view: no size frames it again.
+    pub fn settle(&mut self) {
+        *self = OpenFit::Settled;
+    }
+}
+
 // ---- colours -----------------------------------------------------------------
 
 /// What a node's or edge's `color` means: one of Obsidian's six presets,
@@ -610,10 +663,11 @@ impl Direction {
     }
 }
 
-/// The rows of the *Align* submenu that Scoria carries out, observed on
-/// three cards in 1.14.5 (2026-10-25, `align-geometry`). *Arrange in a
-/// grid* is not here: with three cards it was identical to the column, so
-/// its rule for more cards is not known.
+/// The thirteen rows of the *Align* submenu, observed on three cards in
+/// 1.14.5 (2026-10-25, `align-geometry`). *Arrange in a grid* is carried
+/// out only as far as it was observed: with three cards (or fewer) it is the
+/// column; its shape rule for more cards is not known, and
+/// [`Scene::align_selection`] leaves such a selection where it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Align {
     Left,
@@ -624,6 +678,7 @@ pub enum Align {
     Bottom,
     Row,
     Column,
+    Grid,
     DistributeHorizontal,
     DistributeVertical,
     JustifyHorizontal,
@@ -632,6 +687,10 @@ pub enum Align {
 
 /// The gap *Arrange in a row* and *in a column* leave between cards.
 pub const ARRANGE_GAP: f64 = 20.0;
+
+/// The most nodes *Arrange in a grid* was observed on: three, laid out as
+/// the column. Beyond this its shape is not known.
+pub const GRID_OBSERVED_UP_TO: usize = 3;
 
 // ---- hit testing --------------------------------------------------------------
 
@@ -1272,6 +1331,9 @@ impl Scene {
     ///   box; *center/middle*: every card centred on the box's centre line.
     /// - *Arrange in a row/column*: from the box's top left corner, in the
     ///   canvas file's node order (not by position), [`ARRANGE_GAP`] apart.
+    /// - *Arrange in a grid*: the column, for up to
+    ///   [`GRID_OBSERVED_UP_TO`] nodes; with more, nothing moves (its shape
+    ///   rule is unobserved, and the menu marks the row not built).
     /// - *Distribute*: the cards in order of their left (top) side, the first
     ///   at the box's left (top) and the last against its right (bottom),
     ///   the gaps between them equal — negative when the cards are wider
@@ -1285,6 +1347,11 @@ impl Scene {
             .collect();
         let Some(b) = bounds(ixs.iter().map(|&i| &self.canvas.nodes[i])) else {
             return;
+        };
+        let how = match how {
+            Align::Grid if ixs.len() > GRID_OBSERVED_UP_TO => return,
+            Align::Grid => Align::Column,
+            how => how,
         };
         let centre = b.center();
         let nodes = &mut self.canvas.nodes;
@@ -1311,7 +1378,7 @@ impl Scene {
                     x += nodes[i].width + ARRANGE_GAP;
                 }
             }
-            Align::Column => {
+            Align::Column | Align::Grid => {
                 let mut y = b.y;
                 for &i in &ixs {
                     nodes[i].x = b.x;

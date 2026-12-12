@@ -149,6 +149,23 @@ impl Options {
     }
 }
 
+/// *Snap to grid* (`grid`) or *Snap to objects* from the quick settings:
+/// `config` with that setting flipped and every other key, unknown ones
+/// included, kept. Both snap rows are app-wide and persist; the writer adds
+/// the other snap key ([`CanvasConfig::with_snap_keys`]), which is how
+/// turning *Snap to grid* off in a vault with no `canvas.json` made
+/// `{"snapToObjects": true, "snapToGrid": false}` (1.14.5, 2026-10-25).
+pub fn snap_toggled(config: &CanvasConfig, grid: bool) -> CanvasConfig {
+    let options = Options::from_config(config);
+    let mut next = config.clone();
+    if grid {
+        next.snap_to_grid = Some(!options.snap_to_grid);
+    } else {
+        next.snap_to_objects = Some(!options.snap_to_objects);
+    }
+    next
+}
+
 // ---- snapping to objects -------------------------------------------------------
 //
 // A card offers three vertical lines (left, centre, right) and three

@@ -18,7 +18,7 @@ use crate::assets::icon;
 use crate::canvas::cards::{Cards, TaskOrigin};
 use crate::canvas::menu::{self, ListItem};
 use crate::editor::{Editor, EditorEvent};
-use crate::file_menu::Pick;
+use crate::file_menu::{CopyAs, Pick};
 use crate::reading::TaskMarker;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
@@ -26,17 +26,18 @@ use crate::workspace::VaultState;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, Anchor, AnyElement, App,
     AvailableSpace, Bounds, ClipboardItem, Context, Corners, CursorStyle, DispatchPhase, Edges,
-    Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyBinding, KeyDownEvent,
-    KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent,
-    Pixels, Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
+    Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, KeyDownEvent, KeyUpEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent, Pixels,
+    Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
 use scoria_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
-    hit_node, nodes_in, side_normal, visible_nodes, Color, Handle, Point as CPoint, Rect, Scene,
-    Selection, Viewport, ARROW, BORDER_WIDTH, CARD_RADIUS, EDGE_HIT, EDGE_TOLERANCE, EDGE_WIDTH,
-    HANDLE, MIN_NODE, NUDGE, NUDGE_LARGE, WHEEL_ZOOM, ZOOM_MAX, ZOOM_MIN, ZOOM_THRESHOLD,
+    hit_node, nodes_in, side_normal, visible_nodes, Color, Handle, OpenFit, Point as CPoint, Rect,
+    Scene, Selection, Viewport, ARROW, BORDER_WIDTH, CARD_RADIUS, EDGE_HIT, EDGE_TOLERANCE,
+    EDGE_WIDTH, HANDLE, MIN_NODE, NUDGE, NUDGE_LARGE, WHEEL_ZOOM, ZOOM_MAX, ZOOM_MIN,
+    ZOOM_THRESHOLD,
 };
 use scoria_formats::canvas::{Canvas, Edge, Node, NodeType, Side};
 use serde_json::{json, Value};
@@ -139,34 +140,42 @@ actions!(
 /// view's own, beneath the workspace's, so Ctrl+Z here undoes a card move
 /// rather than reaching the editor's undo command.
 pub fn bind_keys(cx: &mut App) {
+    crate::keys::bind(cx, keys());
+}
+
+/// The canvas's keys for every platform (see [`crate::keys`]). Observed as
+/// Ctrl on Linux; the chords are Mod's, Cmd on macOS, where redo is
+/// Cmd+Shift+Z alone.
+pub(crate) fn keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
     let ctx = Some("CanvasView");
-    cx.bind_keys([
-        KeyBinding::new("delete", DeleteSelection, ctx),
-        KeyBinding::new("backspace", DeleteSelection, ctx),
-        KeyBinding::new("ctrl-a", SelectAll, ctx),
-        KeyBinding::new("ctrl-z", Undo, ctx),
-        KeyBinding::new("ctrl-shift-z", Redo, ctx),
-        KeyBinding::new("ctrl-y", Redo, ctx),
-        KeyBinding::new("escape", ClearSelection, ctx),
-        KeyBinding::new("ctrl-=", ZoomIn, ctx),
-        KeyBinding::new("ctrl--", ZoomOut, ctx),
-        KeyBinding::new("ctrl-0", ResetZoom, ctx),
-        KeyBinding::new("shift-1", ZoomToFit, ctx),
-        KeyBinding::new("shift-2", ZoomToSelection, ctx),
-        KeyBinding::new("ctrl-c", Copy, ctx),
-        KeyBinding::new("ctrl-x", Cut, ctx),
-        KeyBinding::new("ctrl-v", Paste, ctx),
-        KeyBinding::new("ctrl-g", GroupSelection, ctx),
-        KeyBinding::new("left", NudgeLeft, ctx),
-        KeyBinding::new("right", NudgeRight, ctx),
-        KeyBinding::new("up", NudgeUp, ctx),
-        KeyBinding::new("down", NudgeDown, ctx),
-        KeyBinding::new("shift-left", NudgeLeftFar, ctx),
-        KeyBinding::new("shift-right", NudgeRightFar, ctx),
-        KeyBinding::new("shift-up", NudgeUpFar, ctx),
-        KeyBinding::new("shift-down", NudgeDownFar, ctx),
-        KeyBinding::new("enter", EditSelected, ctx),
-    ]);
+    vec![
+        key("delete", DeleteSelection, ctx),
+        key("backspace", DeleteSelection, ctx),
+        key("mod-a", SelectAll, ctx),
+        key("mod-z", Undo, ctx),
+        key("mod-shift-z", Redo, ctx),
+        key("pc:ctrl-y", Redo, ctx),
+        key("escape", ClearSelection, ctx),
+        key("mod-=", ZoomIn, ctx),
+        key("mod--", ZoomOut, ctx),
+        key("mod-0", ResetZoom, ctx),
+        key("shift-1", ZoomToFit, ctx),
+        key("shift-2", ZoomToSelection, ctx),
+        key("mod-c", Copy, ctx),
+        key("mod-x", Cut, ctx),
+        key("mod-v", Paste, ctx),
+        key("mod-g", GroupSelection, ctx),
+        key("left", NudgeLeft, ctx),
+        key("right", NudgeRight, ctx),
+        key("up", NudgeUp, ctx),
+        key("down", NudgeDown, ctx),
+        key("shift-left", NudgeLeftFar, ctx),
+        key("shift-right", NudgeRightFar, ctx),
+        key("shift-up", NudgeUpFar, ctx),
+        key("shift-down", NudgeDownFar, ctx),
+        key("enter", EditSelected, ctx),
+    ]
 }
 
 // ---- state --------------------------------------------------------------------
@@ -195,6 +204,9 @@ pub enum CanvasEvent {
     /// Move file to..., Bookmark..., the open and reveal rows): the
     /// workspace runs it as its file menu runs the same row.
     FileAction(String, Pick),
+    /// "Add web page": the workspace asks for the address ("Enter URL")
+    /// and hands it back to [`CanvasView::add_link_card`].
+    AddWebPage,
 }
 
 /// Which files a vault pick offers.
@@ -270,10 +282,10 @@ pub struct CanvasView {
     /// Why the file could not be drawn, shown in place of the canvas.
     error: Option<String>,
     viewport: Viewport,
-    /// False until the viewport has been set — from the leaf's `viewState`
-    /// or a fit around the content, which needs the element's size and so
-    /// waits for the first prepaint.
-    framed: bool,
+    /// Whether the viewport is still the fit a canvas opens with, which
+    /// needs the element's size and so waits for prepaint, or has been set
+    /// from the leaf's `viewState` or by the reader.
+    open_fit: OpenFit,
     bounds: Bounds<Pixels>,
     focus_handle: FocusHandle,
     state: Option<Arc<VaultState>>,
@@ -359,12 +371,14 @@ enum Hit {
 }
 
 /// A list opened from a button rather than by a right click: the floating
-/// row's two submenus and the gear's quick settings.
+/// row's two submenus, the gear's quick settings, and a file card's *Copy
+/// path* submenu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Popup {
     Direction,
     Align,
     QuickSettings,
+    CopyPath,
 }
 
 /// The label an "Edit label" is typing into.
@@ -423,7 +437,7 @@ impl CanvasView {
             saved_text: String::new(),
             error: None,
             viewport: Viewport::default(),
-            framed: false,
+            open_fit: OpenFit::Pending,
             bounds: Bounds::default(),
             focus_handle: cx.focus_handle(),
             state: None,
@@ -499,9 +513,11 @@ impl CanvasView {
                 self.pending_rect = Some(rect);
                 cx.emit(CanvasEvent::PickFile(FilePick::Media));
             }
-            // Obsidian asks for a URL ("Enter URL"); Scoria has no web page
-            // card to make yet, so the rectangle goes unused.
-            ModDrag::Webpage => cx.notify(),
+            // The "Enter URL" prompt; the link card fills the rectangle.
+            ModDrag::Webpage => {
+                self.pending_rect = Some(rect);
+                cx.emit(CanvasEvent::AddWebPage);
+            }
         }
     }
 
@@ -583,7 +599,6 @@ impl CanvasView {
         self.viewport =
             Viewport::fit_nodes(self.scene.canvas.nodes.iter(), self.size(), FIT_PADDING)
                 .unwrap_or_default();
-        self.framed = true;
     }
 
     fn fit_selection(&mut self) {
@@ -638,6 +653,7 @@ impl CanvasView {
 
     /// Something changed in the scene: the workspace starts its save timer.
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.open_fit.settle();
         if self.scene.is_dirty() {
             cx.emit(CanvasEvent::Edited);
         }
@@ -993,6 +1009,48 @@ impl CanvasView {
         self.edited(cx);
     }
 
+    /// "Add web page", once the workspace has the address: a link card
+    /// filling the rectangle a Ctrl+drag drew, with its corner where the
+    /// background menu was opened, or in the middle of the view; 400 by 400
+    /// as every card made from the menus is. It goes on top (last in the
+    /// array): where Obsidian writes it was not observed.
+    pub fn add_link_card(&mut self, url: &str, cx: &mut Context<Self>) {
+        let rect = self.pending_rect.take();
+        let point = self.pending_point.take();
+        self.scene.begin();
+        match (rect, point) {
+            (Some(rect), _) => {
+                let id = self.scene.add_link_card(CPoint::new(rect.x, rect.y), url);
+                self.scene.set_node_rect(&id, at_least_min(rect));
+            }
+            (None, Some(at)) => {
+                self.scene
+                    .add_link_card(CPoint::new(at.x.round(), at.y.round()), url);
+            }
+            (None, None) => {
+                let (w, h) = scoria_canvas::DEFAULT_FILE_CARD;
+                let c = self.viewport.to_canvas(
+                    CPoint::new(self.size().0 / 2.0, self.size().1 / 2.0),
+                    self.size(),
+                );
+                self.scene.add_link_card(
+                    CPoint::new((c.x - w / 2.0).round(), (c.y - h / 2.0).round()),
+                    url,
+                );
+            }
+        }
+        self.scene.commit();
+        self.edited(cx);
+    }
+
+    /// A prompt the canvas asked for was dismissed: what it would have
+    /// placed is forgotten.
+    pub fn cancel_pending(&mut self, cx: &mut Context<Self>) {
+        self.pending_rect = None;
+        self.pending_point = None;
+        cx.notify();
+    }
+
     /// `canvas:jump-to-group`: frames the group and selects it.
     pub fn jump_to_group(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.scene.node(id).is_none() {
@@ -1148,8 +1206,9 @@ impl CanvasView {
     fn popup_items(&self, popup: Popup) -> Vec<ListItem> {
         match popup {
             Popup::Direction => menu_lists::direction_list(self.scene.selection_direction()),
-            Popup::Align => menu_lists::align_list(),
+            Popup::Align => menu_lists::align_list(&self.scene),
             Popup::QuickSettings => menu_lists::quick_settings(self.menu_state()),
+            Popup::CopyPath => menu_lists::copy_path_list(),
         }
     }
 
@@ -1190,13 +1249,7 @@ impl CanvasView {
         let Some(state) = self.state.clone() else {
             return;
         };
-        let mut next = state.canvas_options().clone();
-        let options = Options::from_config(&next);
-        if grid {
-            next.snap_to_grid = Some(!options.snap_to_grid);
-        } else {
-            next.snap_to_objects = Some(!options.snap_to_objects);
-        }
+        let next = canvas_options::snap_toggled(&state.canvas_options(), grid);
         if let Err(err) = state.apply_setting(&crate::settings::SettingChange::Canvas(next)) {
             eprintln!("canvas.json: {err}");
         }
@@ -1233,6 +1286,11 @@ impl CanvasView {
                 | "default-app"
                 | "system-explorer"
                 | "reveal"
+                | "merge"
+                | "copy-path"
+                | menu_lists::COPY_PATH_URL
+                | menu_lists::COPY_PATH_VAULT
+                | menu_lists::COPY_PATH_SYSTEM
                 | "open-link"
                 | "copy-url"
                 | "snap-grid"
@@ -1267,9 +1325,14 @@ impl CanvasView {
             "default-app" => Some(Pick::OpenInDefaultApp),
             "system-explorer" => Some(Pick::ShowInSystemExplorer),
             "reveal" => Some(Pick::RevealInNavigation),
+            "merge" => Some(Pick::MergeWith),
+            menu_lists::COPY_PATH_URL => Some(Pick::CopyPathAs(CopyAs::ObsidianUrl)),
+            menu_lists::COPY_PATH_VAULT => Some(Pick::CopyPathAs(CopyAs::VaultFolder)),
+            menu_lists::COPY_PATH_SYSTEM => Some(Pick::CopyPathAs(CopyAs::SystemRoot)),
             _ => None,
         };
         if let Some(pick) = file_pick {
+            self.popup = None;
             if let Some(file) = self.selected_target().and_then(|n| n.file.clone()) {
                 cx.emit(CanvasEvent::FileAction(file, pick));
             }
@@ -1295,6 +1358,12 @@ impl CanvasView {
                 }
             }
             "direction" => self.open_row_popup(id, Popup::Direction, cx),
+            // Copy path's submenu, at the pointer that picked the row.
+            "copy-path" => {
+                self.palette_open = false;
+                self.popup = Some((window.mouse_position(), Anchor::TopLeft, Popup::CopyPath));
+                cx.notify();
+            }
             "align" => self.open_row_popup(id, Popup::Align, cx),
             "edit-label" => self.start_label_edit(cx),
             "remove-label" => {
@@ -1364,10 +1433,21 @@ impl CanvasView {
                 }
                 (None, None) => self.add_card_at_center(cx),
             },
-            "create-group" => {
-                if let Some(rect) = self.pending_rect.take() {
-                    self.add_group_in(rect, cx);
+            // The Ctrl+drag rectangle's group fills it (observed); the
+            // background menu's has its corner where the menu was opened,
+            // as that menu's card does, and the 400 by 400 of every group
+            // made from the menus.
+            "create-group" => match (self.pending_rect.take(), self.menu_point.take()) {
+                (Some(rect), _) => self.add_group_in(rect, cx),
+                (None, Some(at)) => {
+                    let (w, h) = scoria_canvas::DEFAULT_FILE_CARD;
+                    self.add_group_in(Rect::new(at.x.round(), at.y.round(), w, h), cx);
                 }
+                (None, None) => {}
+            },
+            "add-webpage" => {
+                self.pending_point = self.menu_point.take();
+                cx.emit(CanvasEvent::AddWebPage);
             }
             "add-note" => {
                 self.pending_connect_pick = self.pending_connect.take();
@@ -1575,6 +1655,8 @@ impl CanvasView {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle, cx);
+        // The reader has the canvas now: a later resize keeps their view.
+        self.open_fit.settle();
         let local = self.local(event.position);
         let at = self.to_canvas(event.position);
         // A new press ends whatever a Ctrl+drag's rectangle was waiting for.
@@ -2000,12 +2082,15 @@ impl CanvasView {
     // ---- painting ----
 
     /// Lays out the content of every visible card for this frame and inserts
-    /// the hitbox the mouse listeners check.
+    /// the hitbox the mouse listeners check. A canvas opened without a
+    /// recorded view is framed here, once the element has a size in both
+    /// directions, and framed again whenever that size changes until the
+    /// view is moved (see [`OpenFit`]).
     fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> Prepared {
-        let had_size = self.bounds.size.width > px(0.) && self.bounds.size.height > px(0.);
         self.bounds = bounds;
-        if !self.framed && (had_size || bounds.size.width > px(0.)) {
+        if self.open_fit.needs_fit(self.size(), self.viewport) {
             self.fit_all();
+            self.open_fit.fitted(self.size(), self.viewport);
             self.announce_viewport = true;
         }
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
@@ -2954,6 +3039,19 @@ impl CanvasView {
                 let c = theme.canvas.preset(n).unwrap_or(theme.canvas.card_border);
                 row = row.child(swatch(n as usize, Color::Preset(n), c, theme, cx));
             }
+            // The eighth, `canvas-color-picker-custom`: a colour of one's
+            // own, which needs a picker Scoria does not have yet. Drawn
+            // hollow and inert.
+            row = row.child(
+                div()
+                    .id("canvas-swatch-custom")
+                    .w(px(SWATCH))
+                    .h(px(SWATCH))
+                    .rounded_full()
+                    .border_2()
+                    .border_color(theme.tokens.text_faint)
+                    .tooltip(menu::tooltip(format!("Custom color\n({})", menu::NOT_YET))),
+            );
             column = column.child(row);
         }
         Some(column.into_any_element())
@@ -3023,9 +3121,9 @@ impl CanvasView {
                     y: vp.y,
                     zoom: vp.zoom.clamp(ZOOM_MIN, ZOOM_MAX),
                 };
-                self.framed = true;
+                self.open_fit = OpenFit::Settled;
             }
-            None => self.framed = false,
+            None => self.open_fit = OpenFit::Pending,
         }
         cx.notify();
     }
@@ -3150,13 +3248,22 @@ impl CanvasView {
                 .map(|items| {
                     items
                         .iter()
-                        .map(|e| if e.checked { format!("{} [x]", e.label) } else { e.label.to_string() })
+                        .map(|e| {
+                            let mut row = e.label.to_string();
+                            if e.checked {
+                                row.push_str(" [x]");
+                            }
+                            if e.not_yet {
+                                row.push_str(&format!(" ({})", menu::NOT_YET));
+                            }
+                            row
+                        })
                         .collect::<Vec<_>>()
                 }),
             "popup": self.popup.map(|(_, _, p)| format!("{p:?}")),
             "floating_row": menu_lists::floating_row(&self.scene, self.read_only)
                 .iter()
-                .map(|r| r.label)
+                .map(|r| if r.not_yet { format!("{} ({})", r.label, menu::NOT_YET) } else { r.label.to_string() })
                 .collect::<Vec<_>>(),
             "read_only": self.read_only,
             "label_edit": self.label_edit.as_ref().map(|e| match &e.target {
@@ -3476,6 +3583,40 @@ fn paint_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The quick settings' *Snap to grid* through the vault's own write
+    /// path, as `toggle_snap` runs it: a vault with no `canvas.json` gets
+    /// the file Obsidian 1.14.5 made, byte for byte (2026-10-25), and a
+    /// second flip keeps a key Scoria does not know.
+    #[test]
+    fn the_snap_rows_write_canvas_json_as_obsidian_did() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join(".obsidian")).unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let next = canvas_options::snap_toggled(&state.canvas_options(), true);
+        state
+            .apply_setting(&crate::settings::SettingChange::Canvas(next))
+            .unwrap();
+        let file = dir.path().join(".obsidian/canvas.json");
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "{\n  \"snapToObjects\": true,\n  \"snapToGrid\": false\n}"
+        );
+        std::fs::write(
+            &file,
+            "{\n  \"snapToObjects\": true,\n  \"snapToGrid\": false,\n  \"future\": 1\n}",
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let next = canvas_options::snap_toggled(&state.canvas_options(), false);
+        state
+            .apply_setting(&crate::settings::SettingChange::Canvas(next))
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "{\n  \"snapToObjects\": false,\n  \"snapToGrid\": false,\n  \"future\": 1\n}"
+        );
+    }
 
     /// The 2026-12-10 `gate-day5` probe's `s06`: the card a connector's menu
     /// makes has the middle of its facing side on the drop point.

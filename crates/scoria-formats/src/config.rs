@@ -123,6 +123,16 @@ pub struct AppConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub focus_new_tab: Option<bool>,
+    // Interface
+    /// "Open settings in new window": on while the key is absent, and
+    /// either value is written out, `true` included (Obsidian 1.15.1,
+    /// observed 2026-12-12).
+    #[serde(
+        default,
+        rename = "settingsPopoutWindow",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub settings_popout_window: Option<bool>,
     // Files and links
     #[serde(
         default,

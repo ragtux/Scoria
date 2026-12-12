@@ -260,6 +260,7 @@ flags!(
     USE_WIKILINKS, "useMarkdownLinks", use_markdown_links, false, true;
     SHOW_UNSUPPORTED_FILES, "showUnsupportedFiles", show_unsupported_files, false, false;
     PROMPT_DELETE, "promptDelete", prompt_delete, true, false;
+    SETTINGS_POPOUT_WINDOW, "settingsPopoutWindow", settings_popout_window, true, false;
 );
 
 flags!(
@@ -912,6 +913,30 @@ const FONT_SIZE: Number = Number {
     },
     write: |_, value| SettingChange::FontSize(value as u32),
 };
+
+/// Interface → "Zoom level": the vault window's zoom, the one Zoom in, Zoom
+/// out and Reset zoom move. Obsidian 1.15.1's range runs from -2.5 to 3 in
+/// steps of 0.5, the commands' own limits and step, and a pick changes the
+/// window's zoom level at once and writes no file during the session
+/// (`2026-12-12-interface-tab.json`, `s02`); the level is kept where the
+/// commands keep it, `zoom` in Scoria's `window/<vault id>.json`. Kept here
+/// in tenths. The row shows the factor as a percentage, not the level.
+const ZOOM_LEVEL: Number = Number {
+    key: "zoom",
+    min: -25,
+    max: 30,
+    step: 5,
+    divisor: 10,
+    read: |state| (crate::zoom::load_level(&state.root) * 10.).round() as i64,
+    write: |_, value| SettingChange::Zoom(value as f32 / 10.),
+};
+
+/// What the Zoom level row reads beside its range: the factor 1.2^level
+/// as a whole percentage, `100%` at 0, `110%` at 0.5, `63%` at -2.5 and
+/// `173%` at 3 (`s02` `tries[].shown`).
+fn zoom_percent(level: f32) -> String {
+    format!("{}%", (crate::zoom::factor(level) * 100.).round() as i64)
+}
 
 /// `tabSize` in `app.json`; Obsidian's slider offers 2 to 8, default 4.
 const TAB_SIZE: Number = Number {
@@ -1601,6 +1626,10 @@ pub enum SettingChange {
     /// `baseFontSize` alone, so it goes beside the window zoom in Scoria's
     /// `window/<vault id>.json` (see `theme::fonts::STORE_KEY`).
     FontSize(u32),
+    /// The Zoom level range: the vault window's zoom level, which the
+    /// workspace sets through the zoom commands' own setter and keeps in
+    /// the vault's window file.
+    Zoom(f32),
 }
 
 impl SettingChange {
@@ -1624,7 +1653,7 @@ impl SettingChange {
             SettingChange::FileRecovery(_) => "file-recovery.json",
             SettingChange::Webviewer(_) => "webviewer.json",
             SettingChange::Frame(_) => scoria_vault::registry::FILE_NAME,
-            SettingChange::FontSize(_) => "the vault's window file",
+            SettingChange::FontSize(_) | SettingChange::Zoom(_) => "the vault's window file",
         }
     }
 }
@@ -3686,7 +3715,32 @@ impl SettingsView {
                 a,
                 SHOW_RIBBON,
             ),
+            // A navigable row in 1.15.1 (`mod-navigable tappable`, a
+            // chevron), whose page lists the ribbon's items with Delete and
+            // a drag handle, the deleted ones under "Other ribbon items";
+            // Delete writes `left-ribbon.hiddenItems` in `workspace.json`
+            // (2026-12-12, `s04`). The page is not drawn yet.
+            item(
+                "Ribbon menu configuration",
+                "Configure what commands appear in the ribbon menu.",
+                Control::Navigable("".into()),
+            )
+            .not_yet(),
             heading("Advanced"),
+            {
+                let level = ZOOM_LEVEL;
+                Item {
+                    number: Some(level),
+                    ..item(
+                        "Zoom level",
+                        "Controls the overall zoom level of the app.",
+                        Control::Slider(
+                            zoom_percent((level.read)(state) as f32 / level.divisor as f32)
+                                .into(),
+                        ),
+                    )
+                }
+            },
             appearance_toggle(
                 "Native menus",
                 "Menus throughout the app will match the operating system. They will not be affected by your theme.",
@@ -3705,6 +3759,17 @@ impl SettingsView {
                 FRAME_STYLE,
             )
             .on_restart(),
+            // `settingsPopoutWindow` in `app.json`, on while absent; both
+            // ways are written (2026-12-12, `s03`). Scoria's Settings is
+            // always a window of its own, which is the setting on; off,
+            // Obsidian's is a modal in the vault window, not built here.
+            app_toggle(
+                "Open settings in new window",
+                "Open settings in its own window instead of embedded in the app.",
+                &state.app(),
+                SETTINGS_POPOUT_WINDOW,
+            )
+            .not_yet(),
         ]
     }
 
@@ -4720,16 +4785,11 @@ impl SettingsView {
                     .into_any_element()
             }
             Control::Navigable(value) => {
-                let Some(page) = item.page else {
-                    return div().into_any_element();
-                };
-                div()
-                    .id(SharedString::from(format!("settings-page-{}", item.name)))
+                let chevron = div()
                     .flex()
                     .flex_row()
                     .items_center()
                     .gap_2()
-                    .cursor_pointer()
                     .text_size(px(12.))
                     .text_color(theme.tokens.text_muted)
                     .child(value.clone())
@@ -4738,7 +4798,14 @@ impl SettingsView {
                             .text_size(px(14.))
                             .text_color(theme.tokens.text_faint)
                             .child("›"),
-                    )
+                    );
+                // A page Scoria does not draw yet: the chevron, inert.
+                let Some(page) = item.page else {
+                    return chevron.into_any_element();
+                };
+                chevron
+                    .id(SharedString::from(format!("settings-page-{}", item.name)))
+                    .cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         if this.click_dismissed_a_popover(cx) {
@@ -7135,6 +7202,11 @@ impl Render for SettingsView {
 /// `Ctrl`, which is what `scoria_commands::keystroke` reads back. A
 /// modifier on its own is not a chord.
 fn hotkey_from_keystroke(stroke: &Keystroke) -> Option<Hotkey> {
+    hotkey_from_keystroke_on(stroke, crate::keys::OS)
+}
+
+/// [`hotkey_from_keystroke`] as `os` records it.
+fn hotkey_from_keystroke_on(stroke: &Keystroke, os: crate::keys::Os) -> Option<Hotkey> {
     let key = match stroke.key.as_str() {
         "control" | "ctrl" | "shift" | "alt" | "platform" | "cmd" | "super" | "function" | "fn"
         | "" => return None,
@@ -7161,7 +7233,7 @@ fn hotkey_from_keystroke(stroke: &Keystroke) -> Option<Hotkey> {
     };
     let m = stroke.modifiers;
     let mut modifiers: Vec<String> = Vec::new();
-    let macos = cfg!(target_os = "macos");
+    let macos = os.is_mac();
     if m.alt {
         modifiers.push("Alt".into());
     }
@@ -7313,43 +7385,52 @@ mod tests {
     /// Windows, Cmd on macOS, where Ctrl stays `Ctrl`.
     #[test]
     fn a_chord_is_written_the_way_obsidian_spells_it() {
-        let (primary, other, other_name) = if cfg!(target_os = "macos") {
-            ("cmd", "ctrl", "Ctrl")
-        } else {
-            ("ctrl", "cmd", "Meta")
-        };
-        let hk = hotkey_from_keystroke(&stroke(&format!("{primary}-shift-f"))).unwrap();
-        assert_eq!(hk.modifiers, ["Mod", "Shift"]);
-        assert_eq!(hk.key, "F");
-        let hk = hotkey_from_keystroke(&stroke(&format!("alt-{primary}-left"))).unwrap();
-        assert_eq!(hk.modifiers, ["Alt", "Mod"]);
-        assert_eq!(hk.key, "ArrowLeft");
-        assert_eq!(hotkey_from_keystroke(&stroke("f5")).unwrap().key, "F5");
-        assert_eq!(hotkey_from_keystroke(&stroke("space")).unwrap().key, " ");
-        assert_eq!(
-            hotkey_from_keystroke(&stroke(&format!("{other}-k")))
-                .unwrap()
-                .modifiers,
-            [other_name]
-        );
-        assert!(hotkey_from_keystroke(&stroke("shift")).is_none());
+        use crate::keys::Os;
+        for (os, primary, other, other_name) in [
+            (Os::Mac, "cmd", "ctrl", "Ctrl"),
+            (Os::Linux, "ctrl", "cmd", "Meta"),
+            (Os::Windows, "ctrl", "cmd", "Meta"),
+        ] {
+            let capture = |s: &str| hotkey_from_keystroke_on(&stroke(s), os);
+            let hk = capture(&format!("{primary}-shift-f")).unwrap();
+            assert_eq!(hk.modifiers, ["Mod", "Shift"]);
+            assert_eq!(hk.key, "F");
+            let hk = capture(&format!("alt-{primary}-left")).unwrap();
+            assert_eq!(hk.modifiers, ["Alt", "Mod"]);
+            assert_eq!(hk.key, "ArrowLeft");
+            assert_eq!(capture("f5").unwrap().key, "F5");
+            assert_eq!(capture("space").unwrap().key, " ");
+            assert_eq!(
+                capture(&format!("{other}-k")).unwrap().modifiers,
+                [other_name]
+            );
+            assert!(capture("shift").is_none());
+        }
     }
 
     #[test]
     fn a_captured_chord_round_trips_through_the_registry_keystroke() {
-        for name in [
-            "ctrl-p",
-            "ctrl-shift-f",
-            "alt-enter",
-            "f2",
-            "ctrl-alt-right",
-            "ctrl-,",
-            "cmd-p",
-            "cmd-shift-f",
-        ] {
-            let hk = hotkey_from_keystroke(&stroke(name)).unwrap();
-            let back = keystroke(&hk).unwrap();
-            assert_eq!(stroke(&back), stroke(name), "{name} came back as {back}");
+        use crate::keys::Os;
+        for os in [Os::Mac, Os::Linux, Os::Windows] {
+            for name in [
+                "ctrl-p",
+                "ctrl-shift-f",
+                "alt-enter",
+                "f2",
+                "ctrl-alt-right",
+                "ctrl-,",
+                "cmd-p",
+                "cmd-shift-f",
+                "ctrl-tab",
+            ] {
+                let hk = hotkey_from_keystroke_on(&stroke(name), os).unwrap();
+                let back = scoria_commands::keystroke_on(&hk, os).unwrap();
+                assert_eq!(
+                    stroke(&back),
+                    stroke(name),
+                    "{name} came back as {back} on {os:?}"
+                );
+            }
         }
     }
 
@@ -9322,6 +9403,107 @@ mod tests {
             .expect("the Interface tab has the row");
         assert_eq!(row.typed, Some(FRAME_STYLE));
         assert_eq!(row.honored, Honored::OnRestart);
+    }
+
+    /// The Interface tab is Obsidian 1.15.1's, row for row
+    /// (`2026-12-12-interface-tab.json`, `s01`), the same eight 1.14.4 had.
+    #[test]
+    fn the_interface_tab_has_the_probes_rows_in_order() {
+        let (_dir, state) = vault();
+        let rows = SettingsView::interface_items(&state);
+        let names: Vec<&str> = rows.iter().map(|i| i.name.as_ref()).collect();
+        assert_eq!(
+            names,
+            [
+                "Show tab title bar",
+                "Show ribbon",
+                "Ribbon menu configuration",
+                "Advanced",
+                "Zoom level",
+                "Native menus",
+                "Window frame style",
+                "Open settings in new window",
+            ]
+        );
+        let row = |name: &str| rows.iter().find(|i| i.name.as_ref() == name).unwrap();
+        assert!(row("Advanced").heading);
+        // The ribbon's page is not drawn: the chevron, inert and tagged.
+        let ribbon = row("Ribbon menu configuration");
+        assert_eq!(ribbon.control, Control::Navigable("".into()));
+        assert!(ribbon.page.is_none());
+        assert_eq!(ribbon.honored, Honored::No);
+        assert_eq!(row("Zoom level").number.map(|n| n.key), Some("zoom"));
+        assert_eq!(row("Zoom level").honored, Honored::Live);
+    }
+
+    /// Zoom level: -2.5 to 3 in halves, the commands' range, a pick handed
+    /// to the zoom setter rather than to a file of the vault, and the
+    /// percentage 1.15.1 shows beside the range at each level.
+    #[test]
+    fn the_zoom_level_range_is_the_zoom_commands_level() {
+        let (_dir, state) = vault();
+        assert_eq!(
+            ZOOM_LEVEL.min as f32 / ZOOM_LEVEL.divisor as f32,
+            crate::zoom::MIN_LEVEL
+        );
+        assert_eq!(
+            ZOOM_LEVEL.max as f32 / ZOOM_LEVEL.divisor as f32,
+            crate::zoom::MAX_LEVEL
+        );
+        assert_eq!(
+            ZOOM_LEVEL.step as f32 / ZOOM_LEVEL.divisor as f32,
+            crate::zoom::STEP
+        );
+        assert_eq!(ZOOM_LEVEL.cells().len(), 12);
+        for (value, level) in [(-25, -2.5), (0, 0.), (5, 0.5), (30, 3.)] {
+            assert_eq!(
+                (ZOOM_LEVEL.write)(&state, value),
+                SettingChange::Zoom(level)
+            );
+        }
+        assert_eq!(
+            SettingChange::Zoom(1.).file(),
+            SettingChange::FontSize(16).file()
+        );
+        let shown: Vec<String> = [-2.5, -2., -1.5, -1., -0.5, 0., 0.5, 1., 1.5, 2., 2.5, 3.]
+            .into_iter()
+            .map(zoom_percent)
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                "63%", "69%", "76%", "83%", "91%", "100%", "110%", "120%", "131%", "144%", "158%",
+                "173%"
+            ]
+        );
+    }
+
+    /// "Open settings in new window" is `settingsPopoutWindow` in
+    /// `app.json`: on with no key, and turning it off and on writes `false`
+    /// and then `true`, never dropping the key (2026-12-12, `s03`).
+    #[test]
+    fn open_settings_in_new_window_writes_settings_popout_window() {
+        let (dir, state) = vault();
+        let row = SettingsView::interface_items(&state)
+            .into_iter()
+            .find(|i| i.name.as_ref() == "Open settings in new window")
+            .unwrap();
+        assert_eq!(row.control, Control::Toggle(true));
+        assert_eq!(row.honored, Honored::No);
+        let flag = row.flag.expect("the row writes");
+        let app = dir.path().join(".obsidian/app.json");
+        std::fs::write(&app, "{\n  \"tabSize\": 2\n}").unwrap();
+        let state = VaultState::load(&state.root).unwrap();
+        state.apply_setting(&flag.toggled(&state)).unwrap();
+        let json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&app).unwrap()).unwrap();
+        assert_eq!(json["settingsPopoutWindow"], serde_json::json!(false));
+        assert_eq!(json["tabSize"], serde_json::json!(2));
+        let state = VaultState::load(&state.root).unwrap();
+        state.apply_setting(&flag.toggled(&state)).unwrap();
+        let json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&app).unwrap()).unwrap();
+        assert_eq!(json["settingsPopoutWindow"], serde_json::json!(true));
     }
 
     /// Every toggle in the modal, with how far Scoria gets with it.

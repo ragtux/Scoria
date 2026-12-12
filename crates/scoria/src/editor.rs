@@ -100,6 +100,8 @@ actions!(
         Delete,
         DeleteWordLeft,
         DeleteWordRight,
+        DeleteToLineStart,
+        DeleteToLineEnd,
         Newline,
         NewlinePlain,
         Tab,
@@ -122,72 +124,7 @@ actions!(
 
 /// Binds the editor's navigation and editing keys; call once at startup.
 pub fn bind_keys(cx: &mut App) {
-    let ctx = Some("Editor");
-    cx.bind_keys([
-        KeyBinding::new("left", MoveLeft, ctx),
-        KeyBinding::new("right", MoveRight, ctx),
-        KeyBinding::new("up", MoveUp, ctx),
-        KeyBinding::new("down", MoveDown, ctx),
-        KeyBinding::new("ctrl-left", MoveWordLeft, ctx),
-        KeyBinding::new("ctrl-right", MoveWordRight, ctx),
-        KeyBinding::new("home", LineStart, ctx),
-        KeyBinding::new("end", LineEnd, ctx),
-        KeyBinding::new("pageup", PageUp, ctx),
-        KeyBinding::new("pagedown", PageDown, ctx),
-        KeyBinding::new("ctrl-home", DocumentStart, ctx),
-        KeyBinding::new("ctrl-end", DocumentEnd, ctx),
-        KeyBinding::new("shift-left", SelectLeft, ctx),
-        KeyBinding::new("shift-right", SelectRight, ctx),
-        KeyBinding::new("shift-up", SelectUp, ctx),
-        KeyBinding::new("shift-down", SelectDown, ctx),
-        KeyBinding::new("ctrl-shift-left", SelectWordLeft, ctx),
-        KeyBinding::new("ctrl-shift-right", SelectWordRight, ctx),
-        KeyBinding::new("shift-home", SelectLineStart, ctx),
-        KeyBinding::new("shift-end", SelectLineEnd, ctx),
-        KeyBinding::new("shift-pageup", SelectPageUp, ctx),
-        KeyBinding::new("shift-pagedown", SelectPageDown, ctx),
-        KeyBinding::new("ctrl-shift-home", SelectDocumentStart, ctx),
-        KeyBinding::new("ctrl-shift-end", SelectDocumentEnd, ctx),
-        KeyBinding::new("ctrl-a", SelectAll, ctx),
-        KeyBinding::new("backspace", Backspace, ctx),
-        KeyBinding::new("shift-backspace", Backspace, ctx),
-        KeyBinding::new("delete", Delete, ctx),
-        KeyBinding::new("ctrl-backspace", DeleteWordLeft, ctx),
-        KeyBinding::new("ctrl-delete", DeleteWordRight, ctx),
-        KeyBinding::new("enter", Newline, ctx),
-        KeyBinding::new("shift-enter", NewlinePlain, ctx),
-        KeyBinding::new("tab", Tab, ctx),
-        KeyBinding::new("shift-tab", Outdent, ctx),
-        KeyBinding::new("ctrl-z", Undo, ctx),
-        KeyBinding::new("ctrl-shift-z", Redo, ctx),
-        KeyBinding::new("ctrl-y", Redo, ctx),
-        KeyBinding::new("ctrl-c", Copy, ctx),
-        KeyBinding::new("ctrl-x", Cut, ctx),
-        KeyBinding::new("ctrl-v", Paste, ctx),
-        KeyBinding::new("ctrl-shift-v", PastePlain, ctx),
-        KeyBinding::new("escape", CloseFind, ctx),
-        KeyBinding::new("shift-enter", FindPrevious, Some("FindPanel")),
-        KeyBinding::new("alt-enter", FindAll, Some("FindPanel")),
-        KeyBinding::new("escape", CloseFind, Some("FindPanel")),
-        // Vim's normal and visual modes: the context the editor carries
-        // then has none of the keys above, so they reach Vim as keystrokes.
-        // Escape still goes through `close_find`, which hands it to Vim,
-        // and the clipboard and undo chords stay what they are everywhere.
-        KeyBinding::new("escape", CloseFind, Some("VimEditor")),
-        KeyBinding::new("ctrl-c", Copy, Some("VimEditor")),
-        KeyBinding::new("ctrl-x", Cut, Some("VimEditor")),
-        KeyBinding::new("ctrl-v", Paste, Some("VimEditor")),
-        KeyBinding::new("ctrl-shift-v", PastePlain, Some("VimEditor")),
-        KeyBinding::new("ctrl-z", Undo, Some("VimEditor")),
-        KeyBinding::new("ctrl-shift-z", Redo, Some("VimEditor")),
-        KeyBinding::new("ctrl-a", SelectAll, Some("VimEditor")),
-        KeyBinding::new("tab", FocusOtherField, Some("FindPanel")),
-        KeyBinding::new("shift-tab", FocusOtherField, Some("FindPanel")),
-        // The popup's own keys, in the context the editor only carries
-        // while it is open, so Ctrl+N still makes a new note otherwise.
-        KeyBinding::new("ctrl-n", MoveDown, Some("SuggestPopup")),
-        KeyBinding::new("ctrl-p", MoveUp, Some("SuggestPopup")),
-    ]);
+    crate::keys::bind(cx, editor_keys());
     // The File properties pane's field: the keys a field takes in the note,
     // bound to the same actions, in the context the pane wears.
     let ctx = Some(PANE_CONTEXT);
@@ -203,6 +140,115 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", Tab, ctx),
         KeyBinding::new("escape", CloseFind, ctx),
     ]);
+}
+
+/// The editor's keys for every platform (see [`crate::keys`]). They are
+/// CodeMirror's standard keymap, which Obsidian's editor is: `mod-` for the
+/// clipboard, undo and select all; on Windows and Linux Ctrl+arrow for a
+/// word, Home and End for a line, Ctrl+Home and Ctrl+End for the document,
+/// Ctrl+Y and Ctrl+Shift+Z to redo; on macOS Option+arrow for a word,
+/// Cmd+arrow for a line or the document, Cmd+Shift+Z alone to redo, and the
+/// Emacs-style Ctrl keys every Mac text view takes.
+pub(crate) fn editor_keys() -> Vec<crate::keys::Key> {
+    use crate::keys::key;
+    let ctx = Some("Editor");
+    let find = Some("FindPanel");
+    let vim = Some("VimEditor");
+    vec![
+        key("left", MoveLeft, ctx),
+        key("right", MoveRight, ctx),
+        key("up", MoveUp, ctx),
+        key("down", MoveDown, ctx),
+        key("pc:ctrl-left", MoveWordLeft, ctx),
+        key("pc:ctrl-right", MoveWordRight, ctx),
+        key("mac:alt-left", MoveWordLeft, ctx),
+        key("mac:alt-right", MoveWordRight, ctx),
+        key("home", LineStart, ctx),
+        key("end", LineEnd, ctx),
+        key("mac:cmd-left", LineStart, ctx),
+        key("mac:cmd-right", LineEnd, ctx),
+        key("pageup", PageUp, ctx),
+        key("pagedown", PageDown, ctx),
+        key("mod-home", DocumentStart, ctx),
+        key("mod-end", DocumentEnd, ctx),
+        key("mac:cmd-up", DocumentStart, ctx),
+        key("mac:cmd-down", DocumentEnd, ctx),
+        key("shift-left", SelectLeft, ctx),
+        key("shift-right", SelectRight, ctx),
+        key("shift-up", SelectUp, ctx),
+        key("shift-down", SelectDown, ctx),
+        key("pc:ctrl-shift-left", SelectWordLeft, ctx),
+        key("pc:ctrl-shift-right", SelectWordRight, ctx),
+        key("mac:alt-shift-left", SelectWordLeft, ctx),
+        key("mac:alt-shift-right", SelectWordRight, ctx),
+        key("shift-home", SelectLineStart, ctx),
+        key("shift-end", SelectLineEnd, ctx),
+        key("mac:cmd-shift-left", SelectLineStart, ctx),
+        key("mac:cmd-shift-right", SelectLineEnd, ctx),
+        key("shift-pageup", SelectPageUp, ctx),
+        key("shift-pagedown", SelectPageDown, ctx),
+        key("mod-shift-home", SelectDocumentStart, ctx),
+        key("mod-shift-end", SelectDocumentEnd, ctx),
+        key("mac:cmd-shift-up", SelectDocumentStart, ctx),
+        key("mac:cmd-shift-down", SelectDocumentEnd, ctx),
+        key("mod-a", SelectAll, ctx),
+        key("backspace", Backspace, ctx),
+        key("shift-backspace", Backspace, ctx),
+        key("delete", Delete, ctx),
+        key("pc:ctrl-backspace", DeleteWordLeft, ctx),
+        key("pc:ctrl-delete", DeleteWordRight, ctx),
+        key("mac:alt-backspace", DeleteWordLeft, ctx),
+        key("mac:alt-delete", DeleteWordRight, ctx),
+        key("mac:cmd-backspace", DeleteToLineStart, ctx),
+        key("mac:cmd-delete", DeleteToLineEnd, ctx),
+        // macOS's own Ctrl keys, which Cocoa's text views and CodeMirror on
+        // a Mac both take; on the other platforms these chords are Mod's.
+        key("mac:ctrl-a", LineStart, ctx),
+        key("mac:ctrl-e", LineEnd, ctx),
+        key("mac:ctrl-b", MoveLeft, ctx),
+        key("mac:ctrl-f", MoveRight, ctx),
+        key("mac:ctrl-p", MoveUp, ctx),
+        key("mac:ctrl-n", MoveDown, ctx),
+        key("mac:ctrl-d", Delete, ctx),
+        key("mac:ctrl-h", Backspace, ctx),
+        key("mac:ctrl-k", DeleteToLineEnd, ctx),
+        key("enter", Newline, ctx),
+        key("shift-enter", NewlinePlain, ctx),
+        key("tab", Tab, ctx),
+        key("shift-tab", Outdent, ctx),
+        key("mod-z", Undo, ctx),
+        key("mod-shift-z", Redo, ctx),
+        key("pc:ctrl-y", Redo, ctx),
+        key("mod-c", Copy, ctx),
+        key("mod-x", Cut, ctx),
+        key("mod-v", Paste, ctx),
+        key("mod-shift-v", PastePlain, ctx),
+        key("escape", CloseFind, ctx),
+        key("shift-enter", FindPrevious, find),
+        key("alt-enter", FindAll, find),
+        key("escape", CloseFind, find),
+        // Vim's normal and visual modes: the context the editor carries
+        // then has none of the keys above, so they reach Vim as keystrokes.
+        // Escape still goes through `close_find`, which hands it to Vim,
+        // and the clipboard and undo chords stay what they are everywhere.
+        // On macOS they are Cmd's, which leaves Ctrl+V and Ctrl+A to Vim.
+        key("escape", CloseFind, vim),
+        key("mod-c", Copy, vim),
+        key("mod-x", Cut, vim),
+        key("mod-v", Paste, vim),
+        key("mod-shift-v", PastePlain, vim),
+        key("mod-z", Undo, vim),
+        key("mod-shift-z", Redo, vim),
+        key("mod-a", SelectAll, vim),
+        key("tab", FocusOtherField, find),
+        key("shift-tab", FocusOtherField, find),
+        // The popup's own keys, in the context the editor only carries
+        // while it is open, so Ctrl+N still makes a new note otherwise.
+        // Ctrl on every platform, as Obsidian's popup binds them; after the
+        // Mac's Ctrl+N and Ctrl+P above, so the popup's win while it is open.
+        key("ctrl-n", MoveDown, Some("SuggestPopup")),
+        key("ctrl-p", MoveUp, Some("SuggestPopup")),
+    ]
 }
 
 /// The key context of the File properties pane, which the reading view
@@ -3884,6 +3930,50 @@ impl Editor {
         );
     }
 
+    /// Cmd+Backspace on macOS: the line before the caret, or the line
+    /// break before it when the caret is at the start of a line.
+    fn delete_to_line_start(
+        &mut self,
+        _: &DeleteToLineStart,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.field_open() {
+            return;
+        }
+        self.delete_all(
+            |buf, at| match buf.line_range(buf.cursor_at(at).line).start {
+                start if start < at => start..at,
+                _ => buf.prev_char_boundary(at)..at,
+            },
+            EditKind::Other,
+            window,
+            cx,
+        );
+    }
+
+    /// Ctrl+K and Cmd+Delete on macOS: the line after the caret, or the line
+    /// break after it when the caret is at the end of a line.
+    fn delete_to_line_end(
+        &mut self,
+        _: &DeleteToLineEnd,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.field_open() {
+            return;
+        }
+        self.delete_all(
+            |buf, at| match buf.line_range(buf.cursor_at(at).line).end {
+                end if end > at => at..end,
+                _ => at..buf.next_char_boundary(at),
+            },
+            EditKind::Other,
+            window,
+            cx,
+        );
+    }
+
     /// Enter: a newline that continues list and quote markers and the
     /// numbering of ordered lists, and clears or outdents an empty item.
     /// With several cursors, or a selection, a plain newline at each.
@@ -5156,10 +5246,12 @@ impl Editor {
                 return true;
             }
         }
-        if self.live_preview || event.modifiers.control {
+        // Mod+click: Cmd on macOS, where Ctrl+click is a right click.
+        let mod_held = crate::keys::mod_held(&event.modifiers);
+        if self.live_preview || mod_held {
             let col = shaped.to_source(d);
-            if let Some(target) = self.link_at(line, col, !event.modifiers.control) {
-                cx.emit(if event.modifiers.control {
+            if let Some(target) = self.link_at(line, col, !mod_held) {
+                cx.emit(if mod_held {
                     EditorEvent::OpenLinkInNewTab(target)
                 } else {
                     EditorEvent::OpenLink(target)
@@ -7192,6 +7284,8 @@ impl Render for Editor {
             .on_action(cx.listener(Self::delete))
             .on_action(cx.listener(Self::delete_word_left))
             .on_action(cx.listener(Self::delete_word_right))
+            .on_action(cx.listener(Self::delete_to_line_start))
+            .on_action(cx.listener(Self::delete_to_line_end))
             .on_action(cx.listener(Self::newline))
             .on_action(cx.listener(Self::newline_plain))
             .on_action(cx.listener(Self::tab))
