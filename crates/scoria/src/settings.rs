@@ -7177,7 +7177,11 @@ fn hotkey_from_keystroke(stroke: &Keystroke) -> Option<Hotkey> {
     if m.shift {
         modifiers.push("Shift".into());
     }
-    Some(Hotkey { modifiers, key })
+    Some(Hotkey {
+        modifiers,
+        key,
+        extra: Default::default(),
+    })
 }
 
 /// The Settings window's size. Obsidian's modal is `min(90vw, 1100px)`

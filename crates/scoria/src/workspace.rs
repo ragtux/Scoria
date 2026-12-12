@@ -251,6 +251,34 @@ pub const EDITOR_ONLY: &[&str] = &[
     "insert-unique-link",
 ];
 
+/// The clipboard ids. Obsidian 1.15.0 registers none of them on a desktop
+/// (they are the mobile toolbar's, and have no observed desktop name), so
+/// the palette and the Hotkeys tab do not list them; asked for by id -- a
+/// binding in `hotkeys.json`, the control socket -- each runs what its key
+/// runs, Ctrl+C, Ctrl+X or Ctrl+V, where that key would
+/// ([`clipboard_command_applies`]).
+pub const CLIPBOARD: &[&str] = &["editor:copy", "editor:cut", "editor:paste"];
+
+/// Where a [`CLIPBOARD`] id does something, given that the note has the
+/// keyboard: all three in Source mode and Live Preview, and only the copy
+/// in a reading leaf holding the note, the one key its view takes (the
+/// 2026-10-25 probe saw a paste into Obsidian's reading view do nothing).
+fn clipboard_command_applies(id: &str, editing: bool, reading_note: bool) -> bool {
+    match id {
+        "editor:copy" => editing || reading_note,
+        "editor:cut" | "editor:paste" => editing,
+        _ => false,
+    }
+}
+
+/// Whether the palette and the slash popup list a command they could run:
+/// only under a name Obsidian shows. An id Obsidian does not register on a
+/// desktop has no observed name ([`CLIPBOARD`]), so it runs by id and is
+/// listed nowhere, rather than under its bare id.
+fn offered_by_name(command: &scoria_commands::Command, registry: &CommandRegistry) -> bool {
+    command.is_named() || registry.is_community(&command.id)
+}
+
 /// The ids that need a base on screen, which is Obsidian's `checkCallback`
 /// for them: with no base showing each is filtered out of the palette
 /// rather than listed and refused, and asked for by id it does nothing.
@@ -364,6 +392,9 @@ pub const RUNNABLE: &[&str] = &[
     "editor:toggle-line-numbers",
     "editor:context-menu",
     "editor:focus",
+    "editor:copy",
+    "editor:cut",
+    "editor:paste",
     "editor:insert-table",
     "editor:rename-heading",
     "insert-template",
@@ -2129,6 +2160,13 @@ enum PendingOp {
         path: String,
         line: u32,
     },
+    /// A canvas text card's "Convert to file...": the card's id and text,
+    /// and the folder the note goes in.
+    CanvasConvert {
+        id: String,
+        text: String,
+        folder: String,
+    },
 }
 
 /// One tab of the main area: what it shows and where it has been. The
@@ -3159,6 +3197,17 @@ fn header_shows_mode_switch(current: &Option<String>, mode: ViewMode) -> bool {
     current.is_some() && mode != ViewMode::Graph
 }
 
+/// The note a leaf's **More options** button opens its menu over: a
+/// markdown file in reading, Live Preview or Source mode. A graph, an empty
+/// tab and the other file kinds draw none here -- on a canvas and a PDF the
+/// 2026-11-22 probe found no such button, and a base draws its own
+/// (`render_base_header_actions`).
+fn note_menu_path(current: Option<&str>, mode: ViewMode) -> Option<String> {
+    current
+        .filter(|p| mode != ViewMode::Graph && FileKind::from_path(p) == FileKind::Markdown)
+        .map(str::to_string)
+}
+
 /// How many properties a note's text has: the keys of its block.
 fn property_count(text: &str) -> usize {
     scoria_cache::note_properties(text).map_or(0, |block| block.entries.len())
@@ -3785,6 +3834,10 @@ pub struct Workspace {
     /// A canvas asked for the note or media picker; the next render opens
     /// it, with the window the chooser needs to take focus.
     pending_canvas_pick: Option<crate::canvas::FilePick>,
+    /// A canvas asked for "Convert to file..."'s name, or ran one of a file
+    /// card's file rows: the next render, which has the window, does it.
+    pending_canvas_convert: bool,
+    pending_canvas_file: Option<(String, Pick)>,
     palette: Entity<CommandPalette>,
     settings: Entity<SettingsView>,
     prompt: Entity<Prompt>,
@@ -3923,6 +3976,8 @@ pub struct Workspace {
     /// its own handle rather than the workspace's, so the title only takes
     /// the keys while a click has put the caret in it.
     title_focus: FocusHandle,
+    /// The header title's caret blink while it is being typed into.
+    title_blink: crate::caret::CaretBlink,
     /// The header title being renamed in place, if any.
     title_edit: Option<TitleEdit>,
     /// A name the note's inline title asked the file to take, waiting for a
@@ -4153,6 +4208,14 @@ fn view_subscriptions(
                 // subscription does not have: the next render opens it.
                 CanvasEvent::PickFile(kind) => {
                     this.pending_canvas_pick = Some(*kind);
+                    cx.notify();
+                }
+                CanvasEvent::ConvertToFile => {
+                    this.pending_canvas_convert = true;
+                    cx.notify();
+                }
+                CanvasEvent::FileAction(path, pick) => {
+                    this.pending_canvas_file = Some((path.clone(), *pick));
                     cx.notify();
                 }
             },
@@ -4842,6 +4905,8 @@ impl Workspace {
             last_recording_drain: None,
             migration_undo: Vec::new(),
             pending_canvas_pick: None,
+            pending_canvas_convert: false,
+            pending_canvas_file: None,
             palette,
             settings,
             prompt,
@@ -4903,6 +4968,7 @@ impl Workspace {
             drop_bar: None,
             tab_bounds: HashMap::new(),
             title_focus: cx.focus_handle(),
+            title_blink: crate::caret::CaretBlink::default(),
             title_edit: None,
             pending_title_rename: None,
             pending_slash: Vec::new(),
@@ -5878,14 +5944,14 @@ impl Workspace {
         cx.notify();
     }
 
-    /// `canvas:convert-to-file`: the selected text card's text becomes a
-    /// note named after its first line (`Untitled` when blank) beside the
-    /// canvas, and the card embeds it. Obsidian asks for the name in a
-    /// dialog first; here the first line names it.
-    fn convert_card_to_file(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
+    /// `canvas:convert-to-file` and the card's "Convert to file...": the
+    /// "File name" modal of 1.14.5 (2026-10-25, `convert-to-file`) -- a
+    /// field prefilled `Untitled`, Save and Cancel, and Enter does not
+    /// submit it. Save writes the note through [`Self::finish_canvas_convert`].
+    fn convert_card_to_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.is_none() {
             return;
-        };
+        }
         if self.main_view(cx) != MainView::Canvas {
             self.report("Canvas: Convert to file needs a selected text card", cx);
             return;
@@ -5894,43 +5960,66 @@ impl Workspace {
             self.report("Canvas: Convert to file needs a selected text card", cx);
             return;
         };
+        // Beside the canvas. The probe's canvas sat at the vault root, so
+        // whether Obsidian follows the canvas or the new-note location is
+        // not settled.
         let folder = self
             .current
             .as_deref()
             .and_then(|p| p.rsplit_once('/'))
             .map(|(dir, _)| dir)
-            .unwrap_or("");
-        let first = text
-            .lines()
-            .map(|l| l.trim().trim_start_matches('#').trim())
-            .find(|l| !l.is_empty())
-            .unwrap_or("Untitled");
-        let name: String = first
-            .chars()
-            .filter(|c| {
-                !matches!(
-                    c,
-                    '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '[' | ']' | '#' | '^'
-                )
-            })
-            .take(60)
-            .collect::<String>()
-            .trim()
+            .unwrap_or("")
             .to_string();
-        let name = if name.is_empty() {
-            "Untitled".to_string()
-        } else {
-            name
+        self.open_prompt(
+            PendingOp::CanvasConvert { id, text, folder },
+            PromptSpec {
+                title: "File name".into(),
+                input: Some("Untitled".into()),
+                buttons: vec![
+                    PromptButton::new("Save", PromptAction::Submit).cta(),
+                    PromptButton::new("Cancel", PromptAction::Cancel),
+                ],
+                no_enter: true,
+                ..PromptSpec::default()
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Save on "File name": the note is the card's text exactly, with no
+    /// newline added (`Text card` was 9 bytes), and the card becomes a file
+    /// card over it. A name that is taken, or that the vault refuses, keeps
+    /// the modal open with the reason.
+    fn finish_canvas_convert(
+        &mut self,
+        id: &str,
+        text: &str,
+        folder: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(state) = self.state.clone() else {
+            return;
         };
-        let path = state.vault().available_path(folder, &name, "md");
-        match state.create_note(&path, &text) {
+        if name.is_empty() {
+            return;
+        }
+        let path = if folder.is_empty() {
+            format!("{name}.md")
+        } else {
+            format!("{folder}/{name}.md")
+        };
+        match state.create_note(&path, text) {
             Ok(changes) => {
+                self.pending = None;
+                self.close_modal(window, cx);
                 self.after_changes(changes, cx);
                 self.canvas
-                    .update(cx, |c, cx| c.convert_to_file(&id, &path, cx));
-                self.report(format!("Created {path}"), cx);
+                    .update(cx, |c, cx| c.convert_to_file(id, &path, cx));
             }
-            Err(err) => self.report(err, cx),
+            Err(err) => self.prompt.update(cx, |p, cx| p.set_error(err, cx)),
         }
     }
 
@@ -6466,7 +6555,7 @@ impl Workspace {
         // from a reading leaf does not offer the editing commands.
         let commands: Vec<PaletteCommand> = registry
             .iter()
-            .filter(|c| self.can_run(&c.id, window, cx))
+            .filter(|c| offered_by_name(c, &registry) && self.can_run(&c.id, window, cx))
             .map(|c| PaletteCommand::from_command(c, pinned.contains(&c.id)))
             .collect();
         let recent = self.recent_commands.clone();
@@ -6485,7 +6574,7 @@ impl Workspace {
         let registry = cx.global::<Commands>().0.clone();
         let entries = registry
             .iter()
-            .filter(|c| self.can_run(&c.id, window, cx))
+            .filter(|c| offered_by_name(c, &registry) && self.can_run(&c.id, window, cx))
             .map(|c| scoria_suggest::CommandEntry {
                 id: c.id.clone(),
                 name: c.name.clone(),
@@ -6698,7 +6787,7 @@ impl Workspace {
             "bases:change-view" => self.change_base_view(window, cx),
             "bases:add-item" => self.add_base_item(cx),
             "canvas:jump-to-group" => self.jump_to_group(window, cx),
-            "canvas:convert-to-file" => self.convert_card_to_file(cx),
+            "canvas:convert-to-file" => self.convert_card_to_file(window, cx),
             "markdown:toggle-preview" => self.toggle_mode(&ToggleMode, window, cx),
             // The properties block is the same editable widget in reading
             // view, and `editor:toggle-fold-properties` was observed running
@@ -6781,6 +6870,30 @@ impl Workspace {
             }
             // "Focus on last note": the keyboard to the last note's editor.
             "editor:focus" => self.focus_last_note(window, cx),
+            // The clipboard ids run what Ctrl+C, Ctrl+X and Ctrl+V run, and
+            // only where those keys would (`clipboard_command_applies`):
+            // anywhere else they are silent, as the keys are.
+            "editor:copy" => {
+                let editing = self.mode.is_editing();
+                if self.clipboard_command_can_run(id, window, cx) {
+                    if editing {
+                        self.editor.update(cx, |e, cx| e.copy_selection(cx));
+                    } else {
+                        self.reading.update(cx, |r, cx| r.copy_selection(cx));
+                    }
+                }
+            }
+            "editor:cut" => {
+                if self.clipboard_command_can_run(id, window, cx) {
+                    self.editor.update(cx, |e, cx| e.cut_selection(window, cx));
+                }
+            }
+            "editor:paste" => {
+                if self.clipboard_command_can_run(id, window, cx) {
+                    self.editor
+                        .update(cx, |e, cx| e.paste_clipboard(window, cx));
+                }
+            }
             "editor:toggle-fold-properties" => {
                 if self.note_has_keys(window, cx) {
                     if self.mode.is_editing() {
@@ -7687,6 +7800,9 @@ impl Workspace {
         if id == "backlink:toggle-backlinks-in-document" {
             return self.active_note_is_markdown();
         }
+        if CLIPBOARD.contains(&id) {
+            return self.clipboard_command_can_run(id, window, cx);
+        }
         if let Some(can) = self.composer_can_run(id, cx) {
             return can;
         }
@@ -7820,6 +7936,13 @@ impl Workspace {
     /// that arrives while a dock field or a modal has the keyboard is
     /// addressed to that field, and saying anything about the note would be
     /// an answer to a question nobody asked.
+    /// Whether one of the [`CLIPBOARD`] ids would do what its key does:
+    /// the note has the keyboard, and the view takes that key.
+    fn clipboard_command_can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
+        self.note_has_keys(window, cx)
+            && clipboard_command_applies(id, self.mode.is_editing(), self.reading_holds_note(cx))
+    }
+
     fn editing_or_report(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) -> bool {
         if !self.note_has_keys(window, cx) {
             return false;
@@ -11247,6 +11370,9 @@ impl Workspace {
             PendingOp::RenameHeading { path, line } => {
                 self.finish_rename_heading(&path, line, value, window, cx);
             }
+            PendingOp::CanvasConvert { id, text, folder } => {
+                self.finish_canvas_convert(&id, &text, &folder, value, window, cx);
+            }
             PendingOp::Rename(from) => {
                 // The box holds the stem, which is what `renamed_path`
                 // takes -- the same path and the same validator the view
@@ -12476,6 +12602,12 @@ impl Workspace {
                                     }),
                                 ))
                             })
+                            // More options, after the mode toggle, on a
+                            // markdown note in any of its three modes.
+                            .children(
+                                note_menu_path(view.current.as_deref(), view.mode)
+                                    .map(|path| self.render_more_options(id, path, theme, cx)),
+                            )
                     }),
             )
     }
@@ -12536,6 +12668,24 @@ impl Workspace {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
+        div()
+            .flex()
+            .flex_row()
+            .gap(px(2.))
+            .child(self.render_more_options(id, path, theme, cx))
+    }
+
+    /// The view header's **More options** button (`lucide-more-vertical`,
+    /// Lucide's `ellipsis-vertical` now; tooltip "More options"), the last
+    /// action, over group `id`'s file `path`; its box is recorded for
+    /// [`Self::open_view_menu`] to hang the menu under.
+    fn render_more_options(
+        &self,
+        id: u64,
+        path: String,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
         let boxes = self.header_boxes.clone();
         let record = canvas(
             move |bounds, _, _| {
@@ -12547,19 +12697,17 @@ impl Workspace {
         .top_0()
         .left_0()
         .size_full();
-        div().flex().flex_row().gap(px(2.)).child(
-            div()
-                .relative()
-                .child(
-                    icon_button("more-options", "ellipsis-vertical", theme)
-                        .tooltip(tooltip("More options"))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.activate_group(id, cx);
-                            this.open_view_menu(id, path.clone(), cx);
-                        })),
-                )
-                .child(record),
-        )
+        div()
+            .relative()
+            .child(
+                icon_button("more-options", "ellipsis-vertical", theme)
+                    .tooltip(tooltip("More options"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.activate_group(id, cx);
+                        this.open_view_menu(id, path.clone(), cx);
+                    })),
+            )
+            .child(record)
     }
 
     /// Opens the view header's **More options** menu for group `id` over
@@ -12710,6 +12858,21 @@ impl Workspace {
         let caret_color = theme.tokens.text_normal;
         let body = canvas(
             move |bounds, window, cx| {
+                let focused = read_focus.is_focused(window);
+                let live = focused && window.is_window_active();
+                // Only the group whose title is open asks: the other
+                // headers' titles carry no caret.
+                let caret_on = read_entity.update(cx, |ws, cx| {
+                    match ws
+                        .title_edit
+                        .as_ref()
+                        .filter(|e| e.group == id)
+                        .map(|e| e.editing.caret_key())
+                    {
+                        Some(key) => ws.title_blink.frame(key, live, cx),
+                        None => true,
+                    }
+                });
                 let ws = read_entity.read(cx);
                 let edit = ws.title_edit.as_ref().filter(|e| e.group == id);
                 let text: SharedString = match edit {
@@ -12725,7 +12888,7 @@ impl Workspace {
                     text,
                     edit.map(|e| &e.editing),
                     color,
-                    read_focus.is_focused(window),
+                    focused && caret_on,
                     bounds,
                     scroll_x,
                     window,
@@ -17381,6 +17544,9 @@ impl Workspace {
                 Some(PendingOp::RenameHeading { path, line }) => {
                     json!({"op": "rename-heading", "path": path, "line": line})
                 }
+                Some(PendingOp::CanvasConvert { id, folder, .. }) => {
+                    json!({"op": "canvas-convert", "card": id, "folder": folder})
+                }
             },
         );
         Value::Object(modal)
@@ -18177,7 +18343,12 @@ impl Workspace {
                     self.unlink_tab(*group, *ix, cx);
                 }
             }
-            Pick::AddFileProperty => self.run_command("markdown:add-metadata-property", window, cx),
+            // The command wants the note to hold the keyboard, which the
+            // header or the tab the menu hung from has just taken.
+            Pick::AddFileProperty => {
+                self.focus_main(window, cx);
+                self.run_command("markdown:add-metadata-property", window, cx);
+            }
             Pick::ToggleBacklinksInDocument => self.toggle_backlinks_in_document(cx),
             Pick::Find => self.run_command("editor:open-search", window, cx),
             Pick::Replace => self.run_command("editor:open-search-replace", window, cx),
@@ -21830,6 +22001,12 @@ impl Render for Workspace {
         if let Some(kind) = self.pending_canvas_pick.take() {
             self.open_canvas_file_chooser(kind, window, cx);
         }
+        if std::mem::take(&mut self.pending_canvas_convert) {
+            self.convert_card_to_file(window, cx);
+        }
+        if let Some((path, pick)) = self.pending_canvas_file.take() {
+            self.file_menu_pick(pick, &file_menu::Target::File(path), window, cx);
+        }
         // A view's focus handle only joins the dispatch tree when the frame
         // that paints it is prepainted, so this — the start of that frame —
         // is the first moment a focus asked for elsewhere can land. A modal
@@ -22490,6 +22667,47 @@ mod tests {
         assert!(!RUNNABLE.contains(&"app:show-tab-switcher"));
         for id in ACTIVE_FILE_ONLY {
             assert!(RUNNABLE.contains(id), "{id} runnable");
+        }
+    }
+
+    /// The clipboard ids run by id (issue #56), and only where their keys
+    /// would: all three while editing, the copy alone over a reading leaf
+    /// holding the note, none anywhere else.
+    #[test]
+    fn the_clipboard_ids_run_where_their_keys_do() {
+        let known = scoria_commands::known_ids();
+        for id in CLIPBOARD {
+            assert!(RUNNABLE.contains(id), "{id} runnable");
+            assert!(known.contains(id), "{id} is Obsidian's");
+            // `can_run` has a rule of its own for them, which an
+            // `EDITOR_ONLY` entry would shadow for the copy.
+            assert!(!EDITOR_ONLY.contains(id), "{id} has its own check");
+            assert!(clipboard_command_applies(id, true, false), "{id} editing");
+            assert!(
+                !clipboard_command_applies(id, false, false),
+                "{id} elsewhere"
+            );
+        }
+        assert!(clipboard_command_applies("editor:copy", false, true));
+        assert!(!clipboard_command_applies("editor:cut", false, true));
+        assert!(!clipboard_command_applies("editor:paste", false, true));
+        assert!(!clipboard_command_applies("editor:undo", true, false));
+    }
+
+    /// The palette lists a command only under a name Obsidian shows: the
+    /// clipboard ids, which a desktop does not register and so has no name
+    /// for, run without being offered under their bare ids, and every other
+    /// runnable id has its observed name.
+    #[test]
+    fn the_palette_offers_only_named_commands() {
+        let registry = CommandRegistry::with_known_ids();
+        for id in RUNNABLE {
+            let command = registry.get(id).expect("a known id");
+            assert_eq!(
+                offered_by_name(command, &registry),
+                !CLIPBOARD.contains(id),
+                "{id}"
+            );
         }
     }
 
@@ -23582,6 +23800,24 @@ mod tests {
             &Some("Note.md".to_string()),
             ViewMode::Graph
         ));
+    }
+
+    /// A markdown note's header ends in More options in all three of its
+    /// modes (issue #47); a graph, an empty tab, a canvas and a PDF draw
+    /// none there.
+    #[test]
+    fn more_options_is_on_a_notes_header_in_every_mode() {
+        for mode in [ViewMode::Reading, ViewMode::LivePreview, ViewMode::Source] {
+            assert_eq!(
+                note_menu_path(Some("Notes/A.md"), mode).as_deref(),
+                Some("Notes/A.md"),
+                "{mode:?}"
+            );
+            assert_eq!(note_menu_path(None, mode), None);
+            assert_eq!(note_menu_path(Some("Board.canvas"), mode), None);
+            assert_eq!(note_menu_path(Some("Paper.pdf"), mode), None);
+        }
+        assert_eq!(note_menu_path(Some("Notes/A.md"), ViewMode::Graph), None);
     }
 
     /// Reaching the empty tab by closing every tab gives the same view as

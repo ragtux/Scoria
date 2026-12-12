@@ -216,7 +216,8 @@ than being taken for a note.
 
 Three environment variables stand in for flags across a whole session: `SCORIA_FRAME` for
 `--frame`, `SCORIA_SINGLE_INSTANCE=0` for `--new-window`, and `SCORIA_CONFIG_DIR` for where
-`scoria.json` — the vault list — lives.
+`scoria.json` — the vault list — lives. A fourth has no flag: `SCORIA_CARET_BLINK` is the
+caret's blink cycle in milliseconds, 1200 by default as in Obsidian, and `0` keeps the caret solid.
 
 > **Warning** `--rename` and `--stress` both write to the vault you pass them. Use a scratch
 > copy.

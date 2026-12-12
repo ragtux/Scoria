@@ -156,7 +156,8 @@ pub struct PromptSpec {
     pub rows: Vec<PromptRow>,
     /// Enter leaves the prompt as it is: File recovery's "Clear history"
     /// question was not answered by Enter, though its Clear had the focus
-    /// (2026-11-15). A click on a button is the only answer then.
+    /// (2026-11-15), and nor was the canvas's "File name" with its field
+    /// focused (2026-10-25). A click on a button is the only answer then.
     pub no_enter: bool,
 }
 
@@ -193,7 +194,10 @@ impl Prompt {
             vec![
                 cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
                     InputEvent::Changed => this.refresh(cx),
-                    InputEvent::Submit => this.submit(cx),
+                    // "File name" (Convert to file...) has a field that
+                    // Enter does not submit either.
+                    InputEvent::Submit if !this.spec.no_enter => this.submit(cx),
+                    InputEvent::Submit => {}
                     InputEvent::Cancel => cx.emit(PromptEvent::Cancel),
                     InputEvent::Up => this.select(this.selected.saturating_sub(1), cx),
                     InputEvent::Down => this.select(this.selected + 1, cx),

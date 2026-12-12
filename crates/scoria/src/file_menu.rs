@@ -901,11 +901,7 @@ pub fn items(target: &Target) -> Vec<Item> {
             ..
         } => tab_items(path, *ix, *tabs, *pinned, *active, *backlinks, *linked),
         Target::SideTab { .. } => vec![item("Close", "x", S::Close, P::CloseTab)],
-        Target::Note { path, backlinks } => {
-            let mut out = vec![backlinks_row(*backlinks)];
-            out.extend(items(&Target::View(path.clone())));
-            out
-        }
+        Target::Note { path, backlinks } => note_items(path, *backlinks),
         Target::View(_) => vec![
             item("Split right", "separator-vertical", S::Open, P::SplitRight),
             item("Split down", "separator-horizontal", S::Open, P::SplitDown),
@@ -946,6 +942,45 @@ pub fn items(target: &Target) -> Vec<Item> {
         ])
         .collect(),
     }
+}
+
+/// **More options** on a markdown leaf's view header, as the 1.14.5 probe
+/// drew it while editing ([[Specification#Observed editor context menu and
+/// view header actions, Obsidian 1.14.5 (installer build 1.13.7)]]):
+/// "Backlinks in document" first, then the view's rows
+/// with Add file property and Export to PDF... after Merge entire file
+/// with..., and Find... and Replace... before Copy path. Left out for want
+/// of anything behind them or of an observed string: the two view-mode
+/// rows (their labels in Source mode were not captured), **Publish current
+/// file** (Publish is a paid service), **Start presentation** (no
+/// `lucide-monitor` cut yet) and **Open version history**.
+fn note_items(path: &str, backlinks: bool) -> Vec<Item> {
+    use Pick as P;
+    use Section as S;
+    let mut out = vec![backlinks_row(backlinks)];
+    for row in items(&Target::View(path.to_string())) {
+        let after_merge = row.pick == P::MergeWith;
+        if row.pick == P::CopyPath {
+            out.push(item("Find...", "file-search", S::Find, P::Find));
+            out.push(item("Replace...", "file-search", S::Find, P::Replace));
+        }
+        out.push(row);
+        if after_merge {
+            out.push(item(
+                "Add file property",
+                "circle-plus",
+                S::Action,
+                P::AddFileProperty,
+            ));
+            out.push(item(
+                "Export to PDF...",
+                "file-down",
+                S::Action,
+                P::Command("workspace:export-pdf"),
+            ));
+        }
+    }
+    out
 }
 
 /// "Merge entire file with..." (`lucide-git-merge`, `action`, after
@@ -2428,6 +2463,58 @@ mod tests {
             backlinks: true,
         };
         assert!(items(&checked)[0].checked);
+    }
+
+    /// The whole More options menu on a note, the probe's list while
+    /// editing less the rows `note_items` names as left out; each row the
+    /// note's own adds runs a command.
+    #[test]
+    fn more_options_on_a_note_is_the_probes_list_without_the_rows_it_cannot_run() {
+        let target = Target::Note {
+            path: "Notes/Target.md".into(),
+            backlinks: false,
+        };
+        assert_eq!(
+            drawn(&target),
+            [
+                "Backlinks in document",
+                "---",
+                "Split right",
+                "Split down",
+                "Open in new window",
+                "---",
+                "Rename...",
+                "Move file to...",
+                "Bookmark...",
+                "Merge entire file with...",
+                "Add file property",
+                "Export to PDF...",
+                "---",
+                "Find...",
+                "Replace...",
+                "---",
+                "Copy path",
+                "---",
+                "Open linked view",
+                "---",
+                "Open in default app",
+                "Show in system explorer",
+                "Reveal file in navigation",
+                "---",
+                "---",
+                "Delete file",
+            ]
+        );
+        let rows = items(&target);
+        let pick = |label: &str| rows.iter().find(|r| r.label == label).unwrap().pick;
+        assert_eq!(pick("Add file property"), Pick::AddFileProperty);
+        assert_eq!(
+            pick("Export to PDF..."),
+            Pick::Command("workspace:export-pdf")
+        );
+        assert_eq!(pick("Find..."), Pick::Find);
+        assert_eq!(pick("Replace..."), Pick::Replace);
+        assert!(scoria_commands::known_ids().contains(&"workspace:export-pdf"));
     }
 
     /// The tab header's menu over the middle of three markdown tabs, the

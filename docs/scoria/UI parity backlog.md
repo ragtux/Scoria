@@ -472,6 +472,25 @@ own app data, never in the vault.
 
 *medium, parity-gap, large*
 
+**Landed 2026-12-11, the inline half** (#57). A picture that shares its line with anything else
+-- words, or another picture -- is now part of the text, in the reading model and in Live
+Preview's line, the way the corpus has `<img>` and the `mod-empty-attachment` span inside the
+`<p>` ([[Specification#Image embeds that share a line with text]]). The model keeps it in the
+`RichText` itself: a U+FFFC placeholder in the text and the resolved `Embed` beside it
+(`RichText::images`), with a vault image's own size read from its header. Headings, table cells,
+callout titles and a link's text (`[![badge](…)](…)`) take the same path, so a picture there is
+a picture and no longer its link. The reading view lays such a text out as a wrapping row of
+words and pictures, each picture raised off the row's foot by the text's depth below its
+baseline, so its foot stands on the baseline and its row is as tall as it is. Live Preview shapes
+a picture no cursor touches as a run of no-break spaces its width and draws it over them, foot on
+the baseline, the line grown to hold it as for a tall formula; a cursor on it shows its source,
+as a block embed's does. A missing image is the "could not be found" box in both; Export to PDF
+prints the picture among the words. A picture alone on its line stays the block it was, and
+the lazy continuation `- item` / `  ![[pic.png]]` lost the empty line the reading view drew
+between the two. **Still open**: a note, PDF, base or audio embed sharing a line is still a block
+of its own; in Live Preview every wrapped row of a line with a picture shares the picture's
+height, where Obsidian grows only the row it is on.
+
 **Half landed 2026-11-04, the nested half.** Probed first
 ([[Specification#Image embeds nested in lists and quotes, Obsidian 1.15.0]]): Obsidian draws
 `- ![[pic.png]]` as **one** line as tall as the picture, the image at the item's text column and
@@ -663,6 +682,12 @@ a definition resolves to that block rather than past the end.
 *high, missing-feature, large*
 
 **Landed 2026-10-25, the scrolling half** (`c95d250`): PageDown/PageUp, Space/Shift+Space, Up/Down, Home/End and Ctrl+Home/Ctrl+End are bound in the `ReadingView` context and scroll the list.
+
+**Landed 2026-12-11, the ids** (issue #56): `editor:copy`, `editor:cut` and `editor:paste` run by
+id (a `hotkeys.json` binding, the control socket) what Ctrl+C, Ctrl+X and Ctrl+V run — paste with
+its HTML conversion and attachments — all three in Source mode and Live Preview and the copy alone
+in a reading leaf (`clipboard_command_applies`). Obsidian 1.15.0 registers none of the three on a
+desktop and has no name for them, so the palette does not list them.
 
 **The rest landed 2026-10-30.** A selection is an anchor and a head, each
 `{block, rich, offset}`, ordered over a document-order walk of every `RichText`
@@ -976,7 +1001,11 @@ the alt beside Chromium's broken glyph, not a blank. `![[https://…]]` stays a 
 `//host/x.png` stays a vault path that names no file, as observed: nothing is requested. **Still open**: a remote image in a heading or a table
 cell is still the link it was, and one mid-sentence breaks its paragraph in the reading view (as a
 vault image does) and stays text in Live Preview -- both the inline-placement case; and a 404 is
-not re-requested on the next render the way Obsidian re-requests one.
+not re-requested on the next render the way Obsidian re-requests one. **The inline placement
+landed 2026-12-11** with the vault image's ([[#Image embeds render only as a whole top-level paragraph]]):
+a remote image in a heading, a cell or mid-sentence is drawn there, at its hint or, in Live
+Preview, at the size gpui loaded it at. The 404 is still open, and Live Preview shows a failed
+one's source where the reading view shows its alt.
 
 **Scoria.** `line one<br>line two`, `<u>underlined</u>` and `<sup>2</sup>` all appear as their tags;
 `![remote](https://…)` becomes a link-styled run with an External target, so clicking it would open
@@ -1737,6 +1766,17 @@ never to the vault; `main.rs` reads it on the next start, under `--frame` and `S
 now override it for one run. The row keeps its "on restart" tag because the open window keeps the
 frame it was opened with. The two header controls are the half still open; see the probe of the
 same day below.
+
+**Landed 2026-12-11, More options on a note** (issue #47): the bookmark action landed on
+2026-11-07, and a markdown leaf's header now ends in More options (`render_more_options`, shared
+with the base leaf's) in all three modes, opening `file_menu::Target::Note`, which also gained
+Add file property, Export to PDF..., Find... and Replace... from the probe's list. Still left out
+of that menu: the two view-mode rows (their Source mode labels were not captured), Publish current
+file, Start presentation (no `lucide-monitor` cut) and Open version history. The three Interface
+rows the 1.14.4 probe listed and `settings.rs` does not draw are still open, each waiting on a
+probe: "Ribbon menu configuration" (its button and its modal were not read), "Zoom level" (a
+range whose limits and step were not read) and "Open settings in new window" (a toggle whose store
+was not found).
 
 **Scoria.** Since [[Development#The frame, the type and the icons, 2026-10-20]] the window draws
 Obsidian's hidden frame by default and `--frame native` / `SCORIA_FRAME=native` asks for the

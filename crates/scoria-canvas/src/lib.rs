@@ -13,6 +13,7 @@
 
 use scoria_formats::canvas::{Canvas, Edge, EndStyle, Node, NodeType, Side};
 
+pub mod menus;
 pub mod minimap;
 pub mod options;
 
@@ -562,6 +563,75 @@ pub fn edge_ends(edge: &Edge) -> (bool, bool) {
     let to = edge.to_end != Some(EndStyle::None);
     (from, to)
 }
+
+/// The three rows of the floating row's *Line direction* submenu
+/// (1.14.5, 2026-10-25), in their order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    /// No arrow at either end.
+    Nondirectional,
+    /// An arrow at the `to` end only: what a new edge is.
+    Unidirectional,
+    /// Arrows at both ends.
+    Bidirectional,
+}
+
+impl Direction {
+    pub const ALL: [Direction; 3] = [
+        Direction::Nondirectional,
+        Direction::Unidirectional,
+        Direction::Bidirectional,
+    ];
+
+    /// The row's label, as Obsidian words it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Direction::Nondirectional => "Nondirectional",
+            Direction::Unidirectional => "Unidirectional",
+            Direction::Bidirectional => "Bidirectional",
+        }
+    }
+
+    /// The arrows at the `from` and `to` ends.
+    pub fn ends(self) -> (bool, bool) {
+        match self {
+            Direction::Nondirectional => (false, false),
+            Direction::Unidirectional => (false, true),
+            Direction::Bidirectional => (true, true),
+        }
+    }
+
+    /// Which row an edge's arrows check: `None` for an arrow at the `from`
+    /// end only, which none of the three rows names.
+    pub fn of(edge: &Edge) -> Option<Direction> {
+        Direction::ALL
+            .into_iter()
+            .find(|d| d.ends() == edge_ends(edge))
+    }
+}
+
+/// The rows of the *Align* submenu that Scoria carries out, observed on
+/// three cards in 1.14.5 (2026-10-25, `align-geometry`). *Arrange in a
+/// grid* is not here: with three cards it was identical to the column, so
+/// its rule for more cards is not known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+    Top,
+    Middle,
+    Bottom,
+    Row,
+    Column,
+    DistributeHorizontal,
+    DistributeVertical,
+    JustifyHorizontal,
+    JustifyVertical,
+}
+
+/// The gap *Arrange in a row* and *in a column* leave between cards.
+pub const ARRANGE_GAP: f64 = 20.0;
 
 // ---- hit testing --------------------------------------------------------------
 
@@ -1171,6 +1241,152 @@ impl Scene {
             e.from_end = from_arrow.then_some(EndStyle::Arrow);
             e.to_end = (!to_arrow).then_some(EndStyle::None);
         }
+    }
+
+    /// *Line direction*: every selected edge takes the row's arrows.
+    pub fn set_selection_direction(&mut self, direction: Direction) {
+        let (from, to) = direction.ends();
+        for id in self.selection.edges.clone() {
+            self.set_edge_ends(&id, from, to);
+        }
+    }
+
+    /// The *Line direction* row the selected edges check: the one they all
+    /// share, `None` when they differ or none is selected.
+    pub fn selection_direction(&self) -> Option<Direction> {
+        let mut all = self
+            .selection
+            .edges
+            .iter()
+            .filter_map(|id| self.edge(id))
+            .map(Direction::of);
+        let first = all.next()??;
+        all.all(|d| d == Some(first)).then_some(first)
+    }
+
+    /// An *Align* row over the selected nodes, as Obsidian 1.14.5 laid out
+    /// three cards (`docs/scoria/Specification.md`, "What Align and Arrange
+    /// do"). The box is the selection's bounding box; nothing is snapped.
+    ///
+    /// - *Align left/right/top/bottom*: every card against that side of the
+    ///   box; *center/middle*: every card centred on the box's centre line.
+    /// - *Arrange in a row/column*: from the box's top left corner, in the
+    ///   canvas file's node order (not by position), [`ARRANGE_GAP`] apart.
+    /// - *Distribute*: the cards in order of their left (top) side, the first
+    ///   at the box's left (top) and the last against its right (bottom),
+    ///   the gaps between them equal — negative when the cards are wider
+    ///   than the box, so they overlap.
+    /// - *Justify*: every card the box's left (top) and its width (height).
+    ///
+    /// Only the selected nodes move: a selected group's members stay.
+    pub fn align_selection(&mut self, how: Align) {
+        let ixs: Vec<usize> = (0..self.canvas.nodes.len())
+            .filter(|&i| self.selection.has_node(&self.canvas.nodes[i].id))
+            .collect();
+        let Some(b) = bounds(ixs.iter().map(|&i| &self.canvas.nodes[i])) else {
+            return;
+        };
+        let centre = b.center();
+        let nodes = &mut self.canvas.nodes;
+        match how {
+            Align::Left => ixs.iter().for_each(|&i| nodes[i].x = b.x),
+            Align::Right => ixs
+                .iter()
+                .for_each(|&i| nodes[i].x = b.right() - nodes[i].width),
+            Align::Center => ixs
+                .iter()
+                .for_each(|&i| nodes[i].x = centre.x - nodes[i].width / 2.0),
+            Align::Top => ixs.iter().for_each(|&i| nodes[i].y = b.y),
+            Align::Bottom => ixs
+                .iter()
+                .for_each(|&i| nodes[i].y = b.bottom() - nodes[i].height),
+            Align::Middle => ixs
+                .iter()
+                .for_each(|&i| nodes[i].y = centre.y - nodes[i].height / 2.0),
+            Align::Row => {
+                let mut x = b.x;
+                for &i in &ixs {
+                    nodes[i].x = x;
+                    nodes[i].y = b.y;
+                    x += nodes[i].width + ARRANGE_GAP;
+                }
+            }
+            Align::Column => {
+                let mut y = b.y;
+                for &i in &ixs {
+                    nodes[i].x = b.x;
+                    nodes[i].y = y;
+                    y += nodes[i].height + ARRANGE_GAP;
+                }
+            }
+            Align::DistributeHorizontal | Align::DistributeVertical => {
+                if ixs.len() < 2 {
+                    return;
+                }
+                let across = how == Align::DistributeHorizontal;
+                let mut order = ixs.clone();
+                let start = |n: &Node| if across { n.x } else { n.y };
+                let extent = |n: &Node| if across { n.width } else { n.height };
+                order.sort_by(|&a, &b| start(&nodes[a]).total_cmp(&start(&nodes[b])));
+                let span = if across { b.width } else { b.height };
+                let used: f64 = order.iter().map(|&i| extent(&nodes[i])).sum();
+                let gap = (span - used) / (order.len() - 1) as f64;
+                let mut at = if across { b.x } else { b.y };
+                for i in order {
+                    if across {
+                        nodes[i].x = at;
+                    } else {
+                        nodes[i].y = at;
+                    }
+                    at += extent(&nodes[i]) + gap;
+                }
+            }
+            Align::JustifyHorizontal => ixs.iter().for_each(|&i| {
+                nodes[i].x = b.x;
+                nodes[i].width = b.width;
+            }),
+            Align::JustifyVertical => ixs.iter().for_each(|&i| {
+                nodes[i].y = b.y;
+                nodes[i].height = b.height;
+            }),
+        }
+    }
+
+    /// *Convert to file...* once the note is written: the text card `id`
+    /// is **replaced** by a file card over `file` (1.14.5, 2026-10-25) — a
+    /// fresh id, written in a made node's key order, at the same place in
+    /// the array with the same geometry and colour — and every edge that
+    /// named the card names the new one, keeping its own id and label. The
+    /// new card is selected. `None`, and nothing changed, when `id` is not a
+    /// text card.
+    pub fn replace_with_file_card(&mut self, id: &str, file: &str) -> Option<String> {
+        let ix = self.node_index(id)?;
+        let old = &self.canvas.nodes[ix];
+        if old.kind != NodeType::Text {
+            return None;
+        }
+        let new = new_id();
+        let mut node = Node::new(
+            new.clone(),
+            NodeType::File,
+            old.x,
+            old.y,
+            old.width,
+            old.height,
+        );
+        node.color = old.color.clone();
+        node.file = Some(file.to_string());
+        self.canvas.nodes[ix] = node;
+        for e in &mut self.canvas.edges {
+            if e.from_node == id {
+                e.from_node = new.clone();
+            }
+            if e.to_node == id {
+                e.to_node = new.clone();
+            }
+        }
+        self.selection = Selection::only_node(&new);
+        Some(new)
     }
 
     /// Reverses an edge's direction.

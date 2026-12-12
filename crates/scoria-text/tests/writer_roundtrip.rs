@@ -28,13 +28,25 @@
 //!   cannot name it, and both apps rewrite it every session. It gets its own
 //!   round trip over a frozen Obsidian-written fixture.
 //!
-//! The notes are the corpus; set `SCORIA_ROUNDTRIP_VAULT` to a real vault's
-//! path to run the same round trips over it as well (nothing is written to
-//! it — every edit happens in a buffer in memory). That is how the gate's
-//! "a week of mixed use" vault is checked without a test depending on one
-//! being there.
+//! The notes are the corpus, the demo vault (`docs/scoria-demo`) and a
+//! fixture vault built in a temporary folder with the shapes neither has: a
+//! byte order mark with each ending, CRLF, mixed endings, no final newline,
+//! hand-written YAML and links to missing files. Set `SCORIA_ROUNDTRIP_VAULT`
+//! to a real vault's path to run the same round trips over it as well
+//! (nothing is written to it — every edit happens in a buffer in memory, and
+//! the config files are copied to a temporary folder before they are
+//! written). That is how the gate's "a week of mixed use" vault is checked
+//! without a test depending on one being there. `just roundtrip-copy <vault>`
+//! runs it over a throwaway copy instead, for anyone who would rather not
+//! take that on trust.
 //!
-//! What is checked elsewhere: link rewriting on rename
+//! Beyond the notes, with fixtures of their own: every `.obsidian` file the
+//! app writes, in layouts Obsidian never writes, through the writer the app
+//! calls; a rename beside links to missing files, through the app's rename
+//! path; and a property write into odd YAML through both of the app's
+//! property paths.
+//!
+//! What is checked elsewhere: link rewriting on rename over the corpus
 //! (`scoria-cache/tests/rename_corpus.rs`) and the properties planner itself
 //! (`scoria-cache/tests/properties_corpus.rs`). This harness drives the
 //! writer's own path into those, not their internals.
@@ -93,10 +105,173 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The notes under test: the corpus, and a real vault when
-/// `SCORIA_ROUNDTRIP_VAULT` names one.
-fn notes_under_test() -> Vec<PathBuf> {
+// ----- the fixture vault ---------------------------------------------------
+
+/// The YAML shapes a hand-written or plugin-written block has and Obsidian's
+/// own writer never produces: comments, both quoting styles, flow and block
+/// collections at odd indents, block scalars, an anchor and its alias, keys
+/// no type models, and values that are not strings.
+const ODD_YAML: &str = "---
+# a comment before the first key
+title:   \"Spaced value\"   # a trailing comment
+'single quoted key': single
+\"double quoted key\": \"double\"
+unknown_nested:
+  deep:
+    - a
+    -   b
+  flow: {x: 1, y: [2, 3]}
+tags: [one, \"two\", 'three']
+aliases:
+- First
+- Second
+block: |
+  line one
+    indented
+
+  after a blank line
+folded: >-
+  folded
+  text
+anchor: &shared value
+alias: *shared
+empty:
+nothing: ~
+hex: 0x1F
+date: 2026-12-11
+related: \"[[Neighbour]]\"
+gone: \"[[Nowhere]]\"
+---
+Body with [[Neighbour]] and [[Nowhere]].
+";
+
+/// Links and embeds to files that do not exist, beside links to one that
+/// does (`Neighbour.md`), in every form the parser knows. A rename of the
+/// neighbour may rewrite only the links that resolved to it.
+const LINKS_TO_MISSING: &str = "---
+related: \"[[Neighbour]]\"
+missing: \"[[Nowhere]]\"
+list:
+  - \"[[Nowhere|alias]]\"
+  - \"[[Neighbour#Section]]\"
+---
+# Links to missing files
+
+[[Neighbour]] [[Nowhere]] [[Nowhere#Heading|alias]] [[Nowhere#^block]]
+![[gone.png]] ![[Nowhere]] ![[Neighbour]] ![[Neighbour.png]] ![[Neighbour.pdf#page=2]]
+[n](Neighbour.md) [x](Missing%20Two.md) [y](<Missing Three.md>) ![img](gone%20too.png)
+[[Neighbour#Missing heading]] [[Folder/Nowhere]] [[../Nowhere]]
+";
+
+/// The notes no vault in the repository holds but a real one does, built
+/// fresh in a temporary folder for every test that walks the notes: a byte
+/// order mark with each ending, CRLF, mixed endings, no final newline, a note
+/// that is nothing but a mark, combining marks and joined emoji, the odd YAML
+/// above, and links to missing files. The corpus has one CRLF note and no
+/// mixed one, so without these every property below says nothing about them.
+fn fixture_notes() -> Vec<(&'static str, String)> {
+    let crlf = |s: &str| s.replace('\n', "\r\n");
+    vec![
+        (
+            "Bom.md",
+            "\u{feff}# Bom\n\nA line that links [[Neighbour]] and [[Nowhere]].\n".into(),
+        ),
+        (
+            "Crlf.md",
+            crlf("# Crlf\n\n- one\n- [ ] two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\nthe end\n"),
+        ),
+        (
+            "Bom crlf.md",
+            format!(
+                "\u{feff}{}",
+                crlf("---\ntags: [x, y]\n---\n# Both\n\n> quote [[Neighbour]]\n")
+            ),
+        ),
+        (
+            "Mixed mostly lf.md",
+            "# Mixed\nline one\nline two\r\nline three\n".into(),
+        ),
+        (
+            "Mixed mostly crlf.md",
+            "# Mixed\r\nline one\r\nline two\nline three\r\n".into(),
+        ),
+        ("Mixed bom.md", "\u{feff}a\r\nb\nc\r\nd\n".into()),
+        (
+            "Mixed frontmatter.md",
+            "---\r\ntitle: Hi\nadded: v\n---\r\nbody\r\n".into(),
+        ),
+        (
+            "No newline.md",
+            "# No newline\n\nthe last line has no ending".into(),
+        ),
+        (
+            "No newline crlf.md",
+            crlf("# No newline\n\n- [ ] a task with no ending"),
+        ),
+        (
+            "No newline frontmatter.md",
+            "---\ntitle: closed by the last byte\n---".into(),
+        ),
+        ("Only bom.md", "\u{feff}".into()),
+        ("Blank lines.md", "\n\n\n".into()),
+        ("Trailing blank crlf.md", "text\r\n\r\n\r\n".into()),
+        (
+            "Unicode.md",
+            "# Ünïcödé\n\ne\u{301}tude 日本語 👩\u{200d}👩\u{200d}👧 🇳🇿 \u{200f}rtl\n".into(),
+        ),
+        ("Odd yaml.md", ODD_YAML.into()),
+        ("Odd yaml crlf.md", format!("\u{feff}{}", crlf(ODD_YAML))),
+        ("Links to missing.md", LINKS_TO_MISSING.into()),
+        (
+            "Links to missing crlf.md",
+            format!("\u{feff}{}", crlf(LINKS_TO_MISSING)),
+        ),
+        ("Neighbour.md", "# Neighbour\n\n## Section\n".into()),
+    ]
+}
+
+/// A vault of [`fixture_notes`] in a temporary folder. The folder goes when
+/// the returned guard does.
+fn fixture_vault() -> tempfile::TempDir {
+    let tmp = tempfile::tempdir().unwrap();
+    for (path, text) in fixture_notes() {
+        let path = tmp.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    tmp
+}
+
+/// The geology field guide the README recordings are made on: a second
+/// Obsidian-written vault in the repository, read in place (nothing here
+/// writes to a note) and cheap enough to walk on every run. The docs vault
+/// is not walked by default: its specification is long enough that the
+/// sessions below take minutes over it; name it with
+/// `SCORIA_ROUNDTRIP_VAULT` to include it.
+fn demo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("docs/scoria-demo")
+}
+
+/// The notes under test: the corpus, the fixture vault, the demo vault, and
+/// a real vault when `SCORIA_ROUNDTRIP_VAULT` names one. The guard keeps the
+/// fixture vault on disk while the notes are walked.
+fn notes_under_test() -> (tempfile::TempDir, Vec<PathBuf>) {
     let mut notes = corpus_notes();
+    let fixture = fixture_vault();
+    let mut extra = Vec::new();
+    collect(fixture.path(), &mut extra);
+    assert_eq!(extra.len(), fixture_notes().len(), "fixture vault");
+    let mut demo = Vec::new();
+    collect(&demo_root(), &mut demo);
+    assert!(demo.len() > 10, "the demo vault looks wrong: {demo:?}");
+    extra.extend(demo);
+    extra.sort();
+    notes.extend(extra);
     if let Some(root) = std::env::var_os("SCORIA_ROUNDTRIP_VAULT") {
         let root = PathBuf::from(root);
         assert!(
@@ -111,7 +286,7 @@ fn notes_under_test() -> Vec<PathBuf> {
         notes.extend(extra);
         assert!(notes.len() > before, "no notes under {}", root.display());
     }
-    notes
+    (fixture, notes)
 }
 
 /// The buffer's own invariants, checked after every step of a session: the
@@ -244,12 +419,13 @@ fn undo_all(buf: &mut TextBuffer, note: &Path) -> String {
 
 #[test]
 fn opening_every_note_and_saving_it_changes_no_bytes() {
-    let notes = notes_under_test();
-    let mut with_bom = 0;
-    let mut with_crlf = 0;
+    let (_fixture, notes) = notes_under_test();
+    let (mut with_bom, mut with_crlf, mut mixed, mut unended) = (0, 0, 0, 0);
     for note in &notes {
         let raw = std::fs::read_to_string(note).unwrap();
         let buf = TextBuffer::from_file(&raw);
+        mixed += usize::from(scoria_text::FileText::parse(&raw).mixed);
+        unended += usize::from(!raw.is_empty() && !raw.ends_with('\n'));
         assert_eq!(
             buf.file_contents(),
             raw,
@@ -270,17 +446,20 @@ fn opening_every_note_and_saving_it_changes_no_bytes() {
         with_crlf += usize::from(buf.crlf());
         check_invariants(&buf, note, "open");
     }
-    // The corpus has to keep covering both, or this test proves nothing
-    // about them.
-    assert!(with_bom > 0, "no note in the corpus has a byte order mark");
-    assert!(with_crlf > 0, "no note in the corpus uses CRLF");
+    // The notes have to keep covering each shape, or this test proves
+    // nothing about it.
+    assert!(with_bom > 3, "only {with_bom} notes have a byte order mark");
+    assert!(with_crlf > 3, "only {with_crlf} notes use CRLF");
+    assert!(mixed > 3, "only {mixed} notes mix their line endings");
+    assert!(unended > 3, "only {unended} notes lack a final newline");
 }
 
 // ----- every command is invertible -----------------------------------------
 
 #[test]
 fn every_editing_command_undoes_back_to_the_original_bytes() {
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         for at in probe_offsets(&TextBuffer::from_file(&raw)) {
             let mut buf = TextBuffer::from_file(&raw);
@@ -308,7 +487,8 @@ fn every_editing_command_undoes_back_to_the_original_bytes() {
 
 #[test]
 fn an_edit_at_several_cursors_undoes_back_to_the_original_bytes() {
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let mut buf = TextBuffer::from_file(&raw);
         let offsets = probe_offsets(&buf);
@@ -349,7 +529,8 @@ fn an_edit_at_several_cursors_undoes_back_to_the_original_bytes() {
 
 #[test]
 fn typing_changes_only_the_bytes_at_the_cursor() {
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let mut buf = TextBuffer::from_file(&raw);
         let before = buf.text().to_string();
@@ -412,7 +593,8 @@ fn accepting_a_suggestion_replaces_only_the_query_and_undoes_cleanly() {
         format: LinkFormat::Shortest,
         markdown_links: false,
     };
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         for at in probe_offsets(&TextBuffer::from_file(&raw)) {
             let mut buf = TextBuffer::from_file(&raw);
@@ -474,7 +656,8 @@ fn accepting_a_suggestion_replaces_only_the_query_and_undoes_cleanly() {
 fn writing_a_block_id_touches_only_that_block_and_reindexes_onto_it() {
     use scoria_suggest::blocks::{new_id, plan_id, Placement};
     let (mut checked, mut refused) = (0, 0);
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let buf = TextBuffer::from_file(&raw);
         // The planning is over the file's own bytes, endings and all.
@@ -585,7 +768,8 @@ fn inserting_a_template_writes_only_its_own_bytes_and_undoes_cleanly() {
     // order mark: only its text may reach the note.
     let raw_template = "\u{feff}# {{title}}\r\n\r\nWritten {{date}} at {{time}}.\r\n";
     let template = TextBuffer::from_file(raw_template).text().to_string();
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let mut buf = TextBuffer::from_file(&raw);
         let before = buf.text().to_string();
@@ -642,7 +826,8 @@ fn a_table_command_stays_inside_its_table_and_undoes_cleanly() {
         TableCommand::AlignCenter,
     ];
     let mut count = 0;
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let text = TextBuffer::from_file(&raw).text().to_string();
         // Every table in the note, through the cursor in its first cell.
@@ -689,7 +874,8 @@ fn a_save_refuses_a_file_that_changed_underneath() {
     // it, and the autosave writes the whole buffer over that save. The
     // buffer keeps a fingerprint of the bytes it last knew on disk so the
     // save can refuse.
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let mut buf = TextBuffer::from_file(&raw);
         // Nothing has happened: the file on disk is the file we loaded.
@@ -784,7 +970,8 @@ fn commit_properties(buf: &mut TextBuffer, changes: &[Change]) -> bool {
 #[test]
 fn a_property_write_touches_only_its_block_and_undoes_cleanly() {
     let mut written = 0usize;
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let mut buf = TextBuffer::from_file(&raw);
         let Some(block) = note_properties(buf.text()) else {
@@ -833,7 +1020,8 @@ fn replacing_every_match_and_undoing_restores_the_note() {
     let opts = find::Options::default();
     let re = find::compile("the", opts).unwrap();
     let mut replaced = 0usize;
-    for note in notes_under_test() {
+    let (_fixture, notes) = notes_under_test();
+    for note in notes {
         let raw = std::fs::read_to_string(&note).unwrap();
         let mut buf = TextBuffer::from_file(&raw);
         let matches = find::find_matches(buf.text(), "the", opts);
@@ -871,13 +1059,16 @@ fn replacing_every_match_and_undoing_restores_the_note() {
 
 // ----- the config files ----------------------------------------------------
 
-/// The `.obsidian` sets in the repository: the corpus vault's, and the docs
-/// vault Scoria dogfoods. Both were written by Obsidian itself.
+/// The `.obsidian` sets in the repository: the corpus vault's, the docs
+/// vault Scoria dogfoods and the demo vault's. All three were written by
+/// Obsidian itself; the layouts nobody but a person or a plugin writes are
+/// [`every_config_the_app_writes_keeps_its_bytes_in_any_layout`]'s.
 fn config_dirs() -> Vec<PathBuf> {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut dirs = vec![
         corpus_root().join(".obsidian"),
         repo.parent().unwrap().join("docs/scoria/.obsidian"),
+        demo_root().join(".obsidian"),
     ];
     // The gate's real vault, when one is named: its `.obsidian` is the set a
     // person actually accumulated, which the repository's two cannot imitate
@@ -1034,11 +1225,12 @@ fn every_config_file_is_written_back_byte_identical() {
     // Its bytes are held by
     // `every_workspace_json_is_written_back_byte_identical` below instead.
     //
-    // The two repository sets hold eight files between them. No set in the
-    // repository has a `hotkeys.json` or a `types.json`, so those two writers
-    // are only covered when a vault that has them is named.
+    // The three repository sets hold twelve modelled files between them. No
+    // set in the repository has a `hotkeys.json` or a `types.json`; those
+    // two, and every per-plugin file, are covered in layouts of their own by
+    // `every_config_the_app_writes_keeps_its_bytes_in_any_layout`.
     assert!(
-        checked >= 8,
+        checked >= 12,
         "only {checked} config files were round-tripped"
     );
 }
@@ -1364,6 +1556,621 @@ fn collect_bases(dir: &Path, out: &mut Vec<PathBuf>) {
             }
         } else if path.extension().is_some_and(|e| e == "base") {
             out.push(path);
+        }
+    }
+}
+
+// ----- the config files, in every layout -----------------------------------
+
+/// How the app writes one `.obsidian` file: the read it starts from, what it
+/// does to the value before writing (`with_snap_keys`, `seed_defaults`), and
+/// which of the two writers it calls.
+type ConfigWriter = fn(&Vault) -> Result<(), scoria_vault::VaultError>;
+
+/// One entry per file the app writes (`VaultState::apply_setting`, the
+/// property type menu, the graph view, bookmarks, saved layouts and
+/// `workspace.json`), plus `command-palette.json`, which the app only reads.
+/// Each body puts unknown keys first and in the middle, the known ones out of
+/// the order the types declare them, nested unknown keys, and every JSON type.
+fn config_writers() -> Vec<(&'static str, ConfigWriter, serde_json::Value)> {
+    use serde_json::json;
+    vec![
+        (
+            "app.json",
+            |v| v.write_config("app.json", &v.app_config()?),
+            json!({"zUnknownFirst": {"nested": [1, "two", null, true]}, "vimMode": false,
+                   "attachmentFolderPath": "./", "showLineNumber": true,
+                   "pdfExportSettings": {"futureOption": 3, "pageSize": "A4"},
+                   "userIgnoreFilters": null, "newLinkFormat": "relative"}),
+        ),
+        (
+            "appearance.json",
+            |v| v.write_config("appearance.json", &v.appearance_config()?),
+            json!({"pluginTheme": "x", "accentColor": "", "theme": "obsidian", "cssTheme": "",
+                   "baseFontSize": 16, "enabledCssSnippets": ["b", "a"]}),
+        ),
+        (
+            "switcher.json",
+            |v| v.write_config("switcher.json", &v.switcher_config()?),
+            json!({"later": 1, "showAllFileTypes": false, "showExistingOnly": true,
+                   "showAttachments": true}),
+        ),
+        (
+            "daily-notes.json",
+            |v| v.write_config("daily-notes.json", &v.daily_notes_config()?),
+            json!({"autorun": true, "template": "T", "folder": "Journal", "format": "YYYY/MM/DD"}),
+        ),
+        (
+            "templates.json",
+            |v| v.write_config("templates.json", &v.templates_config()?),
+            json!({"x": [], "timeFormat": "HH:mm", "folder": "Templates", "dateFormat": ""}),
+        ),
+        (
+            "backlink.json",
+            |v| v.write_config("backlink.json", &v.backlink_config()?),
+            json!({"sortOrder": "alphabetical", "backlinkInDocument": true}),
+        ),
+        (
+            "canvas.json",
+            // `apply_setting` adds both snap keys to every write, as
+            // Obsidian does; a file that has them is unchanged by that.
+            |v| v.write_config("canvas.json", &v.canvas_config()?.with_snap_keys()),
+            json!({"unknown": {}, "snapToGrid": false, "snapToObjects": true,
+                   "defaultWheelBehavior": "zoom", "zoomBreakpoint": 0.6}),
+        ),
+        (
+            "page-preview.json",
+            |v| v.write_config("page-preview.json", &v.page_preview_config()?),
+            json!({"hover": 1, "graph": true, "editor": false}),
+        ),
+        (
+            "note-composer.json",
+            |v| v.write_config("note-composer.json", &v.note_composer_config()?),
+            json!({"x": "y", "template": "", "askBeforeMerging": false, "replacementText": "embed"}),
+        ),
+        (
+            "zk-prefixer.json",
+            |v| v.write_config("zk-prefixer.json", &v.zk_prefixer_config()?),
+            json!({"q": 2, "format": "YYYYMMDDHHmm", "folder": "Inbox", "template": ""}),
+        ),
+        (
+            "file-recovery.json",
+            |v| v.write_config("file-recovery.json", &v.file_recovery_config()?),
+            json!({"z": true, "keepDays": 7, "intervalMinutes": 5}),
+        ),
+        (
+            "webviewer.json",
+            |v| v.write_config("webviewer.json", &v.webviewer_config()?),
+            json!({"k": [1], "searchEngine": "duckduckgo", "openExternalURLs": true,
+                   "enableAdblocking": false}),
+        ),
+        (
+            "core-plugins.json",
+            |v| match v.core_plugins()? {
+                Some(config) => v.write_config("core-plugins.json", &config),
+                None => Ok(()),
+            },
+            json!({"file-explorer": true, "zzz-future-plugin": false, "global-search": true,
+                   "graph": false}),
+        ),
+        (
+            "community-plugins.json",
+            |v| v.write_config("community-plugins.json", &v.community_plugins()?),
+            json!(["dataview", "obsidian-git"]),
+        ),
+        (
+            "types.json",
+            // Both of the app's writes seed the defaults first.
+            |v| {
+                let mut types = v.property_types()?;
+                types.seed_defaults();
+                v.write_config("types.json", &types)?;
+                v.replace_config("types.json", &types)
+            },
+            json!({"later": 1, "types": {"due": "date", "aliases": "aliases",
+                   "cssclasses": "multitext", "tags": "tags"}}),
+        ),
+        (
+            "graph.json",
+            |v| v.write_config("graph.json", &v.graph_config()?),
+            json!({"collapse-filter": true, "search": "",
+                   "colorGroups": [{"query": "tag:#a", "color": {"a": 1, "rgb": 14701138},
+                                    "future": 1}],
+                   "scale": 0.5, "centerStrength": 0.518713248970312, "close": false}),
+        ),
+        (
+            "command-palette.json",
+            |v| v.write_config("command-palette.json", &v.command_palette_config()?),
+            json!({"futureKey": {"nested": [1, 2.5, "x"]},
+                   "pinned": ["editor:toggle-bold", "command-palette:open"], "zzz": null}),
+        ),
+        (
+            "hotkeys.json",
+            // Whole, as the Hotkeys tab writes it.
+            |v| v.replace_config("hotkeys.json", &v.hotkeys()?),
+            json!({"editor:toggle-bold": [{"modifiers": ["Mod"], "key": "B"}],
+                   "app:go-back": [],
+                   "command-palette:open": [{"key": "P", "modifiers": ["Mod", "Shift"]}]}),
+        ),
+        (
+            "bookmarks.json",
+            |v| v.write_bookmarks(&v.bookmarks()?),
+            json!({"items": [{"type": "file", "ctime": 1760000000000_u64, "path": "Bom.md",
+                              "future": true},
+                             {"type": "group", "ctime": 1760000000001_u64, "title": "G",
+                              "items": []}],
+                   "zzz": 1}),
+        ),
+        (
+            "workspaces.json",
+            |v| match v.workspaces()? {
+                Some(file) => v.write_workspaces(&file),
+                None => Ok(()),
+            },
+            json!({"workspaces": {"Writing": {"main": {"id": "a", "type": "split"},
+                                              "active": "a", "mtime": "2026-12-11T10:00:00+13:00"}},
+                   "active": "Writing", "zzz": []}),
+        ),
+        (
+            "workspace.json",
+            // `save_layout` merges its layout into the file's own JSON and
+            // writes that whole; with nothing changed, that is the file.
+            |v| match v.workspace_json()? {
+                Some(value) => v.replace_config("workspace.json", &value),
+                None => Ok(()),
+            },
+            json!({"main": {"id": "a", "type": "split", "children": []}, "left": {"collapsed": true},
+                   "active": "a", "lastOpenFiles": ["Bom.md"]}),
+        ),
+    ]
+}
+
+/// `value` laid out the ways a hand-edited, synced or plugin-written file is:
+/// Obsidian's own two spaces without a final newline, four spaces with one,
+/// tabs, one line, CRLF, a byte order mark, and the odd ones all at once.
+fn layouts(value: &serde_json::Value) -> Vec<(&'static str, String)> {
+    use serde::Serialize;
+    let indented = |indent: &[u8]| {
+        let mut out = Vec::new();
+        let fmt = serde_json::ser::PrettyFormatter::with_indent(indent);
+        let mut ser = serde_json::Serializer::with_formatter(&mut out, fmt);
+        value.serialize(&mut ser).unwrap();
+        String::from_utf8(out).unwrap()
+    };
+    let two = indented(b"  ");
+    let tabs = indented(b"\t");
+    let line = serde_json::to_string(value).unwrap();
+    vec![
+        ("two spaces", two.clone()),
+        ("four spaces and a final newline", indented(b"    ") + "\n"),
+        ("tabs", tabs.clone()),
+        ("one line", line.clone()),
+        (
+            "one line, spaced",
+            line.replace(':', ": ").replace(',', ", "),
+        ),
+        ("CRLF", two.replace('\n', "\r\n") + "\r\n"),
+        ("a byte order mark", format!("\u{feff}{two}")),
+        (
+            "a mark, CRLF, tabs and a final newline",
+            format!("\u{feff}{}\r\n", tabs.replace('\n', "\r\n")),
+        ),
+    ]
+}
+
+/// Every config file the app writes, in every layout above, read the way the
+/// app reads it and written straight back through the writer the app uses,
+/// is the same bytes. Obsidian writes these files with two spaces and no
+/// final newline, but a vault synced from elsewhere, edited by hand or
+/// written by a plugin need not be, and a write that changes nothing has no
+/// business reformatting it.
+#[test]
+fn every_config_the_app_writes_keeps_its_bytes_in_any_layout() {
+    let mut checked = 0;
+    for (name, write, value) in config_writers() {
+        for (layout, text) in layouts(&value) {
+            let tmp = tempfile::tempdir().unwrap();
+            let path = tmp.path().join(".obsidian").join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, &text).unwrap();
+            let vault = Vault::open(tmp.path()).unwrap();
+            write(&vault).unwrap_or_else(|e| panic!("{name} in {layout}: {e}"));
+            assert_eq!(
+                std::fs::read_to_string(&path).unwrap(),
+                text,
+                "writing {name} back unchanged rewrote it ({layout})"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 150, "only {checked} config files were checked");
+}
+
+/// What a JSON parser forgets and a writer cannot put back: a number's
+/// spelling, an escaped character, an escaped slash. Obsidian never writes
+/// them, so only a file from elsewhere has them, and only a write that
+/// leaves an unchanged file alone keeps them.
+#[test]
+fn a_config_file_spelled_unusually_is_not_respelled() {
+    let text = "{\n  \"pinned\": [\"editor:toggle-bold\"],\n  \"weight\": 2.50,\n  \"big\": 1E3,\n  \"neg\": -0,\n  \"name\": \"caf\\u00e9\",\n  \"url\": \"https:\\/\\/example.com\"\n}";
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(".obsidian/command-palette.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, text).unwrap();
+    let vault = Vault::open(tmp.path()).unwrap();
+    let palette = vault.command_palette_config().unwrap();
+    assert_eq!(palette.pinned, ["editor:toggle-bold"]);
+    vault
+        .write_config("command-palette.json", &palette)
+        .unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+}
+
+/// A real change to `command-palette.json` keeps the file's unknown keys
+/// where they were and its byte order mark, and changes only the pinned
+/// list. The layout is Obsidian's after it, as it would be after Obsidian's
+/// own write.
+#[test]
+fn pinning_a_command_keeps_the_palette_files_other_keys_and_mark() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(".obsidian/command-palette.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "\u{feff}{\r\n    \"first\": {\"nested\": true},\r\n    \"pinned\": [\"a:b\"],\r\n    \"last\": 1\r\n}\r\n",
+    )
+    .unwrap();
+    let vault = Vault::open(tmp.path()).unwrap();
+    let mut palette = vault.command_palette_config().unwrap();
+    palette.pinned.push("c:d".into());
+    vault
+        .write_config("command-palette.json", &palette)
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "\u{feff}{\n  \"first\": {\n    \"nested\": true\n  },\n  \"pinned\": [\n    \"a:b\",\n    \"c:d\"\n  ],\n  \"last\": 1\n}"
+    );
+}
+
+/// `hotkeys.json` is written whole, so a key inside one binding that the
+/// type did not keep would be lost the first time any other binding changed.
+#[test]
+fn a_hotkey_change_keeps_unknown_keys_in_the_other_bindings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(".obsidian/hotkeys.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "{\n  \"editor:toggle-bold\": [\n    {\n      \"modifiers\": [\n        \"Mod\"\n      ],\n      \"key\": \"B\",\n      \"future\": 1\n    }\n  ]\n}",
+    )
+    .unwrap();
+    let vault = Vault::open(tmp.path()).unwrap();
+    let mut hotkeys = vault.hotkeys().unwrap();
+    hotkeys.insert("app:go-back".into(), Vec::new());
+    vault.replace_config("hotkeys.json", &hotkeys).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "{\n  \"editor:toggle-bold\": [\n    {\n      \"modifiers\": [\n        \"Mod\"\n      ],\n      \"key\": \"B\",\n      \"future\": 1\n    }\n  ],\n  \"app:go-back\": []\n}"
+    );
+}
+
+/// `graph.json`'s color groups are an array, which the merge replaces whole
+/// when one group changes; a key inside a group's `color` the type did not
+/// keep would go with it.
+#[test]
+fn a_color_group_change_keeps_unknown_keys_in_the_other_groups() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(".obsidian/graph.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "{\n  \"colorGroups\": [\n    {\n      \"query\": \"a\",\n      \"color\": {\n        \"a\": 1,\n        \"rgb\": 1,\n        \"future\": 2\n      }\n    }\n  ]\n}",
+    )
+    .unwrap();
+    let vault = Vault::open(tmp.path()).unwrap();
+    let mut graph = vault.graph_config().unwrap();
+    graph.color_groups.push(graph.color_groups[0].clone());
+    graph.color_groups[1].query = "b".into();
+    vault.write_config("graph.json", &graph).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(written.matches("\"future\": 2").count(), 2, "{written}");
+}
+
+// ----- links to missing files ----------------------------------------------
+
+type Files = std::collections::BTreeMap<String, Vec<u8>>;
+
+/// The app's rename path (`VaultState::rename`) without the window: the vault
+/// moves the file, the cache plans the rewrites from the texts it indexed
+/// (the raw file contents, mark and CRLF included) and each rewrite is
+/// written over the file it was planned from. Returns every file's bytes
+/// after, by vault path.
+fn rename_in(root: &Path, from: &str, to: &str, format: LinkFormat) -> Files {
+    let mut vault = Vault::open(root).unwrap();
+    let texts: std::collections::HashMap<String, String> = vault
+        .markdown_files()
+        .map(|f| {
+            let text = std::fs::read_to_string(root.join(&f.path)).unwrap();
+            (f.path.clone(), text)
+        })
+        .collect();
+    let cache = MetadataCache::new(
+        vault.link_resolver(),
+        texts.iter().map(|(p, t)| (p.clone(), index_markdown(t))),
+    );
+    let moved = vault.rename(from, to).unwrap();
+    for rw in cache.plan_rename_rewrites(&moved, format, &|p| texts.get(p).cloned()) {
+        let path = root.join(&rw.new_path);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            texts[&rw.old_path],
+            "planned from stale text"
+        );
+        scoria_vault::write_no_follow(&path, rw.text.as_bytes()).unwrap();
+    }
+    all_files(root)
+}
+
+/// Every file under `root` by vault path, with its bytes.
+fn all_files(root: &Path) -> Files {
+    fn walk(root: &Path, dir: &Path, out: &mut Files) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let rel = path.strip_prefix(root).unwrap().to_string_lossy();
+                out.insert(rel.replace('\\', "/"), std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    let mut out = Files::new();
+    walk(root, root, &mut out);
+    out
+}
+
+fn text_of(files: &Files, path: &str) -> String {
+    String::from_utf8(files[path].clone()).unwrap()
+}
+
+/// Renaming a note rewrites the links that resolved to it and nothing else:
+/// a link or embed to a file that does not exist keeps its bytes, even one
+/// whose name shares the renamed note's stem, and a note the rename does not
+/// concern is not written at all. In a CRLF note with a mark, the rewritten
+/// links are the only bytes that move.
+#[test]
+fn renaming_a_neighbour_leaves_links_to_missing_files_alone() {
+    for format in [
+        LinkFormat::Shortest,
+        LinkFormat::Relative,
+        LinkFormat::Absolute,
+    ] {
+        let tmp = fixture_vault();
+        let before = all_files(tmp.path());
+        let moved_to = "Moved/Neighbour renamed.md";
+        let after = rename_in(tmp.path(), "Neighbour.md", moved_to, format);
+        let (link, md) = match format {
+            LinkFormat::Shortest => ("Neighbour renamed", "Neighbour%20renamed.md"),
+            _ => ("Moved/Neighbour renamed", "Moved/Neighbour%20renamed.md"),
+        };
+        for path in after.keys() {
+            if path == moved_to {
+                assert_eq!(
+                    after[path], before["Neighbour.md"],
+                    "the moved note changed"
+                );
+                continue;
+            }
+            // Exactly the links that resolved to the neighbour change; the
+            // mark, the endings and every missing link stay as they were.
+            let want = text_of(&before, path)
+                .replace("[[Neighbour]]", &format!("[[{link}]]"))
+                .replace("[[Neighbour#", &format!("[[{link}#"))
+                .replace("](Neighbour.md)", &format!("]({md})"));
+            assert_eq!(
+                text_of(&after, path),
+                want,
+                "{path} after a {format:?} rename"
+            );
+        }
+        assert!(!after.contains_key("Neighbour.md"));
+        assert_eq!(after.len(), before.len());
+    }
+}
+
+/// A note of nothing but links to missing files, moved into a folder: each
+/// link was unresolved before and is unresolved after, so not one is
+/// rewritten -- not even a relative one, whose meaning the move changes,
+/// because a rename only follows links that resolved.
+#[test]
+fn moving_a_note_of_missing_links_rewrites_none_of_them() {
+    for format in [
+        LinkFormat::Shortest,
+        LinkFormat::Relative,
+        LinkFormat::Absolute,
+    ] {
+        let tmp = fixture_vault();
+        let only_missing: String = LINKS_TO_MISSING
+            .lines()
+            .filter(|l| !l.contains("Neighbour"))
+            .map(|l| format!("{l}\r\n"))
+            .collect();
+        let only_missing = format!("\u{feff}{only_missing}");
+        std::fs::write(tmp.path().join("Only missing.md"), &only_missing).unwrap();
+        let before = all_files(tmp.path());
+        let moved_to = "Deep/Er/Only missing.md";
+        let after = rename_in(tmp.path(), "Only missing.md", moved_to, format);
+        assert_eq!(
+            text_of(&after, moved_to),
+            only_missing,
+            "a {format:?} move rewrote a missing link"
+        );
+        for (path, bytes) in &after {
+            if path != moved_to {
+                assert_eq!(bytes, &before[path], "{path} was written by a move");
+            }
+        }
+    }
+}
+
+/// A rename onto the name a missing link already uses: only the links that
+/// resolved before are rewritten, so the formerly missing link keeps its
+/// bytes and simply starts to resolve.
+#[test]
+fn renaming_onto_a_missing_links_name_rewrites_only_the_old_links() {
+    let tmp = fixture_vault();
+    let before = all_files(tmp.path());
+    let after = rename_in(
+        tmp.path(),
+        "Neighbour.md",
+        "Nowhere.md",
+        LinkFormat::Shortest,
+    );
+    for path in ["Links to missing.md", "Links to missing crlf.md"] {
+        let want = text_of(&before, path)
+            .replace("[[Neighbour]]", "[[Nowhere]]")
+            .replace("[[Neighbour#", "[[Nowhere#")
+            .replace("](Neighbour.md)", "](Nowhere.md)");
+        assert_eq!(text_of(&after, path), want, "{path}");
+    }
+}
+
+// ----- frontmatter in odd YAML ---------------------------------------------
+
+/// Where `before` and `after` differ, as one run in each: the bytes between
+/// their common prefix and their common suffix.
+fn one_change(before: &str, after: &str) -> (Range<usize>, Range<usize>) {
+    let prefix = before
+        .bytes()
+        .zip(after.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let suffix = before[prefix..]
+        .bytes()
+        .rev()
+        .zip(after[prefix..].bytes().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    (prefix..before.len() - suffix, prefix..after.len() - suffix)
+}
+
+/// The line of `text` holding byte `at`, without its ending.
+fn line_at(text: &str, at: usize) -> &str {
+    let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let end = text[at..].find('\n').map_or(text.len(), |i| at + i);
+    text[start..end].trim_end_matches('\r')
+}
+
+/// A property write into a block only a person would write -- comments,
+/// both quotings, flow and block collections, block scalars, an anchor and
+/// its alias, keys no type models -- through both of the app's paths: the
+/// editor's (the buffer, endings and mark taken off and put back) and the one
+/// that writes a note that is not open (`properties::plan` over the file's
+/// own bytes). The two agree, each change is one run of bytes starting on
+/// the changed key's line, the YAML around it keeps its bytes, and the file
+/// keeps its endings and mark.
+#[test]
+fn a_property_write_into_odd_yaml_changes_only_its_own_lines() {
+    let set = |key: &str, value: Value| Change::Set {
+        key: key.into(),
+        value,
+    };
+    let changes = [
+        (
+            "a new key",
+            set("scoria-new", Value::Text("v".into())),
+            None,
+        ),
+        (
+            "an existing key",
+            set("title", Value::Text("Retitled".into())),
+            Some("title:"),
+        ),
+        (
+            "a flow list",
+            set("tags", Value::List(vec!["one".into(), "four".into()])),
+            Some("tags:"),
+        ),
+        (
+            "a removal",
+            Change::Remove {
+                key: "nothing".into(),
+            },
+            Some("nothing:"),
+        ),
+        (
+            "a rename",
+            Change::Rename {
+                from: "hex".into(),
+                to: "hexadecimal".into(),
+            },
+            Some("hex:"),
+        ),
+    ];
+    let kept = [
+        "# a comment before the first key",
+        "# a trailing comment",
+        "'single quoted key': single",
+        "\"double quoted key\": \"double\"",
+        "&shared value",
+        "*shared",
+        "  after a blank line",
+        "  flow: {x: 1, y: [2, 3]}",
+        "folded: >-",
+    ];
+    let notes = fixture_notes();
+    let odd: Vec<_> = notes
+        .iter()
+        .filter(|(n, _)| n.starts_with("Odd yaml"))
+        .collect();
+    assert_eq!(odd.len(), 2);
+    for (name, raw) in odd {
+        for (what, change, line) in &changes {
+            // The editor's path.
+            let mut buf = TextBuffer::from_file(raw);
+            assert!(
+                commit_properties(&mut buf, std::slice::from_ref(change)),
+                "{what} wrote nothing in {name}"
+            );
+            let edited = buf.file_contents();
+            // The path for a note that is not open.
+            let block = note_properties(raw).expect("the block parses");
+            let edits = props::plan(raw, &block, std::slice::from_ref(change))
+                .unwrap_or_else(|| panic!("{what} planned nothing in {name}"));
+            let on_disk = props::apply(raw, &edits);
+            assert_eq!(
+                edited, on_disk,
+                "the two paths disagree on {what} in {name}"
+            );
+            let (old, new) = one_change(raw, &on_disk);
+            let changed = &on_disk[new];
+            match line {
+                Some(line) => assert!(
+                    line_at(raw, old.start).starts_with(line),
+                    "{what} in {name} started on {:?}: {changed:?}",
+                    line_at(raw, old.start)
+                ),
+                None => assert!(
+                    old.is_empty(),
+                    "{what} in {name} replaced {:?}",
+                    &raw[old.clone()]
+                ),
+            }
+            for kept in kept {
+                assert!(
+                    !raw[old.clone()].contains(kept) && on_disk.contains(kept),
+                    "{what} in {name} touched {kept:?}: {changed:?}"
+                );
+            }
+            assert_eq!(raw.starts_with('\u{feff}'), on_disk.starts_with('\u{feff}'));
+            if raw.contains("\r\n") {
+                assert_eq!(
+                    on_disk.matches('\n').count(),
+                    on_disk.matches("\r\n").count(),
+                    "{what} left a bare newline in {name}: {changed:?}"
+                );
+            }
+            assert_eq!(undo_all(&mut buf, Path::new(name)), *raw);
         }
     }
 }

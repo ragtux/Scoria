@@ -7,7 +7,8 @@ vault, driven over the control socket (`--control`) and captured one step at a t
 background, Scoria floating in it with a margin on every side), launches a release build on a
 scratch copy of the vault, runs each `clip_*.py`, and hands the frames to `compose.py`, which
 scales them and encodes a GIF with ffmpeg; frames that carry a name are also written as PNG stills
-(`workspace.png`, `search.png`, `autocomplete.png`).
+(`workspace.png`, `search.png`, `autocomplete.png`). The app runs with `SCORIA_CARET_BLINK=0`, a
+solid caret, so a frame never catches the caret in the off half of its blink.
 
 The app dlopens wayland at run time, so on NixOS the recording needs `shell.nix`'s libraries as
 well as the capture tools; without them Scoria dies with `NoWaylandLib` before the socket appears.

@@ -10,6 +10,8 @@ WALLPAPER=${1:-$HERE/wallpaper.png}; shift || true
 CLIPS=${*:-tour media search editing}
 export SCORIA_REC_WORK=${SCORIA_REC_WORK:-$(mktemp -d /tmp/scoria-rec.XXXXXX)}
 export SCORIA_SOCK=/run/user/$(id -u)/scoria-rec.sock
+# A solid caret: a frame grabbed in the off half of the blink would show none.
+export SCORIA_CARET_BLINK=0
 SWAYSOCK=$SCORIA_REC_WORK/sway.sock
 W=$SCORIA_REC_WORK
 echo "work dir $W"

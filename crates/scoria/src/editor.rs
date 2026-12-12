@@ -28,7 +28,8 @@ use crate::math::SpaceWidths;
 use crate::preview::{self, DisplayLine, Piece};
 use crate::properties::{self, Field, Part, PillStep, Target};
 use crate::reading::model::{
-    build_widgets, BuildOptions, EmbedSource, InlineStyle, LinkTarget, RBlock, Script, Widget,
+    build_widgets, line_pictures, BuildOptions, Embed, EmbedKind, EmbedSource, InlineStyle,
+    LinkTarget, RBlock, Script, Widget,
 };
 use crate::reading::view::{LinkHandler, Renderer, ToggleHandler};
 use crate::reading::view::{PropertiesHost, PropertyAction};
@@ -532,6 +533,10 @@ impl VisibleLine {
 
 /// One line shaped for the screen, with the mapping between its source
 /// bytes and the display text that was shaped (they differ in Live Preview).
+/// How tall Live Preview draws a missing image's box among words: its 14 px
+/// message on a line, padded 4 px above and below, as the reading view's.
+const MISSING_BOX_HEIGHT: f32 = 30.;
+
 struct Shaped {
     display: DisplayLine,
     /// The whole line as gpui shaped it: wrapped at the text's width when
@@ -539,11 +544,28 @@ struct Shaped {
     /// then only what nothing below reads through `rtl`).
     line: WrappedLine,
     row_height: Pixels,
+    /// How much taller than its text a picture made each row: the text
+    /// and everything drawn on it is painted this much lower, half of it
+    /// already by gpui's centring in the taller row, so it stands at the
+    /// row's foot with the picture above.
+    lift: Pixels,
     /// A right-to-left line's rows, broken and laid out here.
     rtl: Option<RtlRows>,
 }
 
 impl Shaped {
+    /// How far below a row's top its text's baseline is.
+    fn baseline(&self) -> Pixels {
+        let l = &self.line.unwrapped_layout;
+        self.lift / 2. + (self.row_height - l.ascent - l.descent) / 2. + l.ascent
+    }
+
+    /// Where the text is painted from, given where the line is: lowered by
+    /// half the lift, gpui centring the rest.
+    fn text_origin(&self, origin: Point<Pixels>) -> Point<Pixels> {
+        point(origin.x, origin.y + self.lift / 2.)
+    }
+
     fn rows(&self) -> usize {
         match &self.rtl {
             Some(rtl) => rtl.rows.len().max(1),
@@ -863,6 +885,18 @@ pub struct Editor {
     /// Height of each widget as last painted, by first line; an unpainted
     /// one is taken as one row per source line.
     widget_heights: HashMap<usize, Pixels>,
+    /// The pictures Live Preview draws inside lines of text, by the source
+    /// of the span naming each, from the same parse (`line_pictures`).
+    pictures: Arc<HashMap<String, Embed>>,
+    /// A remote picture's own size once gpui has loaded it, by URL: what a
+    /// remote image with no size hint is drawn at. One not loaded yet
+    /// shows its source.
+    remote_sizes: RefCell<HashMap<String, (f32, f32)>>,
+    /// Remote pictures a line wanted and found no size for, asked of
+    /// gpui's image cache in the next prepaint.
+    remote_wanted: RefCell<Vec<String>>,
+    /// Remote pictures gpui failed to load, which keep their source.
+    remote_failed: RefCell<HashSet<String>>,
     /// The no-break spaces inline math is shaped as, measured in the text
     /// font at the font size they were measured for; `None` before the
     /// first frame, when nothing has been measured and inline math shows
@@ -1009,6 +1043,10 @@ pub struct Editor {
     /// The footer came out shorter than last frame: the scroll is clamped
     /// to the new end once the frame is laid out.
     footer_shrank: bool,
+    /// The caret's blink: the document's bar or Vim's block, and the
+    /// caret of whichever field the editor has open (the inline title, a
+    /// property, a table cell), which all share the editor's focus.
+    caret_blink: crate::caret::CaretBlink,
 }
 
 impl EventEmitter<EditorEvent> for Editor {}
@@ -1071,6 +1109,10 @@ impl Editor {
             widgets: Arc::new(Vec::new()),
             flairs: Arc::new(Vec::new()),
             widget_heights: HashMap::new(),
+            pictures: Arc::new(HashMap::new()),
+            remote_sizes: RefCell::new(HashMap::new()),
+            remote_wanted: RefCell::new(Vec::new()),
+            remote_failed: RefCell::new(HashSet::new()),
             spaces: None,
             script_measure: None,
             embed_source: None,
@@ -1102,6 +1144,7 @@ impl Editor {
             footer_height: px(0.),
             footer_hit: Rc::new(Cell::new(None)),
             footer_shrank: false,
+            caret_blink: crate::caret::CaretBlink::default(),
             suggest: None,
             suggest_vault: None,
             link_options: suggest::Options::default(),
@@ -1160,6 +1203,7 @@ impl Editor {
         self.buf.head = 0;
         self.buf.anchor = 0;
         self.widgets = Arc::new(Vec::new());
+        self.pictures = Arc::new(HashMap::new());
         self.flairs = Arc::new(Vec::new());
         self.widget_heights.clear();
         self.sync_embed_views(cx);
@@ -1465,6 +1509,29 @@ impl Editor {
             self.close_suggest(cx);
         }
         cx.notify();
+    }
+
+    /// What the caret's blink watches: every caret and selection, the
+    /// text's length and undo depth (an edit that leaves the caret where it
+    /// was, Delete or an undo, still changes one of them), the composition,
+    /// Vim's block, and the caret of whichever field is open. A change to
+    /// any of it shows the caret and starts the blink over.
+    fn caret_key(&self, block: Option<usize>) -> u64 {
+        let buf = &self.buf;
+        let extra: Vec<(usize, usize)> = buf.extra.iter().map(|s| (s.anchor, s.head)).collect();
+        crate::caret::key((
+            (buf.head, buf.anchor, extra, buf.len(), buf.undo_depth()),
+            (buf.marked.clone(), block),
+            self.title_edit
+                .as_ref()
+                .map(inline_field::Editing::caret_key),
+            self.property_field
+                .as_ref()
+                .map(|f| (f.cursor, f.text.len())),
+            self.table_field
+                .as_ref()
+                .map(|c| (c.field.cursor, c.field.text.len())),
+        ))
     }
 
     /// The inline title, a property or a table cell is being typed into,
@@ -2212,6 +2279,58 @@ impl Editor {
     }
 
     /// What `line` shows: its source, or Live Preview's rendering of it.
+    /// The picture the span `src` names, as the last parse resolved it, and
+    /// its box before the line's width caps it: a vault image at its hint
+    /// or its header's size, a remote one at its hint or at the size gpui
+    /// loaded it at. `None` for anything else -- a missing image keeps its
+    /// source -- and for a remote image not loaded yet, which is asked for
+    /// in the next prepaint.
+    fn line_picture(&self, src: &str) -> Option<(preview::PictureSource, (f32, f32))> {
+        let embed = self.pictures.get(src)?;
+        match &embed.kind {
+            EmbedKind::Image(path) => Some((
+                preview::PictureSource::File(path.clone()),
+                embed.image_box()?,
+            )),
+            // A remote picture that failed to load shows its source, the
+            // readable stand-in for Chromium's broken image and its alt.
+            EmbedKind::Remote(url) if self.remote_failed.borrow().contains(url) => None,
+            EmbedKind::Remote(url) => {
+                let natural = self.remote_sizes.borrow().get(url).copied();
+                if natural.is_none() {
+                    let mut wanted = self.remote_wanted.borrow_mut();
+                    if !wanted.contains(url) {
+                        wanted.push(url.clone());
+                    }
+                }
+                let size = crate::reading::model::image_box(embed.width, embed.height, natural)?;
+                Some((preview::PictureSource::Url(url.clone()), size))
+            }
+            // The box a missing image leaves, its message measured in the
+            // 14 px it is set in, padded 8 px either side.
+            EmbedKind::Missing => {
+                let message = format!("\u{201c}{}\u{201d} could not be found.", embed.link);
+                let (system, font) = self.script_measure.as_ref()?;
+                let run = TextRun {
+                    len: message.len(),
+                    font: font.clone(),
+                    color: Hsla::default(),
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                };
+                let width = system
+                    .shape_line(SharedString::from(message.clone()), px(14.), &[run], None)
+                    .width;
+                Some((
+                    preview::PictureSource::Missing(message),
+                    (f32::from(width) + 16., MISSING_BOX_HEIGHT),
+                ))
+            }
+            _ => None,
+        }
+    }
+
     fn display_for(&self, line: usize) -> DisplayLine {
         let text = self.buf.line_text(line);
         let display = if self.live_preview {
@@ -2259,7 +2378,36 @@ impl Editor {
                     .width;
                 Some(spaces.nearest(width).0)
             };
-            preview::display_line_scripted(text, spans, &self.touches_on_line(line), &math, &script)
+            // A picture is shaped as a placeholder its own width, divided by
+            // a heading's scale, which the shaping multiplies back; it is
+            // capped a little inside the text's width so the placeholder
+            // never has to be broken across rows.
+            let scale = preview::line_block(spans).0;
+            let picture = |src: &str| -> Option<(String, preview::LinePicture)> {
+                let (_, spaces) = self.spaces.as_ref()?;
+                let (picture, (w, h)) = self.line_picture(src)?;
+                let room = self
+                    .layout
+                    .wrap_width
+                    .map_or(f32::MAX, |w| (f32::from(w) - 16.).max(16.));
+                let (w, h) = crate::reading::model::fit_width((w, h), room);
+                Some((
+                    spaces.placeholder(px(w / scale)).0,
+                    preview::LinePicture {
+                        source: picture,
+                        width: w,
+                        height: h,
+                    },
+                ))
+            };
+            preview::display_line_pictured(
+                text,
+                spans,
+                &self.touches_on_line(line),
+                &math,
+                &script,
+                &picture,
+            )
         } else {
             DisplayLine::verbatim(text, 1.0, Default::default())
         };
@@ -2997,12 +3145,15 @@ impl Editor {
                     let spelling = speller
                         .map(|s| crate::spellcheck::NoteSpelling::check(&s, &doc, typing))
                         .unwrap_or_default();
-                    let widgets = match &widget_source {
+                    let (widgets, pictures) = match &widget_source {
                         Some(source) => {
                             let built = build_widgets(&path, &doc, source.as_ref(), build_options);
-                            widget_lines(&text, built)
+                            (
+                                widget_lines(&text, built),
+                                line_pictures(&path, &doc, source.as_ref(), build_options),
+                            )
                         }
-                        None => Vec::new(),
+                        None => (Vec::new(), HashMap::new()),
                     };
                     let flairs = match live {
                         true => code_flairs(&text, &doc),
@@ -3024,6 +3175,7 @@ impl Editor {
                         foldables,
                         code,
                         spelling,
+                        pictures,
                     )
                 })
                 .await;
@@ -3051,6 +3203,15 @@ impl Editor {
                     editor.pending_reveal = true;
                 }
                 editor.widgets = Arc::new(widgets);
+                // A picture that comes or goes changes its line's height
+                // as a widget does.
+                let pictures = result.11;
+                if pictures.len() != editor.pictures.len()
+                    || pictures.keys().any(|k| !editor.pictures.contains_key(k))
+                {
+                    editor.pending_reveal = true;
+                }
+                editor.pictures = Arc::new(pictures);
                 editor.sync_embed_views(cx);
                 editor.flairs = Arc::new(result.7);
                 // Unlike the decorations, a stale set of foldables is worse
@@ -6386,6 +6547,9 @@ impl Editor {
             return;
         }
         window.focus(&self.focus_handle, cx);
+        // A click shows the caret even where it lands it back in place.
+        self.caret_blink.restart();
+        cx.notify();
         if self.scrollbar_mouse_down(event.position, window, cx) {
             return;
         }
@@ -7404,6 +7568,15 @@ fn runs_for_display(
                         }
                         emit(*len, InlineStyle::default());
                     }
+                    // A picture's placeholder is room, not text: no link
+                    // underline, no strikethrough, no wash runs under it.
+                    None if display.images.iter().any(|i| i.display.start == *at) => {
+                        let mut run = run_for(&kinds, base, *len, p, done);
+                        run.underline = None;
+                        run.strikethrough = None;
+                        run.background_color = None;
+                        push(run);
+                    }
                     None => push(run_for(&kinds, base, *len, p, done)),
                 }
             }
@@ -7669,10 +7842,35 @@ fn shape_display(
         }
         row_height += extra;
     }
+    // A line with a picture in it grows to hold the picture standing on
+    // its baseline, as CodeMirror's line grows around Obsidian's inline
+    // image embed: the room under the baseline stays, the picture rises
+    // above it, and every wrapped row of the line shares the height, as
+    // they do for a formula.
+    let mut lift = px(0.);
+    if !display.images.is_empty() {
+        let layout = &line.unwrapped_layout;
+        let below =
+            row_height - ((row_height - layout.ascent - layout.descent) / 2. + layout.ascent);
+        // A missing image's box stands on the row's foot, not the baseline.
+        let need = display
+            .images
+            .iter()
+            .map(|i| match i.picture.source {
+                preview::PictureSource::Missing(_) => px(i.picture.height),
+                _ => px(i.picture.height) + below,
+            })
+            .fold(px(0.), |a, b| a.max(b));
+        if need > row_height {
+            lift = need - row_height;
+            row_height += lift;
+        }
+    }
     Shaped {
         display,
         line,
         row_height,
+        lift,
         rtl,
     }
 }
@@ -7817,6 +8015,11 @@ impl Element for EditorElement {
                     .as_ref()
                     .and_then(|v| v.block_cursor(&editor.buf))
             };
+            // The caret blinks while the editor has the keyboard in the
+            // active window, and any edit or move shows it again at once.
+            let caret_key = editor.caret_key(block);
+            let caret_live = focused && window.is_window_active();
+            let caret_on = editor.caret_blink.frame(caret_key, caret_live, cx);
             let thumb_dragging = editor.thumb_drag.is_some();
 
             let available = (bounds.size.width - px(GUTTER * 2.)).max(px(50.));
@@ -7938,7 +8141,8 @@ impl Element for EditorElement {
                 None => renderer,
             }
             .with_chrome(chrome)
-            .with_media_host(entity.entity_id());
+            .with_media_host(entity.entity_id())
+            .with_caret_shown(caret_on);
             let mut lines: Vec<(VisibleLine, Shaped)> = Vec::new();
             let mut widgets: Vec<WidgetPaint> = Vec::new();
             let mut flair_elements: Vec<AnyElement> = Vec::new();
@@ -7999,7 +8203,7 @@ impl Element for EditorElement {
                                                 text.clone(),
                                                 Some(&shape_edit),
                                                 color,
-                                                true,
+                                                caret_on,
                                                 bounds,
                                                 prev,
                                                 window,
@@ -8251,6 +8455,55 @@ impl Element for EditorElement {
                 if line == scroll_line && scroll_px - lead >= height + editor.trail_of(line) {
                     scroll_px = lead + (height - rh).max(px(0.));
                     y = bounds.origin.y - scroll_px + lead;
+                }
+                // Each picture over its placeholder, its foot on the
+                // baseline of the row it is on. A click goes through it to
+                // the line, landing at one end of its source and revealing
+                // it, as a click on inline math does.
+                for image in &shaped.display.images {
+                    let start = shaped.display_point(image.display.start);
+                    let (w, h) = (px(image.picture.width), px(image.picture.height));
+                    let (foot, mut element) = match &image.picture.source {
+                        preview::PictureSource::File(path) => (
+                            y + start.y + shaped.baseline(),
+                            gpui::img(path.clone())
+                                .w(w)
+                                .h(h)
+                                .object_fit(gpui::ObjectFit::Contain)
+                                .into_any_element(),
+                        ),
+                        preview::PictureSource::Url(url) => (
+                            y + start.y + shaped.baseline(),
+                            gpui::img(gpui::SharedUri::from(url.clone()))
+                                .w(w)
+                                .h(h)
+                                .object_fit(gpui::ObjectFit::Fill)
+                                .into_any_element(),
+                        ),
+                        // The reading view's `mod-empty-attachment` box.
+                        preview::PictureSource::Missing(message) => (
+                            y + start.y + rh,
+                            div()
+                                .w(w)
+                                .h(h)
+                                .px(px(8.))
+                                .flex()
+                                .items_center()
+                                .rounded(px(8.))
+                                .bg(theme.tokens.background_modifier_hover)
+                                .text_size(px(14.))
+                                .text_color(theme.tokens.text_muted)
+                                .child(SharedString::from(message.clone()))
+                                .into_any_element(),
+                        ),
+                    };
+                    element.layout_as_root(
+                        size(AvailableSpace::Definite(w), AvailableSpace::Definite(h)),
+                        window,
+                        cx,
+                    );
+                    element.prepaint_at(point(content_x + start.x, foot - h), window, cx);
+                    flair_elements.push(element);
                 }
                 if live {
                     let d = shaped.display.decor;
@@ -8508,8 +8761,14 @@ impl Element for EditorElement {
                             None if shaped.is_rtl() => (x - px(2.), px(2.), palette.text),
                             None => (x, px(2.), palette.text),
                         };
+                        // On a row a picture made taller the caret is the
+                        // text's height, at the row's foot where the text is.
+                        let lift = shaped.lift;
                         cursor_quads.push(fill(
-                            Bounds::new(point(content_x + x, y + rh * row as f32), size(width, rh)),
+                            Bounds::new(
+                                point(content_x + x, y + rh * row as f32 + lift),
+                                size(width, rh - lift),
+                            ),
                             color,
                         ));
                         if sel.head == head {
@@ -8545,6 +8804,34 @@ impl Element for EditorElement {
                     editor.pending_reveal = true;
                 }
             }
+            // The remote pictures this frame's lines had no size for, asked
+            // of gpui's image cache -- the same one `img()` draws from, which
+            // fetches a picture the first time and draws this view again
+            // when it arrives. One that has arrived is sized, and its line
+            // is shaped around it from the next frame.
+            let wanted: Vec<String> = editor.remote_wanted.borrow_mut().drain(..).collect();
+            let mut settled = false;
+            for url in wanted {
+                let resource = gpui::Resource::Uri(gpui::SharedUri::from(url.clone()));
+                match window.use_asset::<gpui::ImgResourceLoader>(&resource, cx) {
+                    Some(Ok(image)) => {
+                        let s = image.size(0);
+                        editor
+                            .remote_sizes
+                            .borrow_mut()
+                            .insert(url, (s.width.0 as f32, s.height.0 as f32));
+                        settled = true;
+                    }
+                    Some(Err(_)) => {
+                        editor.remote_failed.borrow_mut().insert(url);
+                        settled = true;
+                    }
+                    None => {}
+                }
+            }
+            if settled {
+                cx.notify();
+            }
             let cursor_line_ix = editor.cursor().line;
             let cursor_line = lines
                 .iter()
@@ -8572,8 +8859,9 @@ impl Element for EditorElement {
                     ))
                 });
             // The caret is in the inline title while that is open, and a
-            // document caret drawn as well would be a second one.
-            if !focused || editor.title_edit.is_some() {
+            // document caret drawn as well would be a second one. In the off
+            // half of its blink there is none to draw.
+            if !focused || editor.title_edit.is_some() || !caret_on {
                 cursor_quads.clear();
             }
             // The footer under the last line: laid out whenever the end of
@@ -8707,7 +8995,7 @@ impl Element for EditorElement {
             // Run backgrounds (code, highlights) are a pass of their own,
             // under the guides.
             for (visible, shaped) in prepaint.lines.iter() {
-                let origin = point(content_x, bounds.origin.y + visible.top);
+                let origin = shaped.text_origin(point(content_x, bounds.origin.y + visible.top));
                 if let Some(rtl) = &shaped.rtl {
                     for (r, row) in rtl.rows.iter().enumerate() {
                         let at = rtl_row_origin(origin, rtl, r, visible.row_height);
@@ -8735,7 +9023,9 @@ impl Element for EditorElement {
                 window.paint_quad(quad);
             }
             for (visible, shaped) in prepaint.lines.iter() {
-                let origin = point(content_x, bounds.origin.y + visible.top);
+                // Lowered under a picture that made the row taller: the
+                // text, its formulas, scripts, boxes and underlines alike.
+                let origin = shaped.text_origin(point(content_x, bounds.origin.y + visible.top));
                 match &shaped.rtl {
                     Some(rtl) => {
                         for (r, row) in rtl.rows.iter().enumerate() {

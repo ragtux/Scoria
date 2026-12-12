@@ -61,6 +61,9 @@ since `SCORIA_MCP_BIN` runs through `sh -c` when it contains a space:
 }
 ```
 
+The app it launches runs with `SCORIA_CARET_BLINK=0`, a caret that does not blink, so a
+screenshot never lands in the off half of the blink; set the variable in `env` to see the blink.
+
 In the app: click a file or a link to open it, Ctrl+P opens the command
 palette, Ctrl+E toggles reading view and editing (Live Preview unless
 `livePreview` is off), `editor:toggle-source` from the palette switches Live
@@ -143,11 +146,44 @@ confirms the archive came out of this workflow at that commit. Private vulnerabi
 enabled on the GitHub repository, and `SECURITY.md` at the root is the policy.
 
 > [!warning] The macOS binary is untested, and Windows is only smoke-tested
-> CI runs `cargo check -p scoria` on both and the release job is the first thing that links them.
-> Nothing is code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen will both
-> object. Linux x86_64 is the build that runs on the reference machine; see
+> CI builds the app on all three runners and launches it (below), but the runners have no real
+> GPU. Nothing is code-signed or notarized yet, so macOS Gatekeeper and Windows SmartScreen will
+> both object. Linux x86_64 is the build that runs on the reference machine; see
 > [[#Windows smoke test, 2026-10-20]] and [[#Windows smoke test, 2026-10-22]] for what the Windows one was
 > seen to do.
+
+**The launch step.** `ci.yml` builds the app (debug) and `release.yml` the binary that ships,
+and both then run `tools/ci/launch-check.sh` on each runner: `--help` and `--version` must print
+into a redirected stdout (scoria.exe is a GUI-subsystem program, and the step runs under bash,
+which waits for one where PowerShell would not), then
+`crates/scoria-control/examples/launch_check.rs` starts the app on a throwaway vault with
+`--control`, waits for the socket, opens a note, waits for three painted frames, checks `state`
+names the note, and quits it over the socket, failing on a crash, a timeout or a non-zero exit.
+On Linux the app runs on Xvfb with lavapipe and openbox — gpui's X11 backend maps its window but
+never starts drawing without a window manager — and the screen is read back with `xwd` and must
+hold more than 200 colors. Windows draws with WARP and macOS with the runner's virtual GPU, so
+this catches a crash on start, not a fault on real hardware. Run it locally with
+`tools/ci/launch-check.sh target/release/scoria` (on NixOS inside `nix-shell`, with `xvfb`,
+`openbox`, `xwd` and `imagemagick` on the path, or `SCORIA_LAUNCH_DISPLAY=native` to use your own
+display).
+
+**Signing, when the certificates exist** (issue #55). macOS: `tools/macos-app/sign.sh` signs
+`Scoria.app` with the hardened runtime and `tools/macos-app/entitlements.plist`, notarizes it
+with `notarytool` and staples the ticket; the release's Package step runs it after `bundle.sh`,
+and it does nothing unless these repository secrets exist: `APPLE_CERTIFICATE_P12` (the
+Developer ID Application certificate with its key, exported as .p12, base64),
+`APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` (`Developer ID Application: <name>
+(<team id>)`), `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` (an app-specific password).
+The release notes say the macOS app is signed when `APPLE_CERTIFICATE_P12` is set. None of it has
+run: the entitlements (JIT for the plugin host, the microphone for the recorder) are to be
+checked on the first signed build, and `Info.plist.in` still lacks `NSMicrophoneUsageDescription`.
+Windows has no step yet, because how `signtool` gets the key depends on what is bought: since June
+2023 an OV or EV code-signing certificate's key has to live on a hardware token or a cloud HSM,
+so there is no .pfx to put in a secret. Azure Trusted Signing (an account, a certificate profile
+and an app registration whose client id, tenant id and secret become secrets, used through
+`azure/trusted-signing-action` after the build) or a CA's cloud signing service (DigiCert
+KeyLocker, SSL.com eSigner) are the two shapes that work on a hosted runner; either signs
+`scoria.exe` with `/fd SHA256` and an RFC 3161 timestamp before the Package step zips it.
 
 ### Windows smoke test, 2026-10-20
 
@@ -372,6 +408,45 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
+
+### The caret's blink, 2026-12-11
+
+GitHub issue #62: the caret never blinked. It does now, on CodeMirror's 1200 ms cycle, as
+[[Specification#The caret's blink, from CodeMirror's documentation]] records.
+
+- **The clock is `scoria_text::blink`**, no gpui and no clock of its own: `Blink::frame(key,
+  live, now)` says whether the caret is drawn this frame, and `next_toggle(now)` when that next
+  changes. The *key* is a hash of everything a caret change touches; the editor's
+  (`Editor::caret_key`) is every selection, the text's length and undo depth, the composition,
+  Vim's block and the open field's caret, so no edit path had to be taught to restart the blink:
+  a new key at the next frame does it. A click restarts it explicitly, since a click can land
+  the caret where it already was. Tested there, with the time passed in.
+- **The timer is `crate::caret::CaretBlink`**, one per field: the editor (whose field carets,
+  the inline title, properties and table cells, share it through `Renderer::with_caret_shown`),
+  `TextInput`, and the three `inline_field` hosts (Files and Bookmarks renames, the view-header
+  title). It is asked at prepaint; a new run of blinking starts a task that sleeps to the next
+  toggle and notifies the view. It runs only while the caret is live, which is focused *and*
+  `window.is_window_active()`, so a focus or activation change drops it (gpui refreshes the window
+  for both). A view that stops being drawn while it still holds focus (a tab sent to the
+  background) stops its own timer: a wake that finds no frame came of its last notify ends the
+  task, and the next frame that draws the caret starts another.
+- **The cost is one window frame per half cycle while a caret blinks**, and nothing otherwise:
+  gpui redraws the whole window for a notify, as it does for a hover. In a headless sway
+  (pixman, software Vulkan) the Wayland log showed two presents a second with the editor
+  focused and none with the focus on the workspace.
+- **Screenshots.** The socket's idle notion is frames plus `is_parsing`, and the blink is
+  neither, so `wait_idle` answers as before (two frames in under 0.13 s in the off half). But a
+  screenshot can land in the off half, so `tools/readme-recording/record.sh` and the app
+  `scoria-mcp` launches set `SCORIA_CARET_BLINK=0`, a solid caret; a socket driven by hand
+  blinks unless it sets the same. In a headless sway set up as the recordings' is
+  (`WLR_LIBINPUT_NO_DEVICES=1`) `window.active` read false: the seat has no keyboard, and gpui
+  counts a window active only while it holds the keyboard focus. Giving the seat a keyboard (`wtype -s 120000 -k F24 &`)
+  and `swaymsg '[app_id="scoria"] focus'` makes `window.active` true; that is how the blink was
+  checked: twelve `grim` shots 0.2 s apart after a typed letter read the caret column on, on,
+  on, off, off, off, on, on, off, on, on, off against their times, and Vim's block and the
+  palette's input showed on at 0.15 s and gone at 0.85 s.
+- **`--stress`** edits every 8 ms, so the caret is shown throughout; only the settle wait at
+  the end adds a few blink frames to the editor's frame samples.
 
 ### Open linked view, 2026-11-22
 
@@ -1975,7 +2050,7 @@ now rebuilds the theme every time.
 
 | Ids | Why |
 | --- | --- |
-| `editor:copy`, `editor:cut`, `editor:paste`, `editor:undo`, `editor:redo` | not registered on a desktop (1.15.0 registry); the mobile toolbar's. On a desktop these are the editor's own keys and the Edit menu's roles, which Scoria's editor already has |
+| `editor:copy`, `editor:cut`, `editor:paste`, `editor:undo`, `editor:redo` | not registered on a desktop (1.15.0 registry); the mobile toolbar's. On a desktop these are the editor's own keys and the Edit menu's roles, which Scoria's editor already has. (2026-12-11, issue #56: the three clipboard ids now run by id, each doing what its key does, and stay out of the palette for want of a desktop name) |
 | `editor:go-start`, `editor:go-end`, `editor:move-caret-up`, `-down`, `-left`, `-right` | not registered on a desktop; the mobile toolbar's caret buttons |
 | `editor:configure-toolbar`, `editor:toggle-keyboard` | not registered on a desktop; the mobile toolbar and keyboard |
 | `mobile:quick-action` | registered on a desktop but its check never passes there: mobile only |
@@ -4267,6 +4342,54 @@ next run unlinks it, as it already did for `--control`, so this is
 self-healing rather than broken. macOS needs the open-URLs Apple Event
 before `scoria://` works from a browser there; a URI on the command line
 works on all three platforms today, and the handover does too.
+
+### The last window closed on macOS, 2026-12-11
+
+GitHub issue #63: on macOS, closing the window left Scoria running with no window, and launching it
+again did nothing. Both ways back were missing. gpui's `QuitMode::Default` quits on the last
+window's close everywhere but macOS, so the process stayed, as macOS apps do; but nothing listened
+for `Application::on_reopen`, which is how the Dock icon and the Finder reach a running app (macOS
+starts no second process for it), and the handover socket was still bound, so a second `scoria`
+from a terminal connected, and every call after `ping` failed on the closed window's handle
+("window not found", after `wait_loaded` had waited out its 15 s), because the handle was
+captured once at startup in `main.rs` and `control::start`.
+
+`crate::main_window` now owns the main window's handle and the `Opener` that `main` builds (the
+window options, the workspace, the `theme: "system"` check), and remembers the vault the window
+last showed as the workspace is released. `ensure` reopens the window when it is gone and arranges
+it as a flagless launch does (default mode and first note unless `workspace.json` restored the
+tabs, then `mark_started`, so `wait_loaded` answers for it). It is called from `on_reopen`, and
+by the control socket before every call `scoria_control::reopens_window` names: the handover
+calls that show the person something, not `ping` or `protocol`, and nothing a `--control` driver
+sends. The control socket and the Quit action read the handle at each use instead of holding the
+first one. Nothing is `cfg(target_os = "macos")`: on Linux and Windows the window and the process
+still end together, and gpui never fires `on_reopen` there.
+
+Checked on Linux in a headless sway with a build that gave gpui macOS's lifetime
+(`QuitMode::Explicit`, not committed): the window killed from sway left the process running with
+no window; `scoria <vault> --note Second` exited 0 and the window came back showing Second; killed
+again, a bare `scoria` brought it back on the restored layout; a run while it was open opened
+nothing new. The unmodified build still exits when its window is killed. The macOS path itself
+was not run there: no Mac, and no `aarch64-apple-darwin` standard library.
+
+It was run on a Mac the same day: the branch at cf7f81d, built with
+`cargo build --release -p scoria` and wrapped by `tools/macos-app/bundle.sh`, on macOS 27.2.1 (an
+M4 Mac mini), opened on a copy of `docs/scoria-demo`. Five steps, each as hoped:
+
+1. The red button closed the window; the process stayed, the handover socket stayed bound, and the
+   Dock icon kept its dot.
+2. A click on the Dock icon brought the window back on that vault, on the tab it had.
+3. Closed again, `Scoria.app/Contents/MacOS/scoria <vault> --note Basalt` from a terminal exited 0
+   in 56 ms, started no second process, and the window came back showing Basalt.
+4. Quit from the Dock's menu ended the process.
+5. The socket under `$TMPDIR/scoria` was gone with it; the folder stays, empty.
+
+A run while the window was open (`--note Glossary`) exited 0 in 10 ms and switched the note in the
+one window, as on Linux.
+
+Not settled there: the application menu in the menu bar listed no items when read through
+accessibility, so Quit may be reachable on macOS only from the Dock and by Cmd+Q. It was not looked
+at by eye, and Cmd+Q was not pressed.
 
 ### The theme registry, 2026-11-02
 
@@ -7436,6 +7559,24 @@ Not covered here, by design: link rewriting on rename
 (`scoria-cache/tests/rename_corpus.rs`) and the properties planner
 (`scoria-cache/tests/properties_corpus.rs`) have their own corpus ratchets;
 this harness drives the writer's path into them rather than their internals.
+
+**Running it over your own vault.** `just roundtrip <vault>` reads the
+vault in place and writes nothing to it; `just roundtrip-copy <vault>`
+copies it to a temporary folder first and runs over the copy, which is the
+one to use on a vault you care about. Either way, a failure names the file
+and the bytes; open an issue with the smallest file that still fails
+(issue #4). Since 2026-12-11 the harness also walks `docs/scoria-demo` and
+a fixture vault of the shapes no repository vault has — a byte order mark
+with each ending, CRLF, mixed endings, no final newline, hand-written YAML,
+links and embeds to missing files — and holds every `.obsidian` file the
+app writes, `command-palette.json` included, to its bytes in eight layouts
+Obsidian never writes. That run found four writers moving bytes: a config
+write that changed nothing still reformatted a file not in Obsidian's own
+layout (every file, every non-Obsidian layout; `hotkeys.json` and
+`types.json` even in Obsidian's, by reordering keys); `hotkeys.json` and
+`graph.json`'s colors dropped keys inside a binding or a color on the next
+whole write; and setting a property dropped the comment after its value.
+All four are fixed, each with a test.
 
 ### Properties, 2026-10-18
 

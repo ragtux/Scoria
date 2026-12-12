@@ -119,6 +119,12 @@ pub trait EmbedSource {
     fn has_base(&self, _path: &str) -> bool {
         false
     }
+    /// The pixel size of the image at vault path `path`, from its header
+    /// alone: what an image flowing with text is sized by before gpui has
+    /// decoded it. `None` when the file cannot be read as an image.
+    fn image_size(&self, path: &str) -> Option<(u32, u32)> {
+        image::image_dimensions(self.absolute(path)).ok()
+    }
     /// A fenced block a plugin's code-block processor renders: the Markdown
     /// to draw in its place, or the message to draw beside its source.
     /// `None` when no plugin claims `language`, which is all a source with
@@ -248,7 +254,7 @@ pub enum LinkTarget {
 }
 
 /// One line-wrapped run of inline content.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct RichText {
     /// Unique within one model, for GPUI element ids.
     pub id: usize,
@@ -256,7 +262,18 @@ pub struct RichText {
     /// Non-overlapping styled byte ranges in order; gaps are plain.
     pub runs: Vec<(Range<usize>, InlineStyle)>,
     pub links: Vec<(Range<usize>, LinkTarget)>,
+    /// Images that flow with the text, in order: each stands at one
+    /// [`IMAGE_PLACEHOLDER`] in `text`, whose bytes the range covers. A
+    /// link whose range covers the placeholder is the image's link too
+    /// (`[![badge](https://…)](https://…)` is a picture that is a link).
+    /// Obsidian puts such an image inside its paragraph, heading or cell,
+    /// between the words ([[Specification#Image embeds that share a line with text]]).
+    pub images: Vec<(Range<usize>, Embed)>,
 }
+
+/// What an inline image stands as in [`RichText::text`]: U+FFFC OBJECT
+/// REPLACEMENT CHARACTER, which no note text means anything by.
+pub const IMAGE_PLACEHOLDER: char = '\u{fffc}';
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Segment {
@@ -275,6 +292,62 @@ pub struct Embed {
     pub alt: String,
     pub width: Option<f32>,
     pub height: Option<f32>,
+    /// A vault image's own size in pixels, read from the file's header for
+    /// an image that flows with text, whose box has to be known before the
+    /// picture is decoded (a table's columns are measured from it). `None`
+    /// for every other embed, and where the header did not tell.
+    pub natural: Option<(f32, f32)>,
+}
+
+impl Embed {
+    /// Whether this embed is drawn as a picture, or as the box a missing
+    /// picture leaves: what flows with the text around it when the two
+    /// share a line. A note, a PDF, a base, audio or video sharing a line
+    /// with text is still a block of its own.
+    pub fn is_inline_image(&self) -> bool {
+        match &self.kind {
+            EmbedKind::Image(_) | EmbedKind::Remote(_) => true,
+            EmbedKind::Missing => {
+                FileKind::from_path(scoria_markdown::parse_linktext(&self.link).path)
+                    == FileKind::Image
+            }
+            _ => false,
+        }
+    }
+
+    /// The box the picture takes before the room it is given caps it.
+    pub fn image_box(&self) -> Option<(f32, f32)> {
+        image_box(self.width, self.height, self.natural)
+    }
+}
+
+/// An image's box from its size hint and its own size: `|WxH` is exactly
+/// that box, `|W` or a lone height keeps the picture's ratio, and no hint
+/// is the picture's own size. `None` when nothing tells (a remote image
+/// with no hint, which is sized when it has loaded).
+pub fn image_box(
+    width: Option<f32>,
+    height: Option<f32>,
+    natural: Option<(f32, f32)>,
+) -> Option<(f32, f32)> {
+    let ratio = natural.filter(|(w, h)| *w > 0. && *h > 0.);
+    match (width, height, ratio) {
+        (Some(w), Some(h), _) => Some((w, h)),
+        (Some(w), None, Some((nw, nh))) => Some((w, w * nh / nw)),
+        (None, Some(h), Some((nw, nh))) => Some((h * nw / nh, h)),
+        (None, None, Some(n)) => Some(n),
+        _ => None,
+    }
+}
+
+/// `size` scaled down, its ratio kept, to be no wider than `max`: the
+/// `max-width: 100%` every image in a note has.
+pub fn fit_width((w, h): (f32, f32), max: f32) -> (f32, f32) {
+    if w > max && w > 0. && max > 0. {
+        (max, h * max / w)
+    } else {
+        (w, h)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -316,19 +389,42 @@ pub enum EmbedKind {
 /// embedded notes, quotes, callouts, lists and footnotes: the walk the
 /// control socket's dumps and the canvas's dependency lists share.
 pub fn each_embed<'a>(blocks: &'a [RBlock], f: &mut dyn FnMut(&'a Embed)) {
+    // An image flowing with text is an embed like any other: listed where
+    // its text is, and never a note to descend into.
+    let inline = |text: &'a RichText, f: &mut dyn FnMut(&'a Embed)| {
+        for (_, embed) in &text.images {
+            f(embed);
+        }
+    };
     for block in blocks {
         match block {
             RBlock::Paragraph(segments) => {
                 for segment in segments {
-                    if let Segment::Embed(embed) = segment {
-                        f(embed);
-                        if let EmbedKind::Note { blocks, .. } = &embed.kind {
-                            each_embed(blocks, f);
+                    match segment {
+                        Segment::Embed(embed) => {
+                            f(embed);
+                            if let EmbedKind::Note { blocks, .. } = &embed.kind {
+                                each_embed(blocks, f);
+                            }
                         }
+                        Segment::Text(text) => inline(text, f),
+                        Segment::Math(_) => {}
                     }
                 }
             }
-            RBlock::Quote(children) | RBlock::Callout { children, .. } => each_embed(children, f),
+            RBlock::Heading { text, .. } => inline(text, f),
+            RBlock::Table { header, rows, .. } => {
+                for cell in header.iter().chain(rows.iter().flatten()) {
+                    inline(cell, f);
+                }
+            }
+            RBlock::Callout {
+                title, children, ..
+            } => {
+                inline(title, f);
+                each_embed(children, f);
+            }
+            RBlock::Quote(children) => each_embed(children, f),
             RBlock::List { items, .. } => {
                 for item in items {
                     each_embed(&item.children, f);
@@ -677,6 +773,126 @@ pub fn build_widgets(
         }
     }
     out
+}
+
+/// The pictures Live Preview draws in its lines, by the source text of the
+/// `![[…]]` or `![…](…)` that names each: every picture of `doc` that the
+/// reading view would let flow with text ([`Embed::is_inline_image`]), a
+/// vault image with its size read from the file's header. Built with the
+/// note's parse, off the UI thread, so drawing a line asks the vault
+/// nothing. Keyed by text rather than by offset, so a line typed into
+/// before the next parse still finds the pictures it holds.
+pub fn line_pictures(
+    source_path: &str,
+    doc: &Document<'_>,
+    vault: &dyn EmbedSource,
+    opts: BuildOptions,
+) -> std::collections::HashMap<String, Embed> {
+    fn walk(
+        b: &mut Builder<'_>,
+        inlines: &[Inline<'_>],
+        out: &mut std::collections::HashMap<String, Embed>,
+    ) {
+        for inline in inlines {
+            if is_image_syntax(inline) {
+                let Some(src) = b.text.get(inline.span.start..inline.span.end) else {
+                    continue;
+                };
+                if !out.contains_key(src) {
+                    if let Some(embed) = b.inline_image(inline) {
+                        out.insert(src.to_string(), embed);
+                    }
+                }
+                continue;
+            }
+            match &inline.kind {
+                InlineKind::Emphasis(c)
+                | InlineKind::Strong(c)
+                | InlineKind::Strikethrough(c)
+                | InlineKind::Highlight { children: c, .. }
+                | InlineKind::Link { children: c, .. } => walk(b, c, out),
+                _ => {}
+            }
+        }
+    }
+    let bases = BaseCache::default();
+    let mut b = Builder {
+        vault,
+        source_path,
+        text: doc.source,
+        opts,
+        depth: 0,
+        next_id: 0,
+        footnotes: FootnoteState::default(),
+        line_starts: None,
+        bases: &bases,
+    };
+    let mut out = std::collections::HashMap::new();
+    for run in scoria_markdown::inline_runs(&doc.blocks) {
+        walk(&mut b, run, &mut out);
+    }
+    out
+}
+
+/// `text` without the line breaks at either end, its ranges moved with it.
+fn trim_breaks(text: &mut RichText) {
+    let end = text.text.trim_end_matches('\n').len();
+    let start = end - text.text[..end].trim_start_matches('\n').len();
+    if start == 0 && end == text.text.len() {
+        return;
+    }
+    let clip =
+        |r: &Range<usize>| r.start.clamp(start, end) - start..r.end.clamp(start, end) - start;
+    text.text = text.text[start..end].to_string();
+    text.runs = text
+        .runs
+        .iter()
+        .map(|(r, s)| (clip(r), *s))
+        .filter(|(r, _)| !r.is_empty())
+        .collect();
+    text.links = text
+        .links
+        .iter()
+        .map(|(r, l)| (clip(r), l.clone()))
+        .filter(|(r, _)| !r.is_empty())
+        .collect();
+    for (r, _) in &mut text.images {
+        *r = clip(r);
+    }
+}
+
+/// An `![[…]]` or a `![…](…)`: what may name a picture.
+fn is_image_syntax(inline: &Inline<'_>) -> bool {
+    matches!(
+        inline.kind,
+        InlineKind::Wikilink { embed: true, .. } | InlineKind::Image { .. }
+    )
+}
+
+/// Whether `content[ix]` has its line of the paragraph to itself: nothing
+/// but blanks and comments between it and the line breaks either side. A
+/// soft break joins lines under "Strict line breaks", so only a hard one
+/// parts them there.
+fn alone_on_line(content: &[Inline<'_>], ix: usize, strict: bool) -> bool {
+    let parts = |i: &&Inline<'_>| match i.kind {
+        InlineKind::HardBreak => true,
+        InlineKind::SoftBreak => !strict,
+        _ => false,
+    };
+    let blank = |i: &Inline<'_>| match &i.kind {
+        InlineKind::Text(t) => t.trim().is_empty(),
+        InlineKind::Comment(_) => true,
+        _ => false,
+    };
+    content[..ix]
+        .iter()
+        .rev()
+        .take_while(|i| !parts(i))
+        .all(blank)
+        && content[ix + 1..]
+            .iter()
+            .take_while(|i| !parts(i))
+            .all(blank)
 }
 
 /// A paragraph that is one embed and nothing else, which Live Preview
@@ -1080,7 +1296,17 @@ impl<'v> Builder<'v> {
         let mut acc = RichBuilder::default();
         let is_display_math =
             |inline: &Inline<'_>| matches!(inline.kind, InlineKind::Math { display: true, .. });
+        let strict = self.opts.strict_line_breaks;
         for (ix, inline) in content.iter().enumerate() {
+            // A picture sharing its line with anything else -- words, or
+            // another picture -- flows with the text, as it does inside
+            // Obsidian's `<p>`. One alone on its line is the block it was.
+            if is_image_syntax(inline) && !alone_on_line(content, ix, strict) {
+                if let Some(embed) = self.inline_image(inline) {
+                    acc.image(embed);
+                    continue;
+                }
+            }
             match &inline.kind {
                 // The space on either side of a display block inside a
                 // paragraph is the block's margin, not text to set: an HTML
@@ -1155,7 +1381,11 @@ impl<'v> Builder<'v> {
     }
 
     fn flush(&mut self, acc: &mut RichBuilder, out: &mut Vec<Segment>) {
-        let text = std::mem::take(acc).finish(self.id());
+        let mut text = std::mem::take(acc).finish(self.id());
+        // The line break between words and an embed on its own line is the
+        // block's edge, not an empty line: `item` over `![[pic.png]]` is
+        // Obsidian's `item<br><img>`, the picture on the very next line.
+        trim_breaks(&mut text);
         // Whitespace between two embeds would render as an empty line.
         if !text.text.trim().is_empty() {
             out.push(Segment::Text(text));
@@ -1295,6 +1525,14 @@ impl<'v> Builder<'v> {
     }
 
     fn inline(&mut self, inline: &Inline<'_>, acc: &mut RichBuilder) {
+        // A picture in a heading, a table cell, a callout's title or a
+        // link's text is drawn there, in the line, as Obsidian draws it.
+        if is_image_syntax(inline) {
+            if let Some(embed) = self.inline_image(inline) {
+                acc.image(embed);
+                return;
+            }
+        }
         match &inline.kind {
             InlineKind::Text(t) => acc.push(t),
             InlineKind::SoftBreak if self.opts.strict_line_breaks => acc.push(" "),
@@ -1356,8 +1594,8 @@ impl<'v> Builder<'v> {
                 children,
                 ..
             } => {
-                // External or reference-style images: shown as a link until
-                // remote images load.
+                // An image no picture is drawn for -- a reference to a vault
+                // path, a `data:` or `file:` URL -- is the link it names.
                 let start = acc.len();
                 let alt = plain_text(children);
                 let shown = if alt.is_empty() {
@@ -1368,12 +1606,11 @@ impl<'v> Builder<'v> {
                 acc.styled(|s| s.link = true, |a| a.push(&shown));
                 acc.link(start, LinkTarget::External(destination.to_string()));
             }
-            // An embed reaches this walk only where a block-level embed has
-            // no room -- a heading, a table cell, a callout title -- since
-            // `segments()` takes the paragraph case first. Obsidian draws
-            // the embedded content inline there; until `RichText` can carry
-            // an inline embed, the link to it is the readable, clickable
-            // stand-in, never the raw `![[...]]`.
+            // An embed that is not a picture reaches this walk only where a
+            // block-level embed has no room -- a heading, a table cell, a
+            // callout title -- since `segments()` takes the paragraph case
+            // first. Obsidian draws a note's content there; the link to it
+            // is the readable, clickable stand-in, never the raw `![[...]]`.
             InlineKind::Wikilink { body, embed } => {
                 let link = scoria_markdown::parse_linktext(body);
                 let target = scoria_markdown::link_target(body).to_string();
@@ -1494,6 +1731,62 @@ impl<'v> Builder<'v> {
 
     // ----- embeds --------------------------------------------------------------
 
+    /// The picture an `![[…]]` or `![…](…)` names, built as a block embed
+    /// of it would be and sized from the file's header, when it is one that
+    /// flows with text ([`Embed::is_inline_image`]): a vault image, a remote
+    /// one, or a missing image. `None` for anything else, which is not
+    /// resolved any further here -- a note embed would be built whole for
+    /// nothing -- and for a reference image of a vault path, which Obsidian
+    /// leaves an unresolved `<img>` (the corpus's `![ref image][ref]`).
+    fn inline_image(&mut self, inline: &Inline<'_>) -> Option<Embed> {
+        let (link, alt, width, height) = match &inline.kind {
+            InlineKind::Wikilink { body, embed: true } => {
+                let parsed = scoria_markdown::parse_linktext(body);
+                let (alt, width, height) = alias_parts(parsed.alias.unwrap_or(""));
+                (
+                    scoria_markdown::link_target(body).to_string(),
+                    alt.unwrap_or_else(|| wikilink_display(&parsed)),
+                    width,
+                    height,
+                )
+            }
+            InlineKind::Image {
+                destination,
+                kind,
+                children,
+                ..
+            } => {
+                let (alt, width, height) = alias_parts(&plain_text(children));
+                let alt = alt.unwrap_or_default();
+                if crate::remote::is_remote(destination)
+                    && matches!(kind, LinkKind::Inline | LinkKind::Reference)
+                {
+                    return Some(remote_embed(destination, alt, width, height));
+                }
+                if *kind != LinkKind::Inline || has_scheme(destination) {
+                    return None;
+                }
+                (percent_decode(destination).into_owned(), alt, width, height)
+            }
+            _ => return None,
+        };
+        let resolved = self.vault.resolve(&link, self.source_path);
+        let named = resolved
+            .as_deref()
+            .unwrap_or(scoria_markdown::parse_linktext(&link).path);
+        if FileKind::from_path(named) != FileKind::Image {
+            return None;
+        }
+        let mut embed = self.embed(&link, alt, width, height);
+        if let (EmbedKind::Image(_), Some(path)) = (&embed.kind, resolved.as_deref()) {
+            embed.natural = self
+                .vault
+                .image_size(path)
+                .map(|(w, h)| (w as f32, h as f32));
+        }
+        Some(embed).filter(Embed::is_inline_image)
+    }
+
     fn wikilink_embed(&mut self, body: &str) -> Embed {
         let link = scoria_markdown::parse_linktext(body);
         let target = scoria_markdown::link_target(body);
@@ -1582,6 +1875,7 @@ impl<'v> Builder<'v> {
             alt,
             width,
             height,
+            natural: None,
         }
     }
 
@@ -1688,6 +1982,7 @@ struct RichBuilder {
     html: Vec<HtmlOpen>,
     runs: Vec<(Range<usize>, InlineStyle)>,
     links: Vec<(Range<usize>, LinkTarget)>,
+    images: Vec<(Range<usize>, Embed)>,
 }
 
 /// One open raw HTML tag.
@@ -2061,6 +2356,15 @@ impl RichBuilder {
         }
     }
 
+    /// An image flowing with the text: its placeholder, which takes the
+    /// style and the link open around it like any text would.
+    fn image(&mut self, embed: Embed) {
+        let start = self.text.len();
+        let mut buf = [0u8; 4];
+        self.push(IMAGE_PLACEHOLDER.encode_utf8(&mut buf));
+        self.images.push((start..self.text.len(), embed));
+    }
+
     fn finish(mut self, id: usize) -> RichText {
         self.close_all();
         RichText {
@@ -2068,6 +2372,7 @@ impl RichBuilder {
             text: self.text,
             runs: self.runs,
             links: self.links,
+            images: self.images,
         }
     }
 }
@@ -2081,6 +2386,7 @@ fn remote_embed(url: &str, alt: String, width: Option<f32>, height: Option<f32>)
         alt,
         width,
         height,
+        natural: None,
     }
 }
 
@@ -2932,6 +3238,10 @@ mod tests {
             self.base_calls.set(self.base_calls.get() + 1);
             path != "Broken.base" && self.files.contains_key(path)
         }
+        /// `pic.png` is 80 by 40.
+        fn image_size(&self, path: &str) -> Option<(u32, u32)> {
+            (path == "pic.png").then_some((80, 40))
+        }
         /// A `chart` processor: `fail` fails, `nest` answers with another
         /// chart fence, anything else becomes a task naming the note.
         fn process_code(
@@ -3046,20 +3356,32 @@ mod tests {
         let RBlock::Paragraph(segs) = &m.blocks[0] else {
             panic!()
         };
-        assert_eq!(segs.len(), 6);
-        match &segs[1] {
-            Segment::Embed(Embed {
-                kind: EmbedKind::Image(p),
-                width,
-                height,
-                ..
-            }) => {
+        assert_eq!(segs.len(), 5);
+        // The picture shares its line with words, so it flows with them;
+        // a note embed is a block wherever it is written.
+        let Segment::Text(before) = &segs[0] else {
+            panic!("{:?}", segs[0]);
+        };
+        assert_eq!(before.text, "before \u{fffc} ");
+        match &before.images[..] {
+            [(
+                range,
+                Embed {
+                    kind: EmbedKind::Image(p),
+                    width,
+                    height,
+                    natural,
+                    ..
+                },
+            )] => {
+                assert_eq!(range, &(7..10));
                 assert_eq!(p, &PathBuf::from("/vault/pic.png"));
                 assert_eq!((*width, *height), (Some(200.0), Some(100.0)));
+                assert_eq!(*natural, Some((80., 40.)));
             }
             other => panic!("{other:?}"),
         }
-        match &segs[2] {
+        match &segs[1] {
             Segment::Embed(Embed {
                 kind: EmbedKind::Note { title, blocks, .. },
                 ..
@@ -3071,21 +3393,235 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        match &segs[3] {
+        match &segs[2] {
             Segment::Embed(Embed {
                 kind: EmbedKind::Note { blocks, .. },
                 ..
             }) => assert_eq!(para_text(&blocks[0]).text, "second"),
             other => panic!("{other:?}"),
         }
+        // A missing note is no picture: still a block.
         assert!(matches!(
-            &segs[4],
+            &segs[3],
             Segment::Embed(Embed {
                 kind: EmbedKind::Missing,
                 ..
             })
         ));
-        assert_eq!(para_text(&segs[5].as_text()).text, " after");
+        assert_eq!(para_text(&segs[4].as_text()).text, " after");
+    }
+
+    /// The text of a paragraph that is one run, and its pictures as
+    /// `(placeholder offset, link)`.
+    fn flowing(block: &RBlock) -> (&RichText, Vec<(usize, &str)>) {
+        let RBlock::Paragraph(segs) = block else {
+            panic!("{block:?}")
+        };
+        let [Segment::Text(text)] = segs.as_slice() else {
+            panic!("one run of text: {segs:?}")
+        };
+        let images = text
+            .images
+            .iter()
+            .map(|(r, e)| {
+                assert_eq!(&text.text[r.clone()], "\u{fffc}");
+                (r.start, e.link.as_str())
+            })
+            .collect();
+        (text, images)
+    }
+
+    /// A picture at the start, in the middle or at the end of a line of
+    /// words, two pictures side by side, a remote one and a missing one:
+    /// each stays in its paragraph, at its place among the words, the way
+    /// the corpus has `<img>` and the `mod-empty-attachment` span inside
+    /// the `<p>` (`edge/Probe Embeds`).
+    #[test]
+    fn a_picture_sharing_its_line_flows_with_the_words() {
+        let s = stub();
+        let m = build(
+            "Self.md",
+            "![[pic.png]] starts\n\nin ![[pic.png|20]] the middle\n\nends ![[pic.png]]\n\n\
+             ![[pic.png]] ![[pic.png|10x5]]\n\nremote ![ext|60x30](https://e.com/a.png) here\n\n\
+             missing ![[nope.png]] here",
+            &s,
+        );
+        let (t, imgs) = flowing(&m.blocks[0]);
+        assert_eq!(t.text, "\u{fffc} starts");
+        assert_eq!(imgs, [(0, "pic.png")]);
+        let (t, imgs) = flowing(&m.blocks[1]);
+        assert_eq!(t.text, "in \u{fffc} the middle");
+        assert_eq!(imgs, [(3, "pic.png")]);
+        // `|20` keeps the picture's own ratio: 80 by 40 drawn 20 by 10.
+        assert_eq!(t.images[0].1.image_box(), Some((20., 10.)));
+        let (t, imgs) = flowing(&m.blocks[2]);
+        assert_eq!(t.text, "ends \u{fffc}");
+        assert_eq!(imgs, [(5, "pic.png")]);
+        let (t, imgs) = flowing(&m.blocks[3]);
+        assert_eq!(t.text, "\u{fffc} \u{fffc}");
+        assert_eq!(imgs.len(), 2);
+        assert_eq!(t.images[1].1.image_box(), Some((10., 5.)));
+        let (t, imgs) = flowing(&m.blocks[4]);
+        assert_eq!(t.text, "remote \u{fffc} here");
+        assert_eq!(imgs, [(7, "https://e.com/a.png")]);
+        assert_eq!(
+            t.images[0].1.kind,
+            EmbedKind::Remote("https://e.com/a.png".into())
+        );
+        assert_eq!(t.images[0].1.image_box(), Some((60., 30.)));
+        let (t, imgs) = flowing(&m.blocks[5]);
+        assert_eq!(t.text, "missing \u{fffc} here");
+        assert_eq!(imgs, [(8, "nope.png")]);
+        assert_eq!(t.images[0].1.kind, EmbedKind::Missing);
+        assert!(t.images[0].1.is_inline_image());
+    }
+
+    /// A picture alone on a line of its paragraph keeps the block it was,
+    /// on its own row, as Obsidian's `<br><img>` draws it; one written
+    /// after a list item's text on the item's next line (a lazy
+    /// continuation) the same.
+    #[test]
+    fn a_picture_alone_on_its_line_is_still_a_block() {
+        let m = build(
+            "Self.md",
+            "words\n![[pic.png]]\n\n- item\n  ![[pic.png]]",
+            &stub(),
+        );
+        let RBlock::Paragraph(segs) = &m.blocks[0] else {
+            panic!()
+        };
+        assert!(matches!(&segs[..], [Segment::Text(_), Segment::Embed(_)]));
+        let RBlock::List { items, .. } = &m.blocks[1] else {
+            panic!()
+        };
+        let RBlock::Paragraph(segs) = &items[0].children[0] else {
+            panic!()
+        };
+        // The break before the picture is its edge, not an empty line.
+        assert!(matches!(&segs[..], [Segment::Text(t), Segment::Embed(_)] if t.text == "item"));
+        // Under "Strict line breaks" the two lines are one, and the
+        // picture shares it.
+        let strict = build_with(
+            "Self.md",
+            "words\n![[pic.png]]",
+            &stub(),
+            BuildOptions {
+                strict_line_breaks: true,
+            },
+        );
+        let (t, _) = flowing(&strict.blocks[0]);
+        assert_eq!(t.text, "words \u{fffc}");
+    }
+
+    /// Live Preview's pictures are every picture of the note by the source
+    /// of its span -- in a paragraph, a heading, a cell, a list item or a
+    /// link's text -- sized from the file; a note embed is none of them.
+    #[test]
+    fn live_preview_finds_every_picture_by_its_source() {
+        let src = "# H ![[pic.png|20]]\n\ntext ![[pic.png]] [![b](https://e.com/b.png)](https://e.com)\n\n\
+                   | ![a](pic.png) |\n| --- |\n| x |\n\n- ![[nope.png]] and ![[Other]]\n";
+        let doc = parse(src);
+        let found = line_pictures("Self.md", &doc, &stub(), BuildOptions::default());
+        let mut keys: Vec<&str> = found.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "![[nope.png]]",
+                "![[pic.png]]",
+                "![[pic.png|20]]",
+                "![a](pic.png)",
+                "![b](https://e.com/b.png)"
+            ]
+        );
+        assert_eq!(found["![[pic.png|20]]"].image_box(), Some((20., 10.)));
+        assert_eq!(found["![[pic.png]]"].image_box(), Some((80., 40.)));
+        assert_eq!(found["![[nope.png]]"].kind, EmbedKind::Missing);
+    }
+
+    /// A note, a PDF or a base sharing a line with words is still a block
+    /// of its own: only pictures flow.
+    #[test]
+    fn only_pictures_flow_with_the_words() {
+        let m = build("Self.md", "see ![[Other]] and ![[Field.pdf]] too", &stub());
+        let RBlock::Paragraph(segs) = &m.blocks[0] else {
+            panic!()
+        };
+        assert_eq!(segs.len(), 5);
+        assert!(segs.iter().all(|s| match s {
+            Segment::Text(t) => t.images.is_empty(),
+            _ => true,
+        }));
+    }
+
+    /// A picture inside a link is drawn as the picture and keeps the link,
+    /// whose range covers its placeholder: the README badge.
+    #[test]
+    fn a_picture_inside_a_link_is_a_linked_picture() {
+        let m = build(
+            "Self.md",
+            "badge [![ci](https://e.com/b.svg)](https://e.com/ci) end",
+            &stub(),
+        );
+        let (t, imgs) = flowing(&m.blocks[0]);
+        assert_eq!(imgs, [(6, "https://e.com/b.svg")]);
+        assert!(t
+            .links
+            .iter()
+            .any(|(r, l)| r.contains(&6) && *l == LinkTarget::External("https://e.com/ci".into())));
+    }
+
+    /// Pictures in a heading, a table cell, a callout's title and a line of
+    /// a callout's body are drawn there, among the words; a note embed in
+    /// a cell is still the link to it. Every one is listed by `each_embed`.
+    #[test]
+    fn pictures_flow_in_headings_cells_and_callouts() {
+        let m = build(
+            "Self.md",
+            "# See ![[pic.png|20]] here\n\n| a | b |\n| --- | --- |\n| ![[pic.png]] x | ![[Other]] |\n\n\
+             > [!note] Title ![[pic.png|16]]\n> body ![[pic.png]] text\n\n- item ![[pic.png]] text",
+            &stub(),
+        );
+        match &m.blocks[0] {
+            RBlock::Heading { text, .. } => {
+                assert_eq!(text.text, "See \u{fffc} here");
+                assert_eq!(text.images.len(), 1);
+            }
+            other => panic!("{other:?}"),
+        }
+        match &m.blocks[1] {
+            RBlock::Table { rows, .. } => {
+                assert_eq!(rows[0][0].text, "\u{fffc} x");
+                assert_eq!(rows[0][0].images[0].1.natural, Some((80., 40.)));
+                assert_eq!(rows[0][1].text, "Other");
+                assert!(rows[0][1].images.is_empty());
+            }
+            other => panic!("{other:?}"),
+        }
+        match &m.blocks[2] {
+            RBlock::Callout {
+                title, children, ..
+            } => {
+                assert_eq!(title.text, "Title \u{fffc}");
+                let (t, _) = flowing(&children[0]);
+                assert_eq!(t.text, "body \u{fffc} text");
+            }
+            other => panic!("{other:?}"),
+        }
+        match &m.blocks[3] {
+            RBlock::List { items, .. } => {
+                let (t, _) = flowing(&items[0].children[0]);
+                assert_eq!(t.text, "item \u{fffc} text");
+            }
+            other => panic!("{other:?}"),
+        }
+        let mut seen = 0;
+        each_embed(&m.blocks, &mut |e| {
+            if e.is_inline_image() {
+                seen += 1;
+            }
+        });
+        assert_eq!(seen, 5);
     }
 
     impl Segment {
@@ -3939,7 +4475,7 @@ mod tests {
     fn an_embed_outside_a_paragraph_is_a_link_not_its_brackets() {
         let m = build(
             "Self.md",
-            "# See ![[pic.png|200]]\n\n| a |\n| --- |\n| ![[Other]] |",
+            "# See ![[Other#B]]\n\n| a |\n| --- |\n| ![[Other]] |",
             &stub(),
         );
         let link = InlineStyle {
@@ -3948,11 +4484,11 @@ mod tests {
         };
         match &m.blocks[0] {
             RBlock::Heading { text, .. } => {
-                assert_eq!(text.text, "See pic.png");
-                assert_eq!(text.runs, vec![(4..11, link)]);
+                assert_eq!(text.text, "See Other > B");
+                assert_eq!(text.runs, vec![(4..13, link)]);
                 assert_eq!(
                     text.links,
-                    vec![(4..11, LinkTarget::Internal("pic.png".into()))]
+                    vec![(4..13, LinkTarget::Internal("Other#B".into()))]
                 );
             }
             other => panic!("{other:?}"),

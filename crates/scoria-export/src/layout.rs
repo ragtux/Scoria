@@ -258,6 +258,12 @@ enum PieceKind {
     Space,
     Math(Arc<scoria_math::Formula>),
     Break,
+    /// A picture, as wide as the piece and as tall as its ascent above
+    /// the text's leading.
+    Image {
+        data: Arc<Vec<u8>>,
+        height: f32,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -393,6 +399,32 @@ impl Typesetter<'_> {
                     let link: Option<Arc<str>> = link.as_deref().map(Arc::from);
                     self.text_pieces(text, style, link, ctx, &mut out);
                 }
+                // The picture's foot on the baseline: it rises its whole
+                // height above it, and the line keeps the text's depth.
+                Inline::Image {
+                    data,
+                    width,
+                    height,
+                } => {
+                    let Some((w, h)) = inline_image_size(data, *width, *height) else {
+                        continue;
+                    };
+                    let (a, d) = self.text_extent(ctx.size, ctx.line_height);
+                    out.push(Piece {
+                        kind: PieceKind::Image {
+                            data: data.clone(),
+                            height: h,
+                        },
+                        width: w,
+                        size: ctx.size,
+                        ascent: h.max(a),
+                        descent: d,
+                        color: ctx.color,
+                        style: SpanStyle::default(),
+                        link: None,
+                        rise: 0.0,
+                    });
+                }
             }
         }
         out
@@ -474,7 +506,17 @@ impl Typesetter<'_> {
     fn break_lines(&self, pieces: Vec<Piece>, width: f32, ctx: &TextCtx) -> Vec<Line> {
         let mut lines: Vec<Vec<Piece>> = vec![Vec::new()];
         let mut x = 0.0;
-        for piece in pieces {
+        for mut piece in pieces {
+            // A picture wider than the line is drawn as wide as the line,
+            // its ratio kept: `max-width: 100%`.
+            if let PieceKind::Image { height, .. } = &mut piece.kind {
+                if piece.width > width && width > 0.0 {
+                    let scale = width / piece.width;
+                    *height *= scale;
+                    piece.width = width;
+                    piece.ascent = height.max(self.text_extent(ctx.size, ctx.line_height).0);
+                }
+            }
             match piece.kind {
                 PieceKind::Break => {
                     // An empty line still has the paragraph's height.
@@ -701,13 +743,40 @@ impl Typesetter<'_> {
                 }
             }
             PieceKind::Math(formula) => math_items(formula, x, -p.rise, p.size, p.color, out),
+            PieceKind::Image { data, height } => out.push(Item::Image {
+                x,
+                y: -height,
+                w: p.width,
+                h: *height,
+                data: data.clone(),
+            }),
             PieceKind::Space | PieceKind::Break => {}
         }
     }
 }
 
 fn is_ink(p: &Piece) -> bool {
-    matches!(p.kind, PieceKind::Word(_) | PieceKind::Math(_))
+    matches!(
+        p.kind,
+        PieceKind::Word(_) | PieceKind::Math(_) | PieceKind::Image { .. }
+    )
+}
+
+/// The box an inline picture takes before the line caps it: the hint, the
+/// one hinted side with the picture's ratio, or its own size, as a block
+/// image is sized. `None` for bytes that are no image.
+fn inline_image_size(data: &[u8], width: Option<f32>, height: Option<f32>) -> Option<(f32, f32)> {
+    let (iw, ih) = image_size(data)?;
+    let (iw, ih) = (iw as f32, ih as f32);
+    if iw <= 0.0 || ih <= 0.0 {
+        return None;
+    }
+    Some(match (width, height) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => (w, w * ih / iw),
+        (None, Some(h)) => (h * iw / ih, h),
+        (None, None) => (iw, ih),
+    })
 }
 
 /// A word too wide for a line, cut into parts: the first `first` wide at
