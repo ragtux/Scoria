@@ -19,3 +19,8 @@ runs anywhere — only the signing step needs a Mac, and it says so and carries 
 
 The archive also holds `scoria` beside the bundle, a symlink to `Scoria.app/Contents/MacOS/scoria`,
 so the documented `./scoria ~/notes` keeps working.
+
+`sign.sh` replaces the ad-hoc signature with a Developer ID one, notarizes the bundle and staples
+the ticket. The release workflow runs it after `bundle.sh`; without the `APPLE_*` secrets it
+prints that it is skipping and the bundle stays ad-hoc signed. It has not run yet: the secrets it
+needs and what is unverified are in `docs/scoria/Development.md` under "Releases".

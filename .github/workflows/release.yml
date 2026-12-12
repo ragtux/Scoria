@@ -81,8 +81,31 @@ jobs:
       - name: Build
         run: cargo build --release --locked -p scoria
 
+      # The binary that ships has to start: `--help` prints (Windows builds a GUI-subsystem
+      # program, whose output must still reach a redirected stdout), and the app comes up on a
+      # throwaway vault, paints a note and quits over its control socket. Software rendering on
+      # every runner; see tools/ci/launch-check.sh.
+      - name: Display to launch on
+        if: runner.os == 'Linux'
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            xvfb openbox x11-apps imagemagick mesa-vulkan-drivers libvulkan1
+      - name: Launch the app
+        shell: bash
+        timeout-minutes: 15
+        run: tools/ci/launch-check.sh target/release/scoria
+
       - name: Package
         shell: bash
+        # Signing and notarizing Scoria.app (tools/macos-app/sign.sh) happens only when the
+        # Developer ID secrets exist; without them the bundle keeps its ad-hoc signature.
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           set -euo pipefail
           name="scoria-${GITHUB_REF_NAME}-${{ matrix.target }}"
@@ -99,6 +122,7 @@ jobs:
           # documented `./scoria ~/notes` keeps working.
           if [ "${{ runner.os }}" = "macOS" ]; then
             tools/macos-app/bundle.sh "dist/$name/scoria" "dist/$name"
+            tools/macos-app/sign.sh "dist/$name/Scoria.app"
             rm "dist/$name/scoria"
             ln -s Scoria.app/Contents/MacOS/scoria "dist/$name/scoria"
           fi
@@ -206,6 +230,8 @@ jobs:
           echo "fingerprint=$fpr" >> "$GITHUB_OUTPUT"
 
       - name: Release notes
+        env:
+          MACOS_SIGNED: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
@@ -221,7 +247,12 @@ jobs:
             echo
             echo "## Binaries"
             echo
-            echo "Builds of the \`scoria\` binary, not code-signed for macOS or Windows."
+            if [ "$MACOS_SIGNED" = "true" ]; then
+              echo "Builds of the \`scoria\` binary. The macOS app is signed with a Developer ID"
+              echo "and notarized; the Windows build is not code-signed."
+            else
+              echo "Builds of the \`scoria\` binary, not code-signed for macOS or Windows."
+            fi
             echo
             echo "Each archive is here twice: once named for this tag, and once under a"
             echo "name with no version in it, which is the address that always points at"

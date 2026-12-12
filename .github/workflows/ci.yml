@@ -32,8 +32,12 @@ jobs:
       - run: cargo test --workspace --exclude scoria
       - run: cargo clippy --workspace --exclude scoria --all-targets
 
+  # Builds the app and starts it: a crash on start (Metal, DirectX, Vulkan, gpui) fails here
+  # rather than in a release. The runners have no real GPU -- Linux draws with lavapipe on Xvfb,
+  # Windows with WARP, macOS on the virtual GPU -- so this is not "runs on a real GPU", but a
+  # window that came up, painted a note and quit cleanly. See tools/ci/launch-check.sh.
   app:
-    name: App check (${{ matrix.os }})
+    name: App build and launch (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -43,11 +47,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Linux build dependencies for gpui
+      - name: Linux build dependencies for gpui, and a display to launch on
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig-dev libwayland-dev \
             libxkbcommon-x11-dev libssl-dev libzstd-dev libvulkan1 libx11-xcb-dev \
-            libxcb-xkb-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
-      - run: cargo check -p scoria
+            libxcb-xkb-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            xvfb openbox x11-apps imagemagick mesa-vulkan-drivers
+      - run: cargo build --locked -p scoria
+      - name: Launch the app
+        shell: bash
+        timeout-minutes: 15
+        run: tools/ci/launch-check.sh target/debug/scoria
