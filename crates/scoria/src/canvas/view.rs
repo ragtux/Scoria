@@ -34,9 +34,10 @@ use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
 use scoria_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
-    hit_node, nodes_in, side_normal, visible_nodes, Color, Handle, Point as CPoint, Rect, Scene,
-    Selection, Viewport, ARROW, BORDER_WIDTH, CARD_RADIUS, EDGE_HIT, EDGE_TOLERANCE, EDGE_WIDTH,
-    HANDLE, MIN_NODE, NUDGE, NUDGE_LARGE, WHEEL_ZOOM, ZOOM_MAX, ZOOM_MIN, ZOOM_THRESHOLD,
+    hit_node, nodes_in, side_normal, visible_nodes, Color, Handle, OpenFit, Point as CPoint, Rect,
+    Scene, Selection, Viewport, ARROW, BORDER_WIDTH, CARD_RADIUS, EDGE_HIT, EDGE_TOLERANCE,
+    EDGE_WIDTH, HANDLE, MIN_NODE, NUDGE, NUDGE_LARGE, WHEEL_ZOOM, ZOOM_MAX, ZOOM_MIN,
+    ZOOM_THRESHOLD,
 };
 use scoria_formats::canvas::{Canvas, Edge, Node, NodeType, Side};
 use serde_json::{json, Value};
@@ -270,10 +271,10 @@ pub struct CanvasView {
     /// Why the file could not be drawn, shown in place of the canvas.
     error: Option<String>,
     viewport: Viewport,
-    /// False until the viewport has been set — from the leaf's `viewState`
-    /// or a fit around the content, which needs the element's size and so
-    /// waits for the first prepaint.
-    framed: bool,
+    /// Whether the viewport is still the fit a canvas opens with, which
+    /// needs the element's size and so waits for prepaint, or has been set
+    /// from the leaf's `viewState` or by the reader.
+    open_fit: OpenFit,
     bounds: Bounds<Pixels>,
     focus_handle: FocusHandle,
     state: Option<Arc<VaultState>>,
@@ -423,7 +424,7 @@ impl CanvasView {
             saved_text: String::new(),
             error: None,
             viewport: Viewport::default(),
-            framed: false,
+            open_fit: OpenFit::Pending,
             bounds: Bounds::default(),
             focus_handle: cx.focus_handle(),
             state: None,
@@ -583,7 +584,6 @@ impl CanvasView {
         self.viewport =
             Viewport::fit_nodes(self.scene.canvas.nodes.iter(), self.size(), FIT_PADDING)
                 .unwrap_or_default();
-        self.framed = true;
     }
 
     fn fit_selection(&mut self) {
@@ -638,6 +638,7 @@ impl CanvasView {
 
     /// Something changed in the scene: the workspace starts its save timer.
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.open_fit.settle();
         if self.scene.is_dirty() {
             cx.emit(CanvasEvent::Edited);
         }
@@ -1575,6 +1576,8 @@ impl CanvasView {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle, cx);
+        // The reader has the canvas now: a later resize keeps their view.
+        self.open_fit.settle();
         let local = self.local(event.position);
         let at = self.to_canvas(event.position);
         // A new press ends whatever a Ctrl+drag's rectangle was waiting for.
@@ -2000,12 +2003,15 @@ impl CanvasView {
     // ---- painting ----
 
     /// Lays out the content of every visible card for this frame and inserts
-    /// the hitbox the mouse listeners check.
+    /// the hitbox the mouse listeners check. A canvas opened without a
+    /// recorded view is framed here, once the element has a size in both
+    /// directions, and framed again whenever that size changes until the
+    /// view is moved (see [`OpenFit`]).
     fn prepaint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> Prepared {
-        let had_size = self.bounds.size.width > px(0.) && self.bounds.size.height > px(0.);
         self.bounds = bounds;
-        if !self.framed && (had_size || bounds.size.width > px(0.)) {
+        if self.open_fit.needs_fit(self.size(), self.viewport) {
             self.fit_all();
+            self.open_fit.fitted(self.size(), self.viewport);
             self.announce_viewport = true;
         }
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
@@ -3023,9 +3029,9 @@ impl CanvasView {
                     y: vp.y,
                     zoom: vp.zoom.clamp(ZOOM_MIN, ZOOM_MAX),
                 };
-                self.framed = true;
+                self.open_fit = OpenFit::Settled;
             }
-            None => self.framed = false,
+            None => self.open_fit = OpenFit::Pending,
         }
         cx.notify();
     }

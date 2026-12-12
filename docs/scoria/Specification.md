@@ -1222,6 +1222,12 @@ black text (white in the light theme) for a coloured group, the default
 colour at alpha 0.1 under `--text-muted` for a plain one. An edge's label
 is a pill at the curve's midpoint: 20 units of text in 26 of line, padded
 6, radius 4, the canvas background behind it, drawn above the cards.
+So at every zoom below 16/9 an edge label is larger on screen than card
+text (20√s px against 15s px): twice it at s = 0.44 and 2.4 times it at
+the 0.3 that `docs/scoria-demo`'s `Rock cycle.canvas` fits to in a 1400
+by 900 window with both sidebars open, where card content is already
+hidden (both from the measured transform: the label's
+`font-size` was 37.3851 px under a multiplier of 1.86926, 20 units).
 
 **Edges.** The curve starts 7 units out from the middle of the side and
 ends 7 units short of the other; an end without an arrow gets a straight
@@ -1298,7 +1304,12 @@ page title; *Set background*, *Add web page* and the help button are not
 there (the menus as built on 2026-12-11 are listed under the 1.14.5 menu
 section below); the card menu's buttons are
 clicked, not dragged; the editor in a card draws
-at the base font size rather than scaled with the zoom.
+at the base font size rather than scaled with the zoom. A canvas opened
+with no recorded `viewState` is fitted once its view has a width and a
+height, and fitted again whenever that size changes until the view is
+moved, pressed or edited (issue #71): Obsidian fits once (its
+`zoomToFitQueued`), but a gpui view's first frames need not have its
+final size.
 
 **Unprobed:** the exact fit padding of Shift+1, the zoom step of the
 buttons, and the colour of an uncoloured card's selection ring.
